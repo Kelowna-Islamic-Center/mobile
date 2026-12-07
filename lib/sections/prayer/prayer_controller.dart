@@ -5,6 +5,7 @@ import "package:intl/intl.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
 import "package:kelowna_islamic_center/config.dart";
+import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
 import "package:kelowna_islamic_center/structs/prayer_item.dart";
 
 class PrayerController {
@@ -17,19 +18,18 @@ class PrayerController {
     http.Response apiResponseForNextDay;
 
     int daysBetween(DateTime from, DateTime to) {
-      from = DateTime(from.year, from.month, from.day);
-      to = DateTime(to.year, to.month, to.day);
+      from = DateTime.utc(from.year, from.month, from.day);
+      to = DateTime.utc(to.year, to.month, to.day);
       return (to.difference(from).inHours / 24).round();
     }
 
     Future<Map<String, dynamic>> loadLocalData() async {
-
       String? timeStamp = prefs.getString("prayerTimeStamp");
       List<dynamic>? rawJSON = prefs.getStringList("prayerTimes");
       List<dynamic>? rawJSONForNextDay = prefs.getStringList("prayerTimesNextDay");
 
       // If server has never been contacted, just set timeStamp to today
-      timeStamp ??= DateFormat("yyyy-MM-dd").format(DateTime.now());
+      timeStamp ??= DateFormat("yyyy-MM-dd").format(KelownaTimezone.now());
 
       // If local data for today or tomorrow is empty and device offline
       if (rawJSON == null || rawJSONForNextDay == null) {
@@ -83,7 +83,7 @@ class PrayerController {
         }
 
         return {
-          "timeStampDiff": daysBetween(DateFormat("yyyy-MM-dd").parse(timeStamp), DateTime.now()),
+          "timeStampDiff": daysBetween(DateFormat("yyyy-MM-dd").parse(timeStamp), KelownaTimezone.now()),
           "data": await PrayerItem.listFromFetchedJson(parsedList),
           "dataForNextDay": await PrayerItem.listFromFetchedJson(parsedListForNextDay)
         };
@@ -107,7 +107,7 @@ class PrayerController {
             .get(Uri.parse((currentCalculationMethod == "hanbali") ? "${Config.apiLinkForNextDay}&method=hanbali" : Config.apiLinkForNextDay))
             .timeout(const Duration(seconds: 20)); // API Request for tomorrow
 
-        String timeStamp = DateFormat("yyyy-MM-dd").format(DateTime.now());
+        String timeStamp = DateFormat("yyyy-MM-dd").format(KelownaTimezone.now());
 
         List<String> timesList = PrayerItem.toJsonStringFromList(
             await PrayerItem.listFromFetchedJson(
@@ -138,7 +138,7 @@ class PrayerController {
 
   // Calculate closest prayer time (responsible for highlighting the next prayer time)
   static Map<String, int> getActivePrayer(List<PrayerItem> timeList) {
-    DateTime now = DateTime.now();
+    DateTime now = KelownaTimezone.now();
     int nowTotalMinutes =
         now.hour * 60 + now.minute; // Current time in minutes
 
@@ -151,7 +151,7 @@ class PrayerController {
           continue;
         }
 
-        int today = DateTime.now().weekday; // Today's day of the week
+        int today = now.weekday; // Today's day of the week
         if (i == 2 && today == DateTime.friday) {
           continue; // Skip if Duhr on Friday
         }

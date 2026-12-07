@@ -7,10 +7,10 @@ import "package:shared_preferences_android/shared_preferences_android.dart";
 import "package:shared_preferences_foundation/shared_preferences_foundation.dart";
 import "package:workmanager/workmanager.dart";
 import "package:kelowna_islamic_center/services/prayer_alert_scheduler_service.dart";
+import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
 
 import "../config.dart";
 import "../structs/prayer_item.dart";
-
 
 class ApiFetchService {
   // Unique background task string
@@ -33,7 +33,7 @@ class ApiFetchService {
     if (Platform.isAndroid) SharedPreferencesAndroid.registerWith();
     if (Platform.isIOS) SharedPreferencesFoundation.registerWith();
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    
+
     String? currentCalculationMethod = prefs.getString("calculationMethod");
 
     http.Response apiResponse;
@@ -48,7 +48,7 @@ class ApiFetchService {
         Uri.parse((currentCalculationMethod == "hanbali") ? "${Config.apiLinkForNextDay}&method=hanbali" : Config.apiLinkForNextDay)
       ).timeout(const Duration(seconds: 30));
 
-      String timeStamp = DateFormat("yyyy-MM-dd").format(DateTime.now());
+      String timeStamp = DateFormat("yyyy-MM-dd").format(KelownaTimezone.now());
 
       List<String> timesList = PrayerItem.toJsonStringFromList(
         await PrayerItem.listFromFetchedJson(
@@ -61,13 +61,14 @@ class ApiFetchService {
           jsonDecode(apiResponseForNextDay.body)
         )
       );
-      
+
       // Set local data to server data
       if (apiResponse.statusCode == 200) {
         await prefs.setString("prayerTimeStamp", timeStamp); // Cache server date
         await prefs.setStringList("prayerTimes", timesList); // Cache server data for today's times
         await prefs.setStringList("prayerTimesNextDay", timesNextDayList); // Cache server data for tomorrow's times
-        await PrayerAlertSchedulerService.reconcileSchedules(force: true); // Reschdule prayer alerts if the server data has changed
+        await PrayerAlertSchedulerService.reconcileSchedules(
+            force: true); // Reschdule prayer alerts if the server data has changed
       }
     } catch(e) {
       return;

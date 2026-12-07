@@ -6,6 +6,7 @@ import "package:intl/intl.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_list.dart";
 import "package:kelowna_islamic_center/theme/theme.dart";
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
+import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
 class PrayerView extends StatefulWidget {
@@ -38,17 +39,14 @@ class _PrayerWidgetState extends State<PrayerView> {
   Future<void> _loadTimezoneMatch() async {
     try {
       var timezoneInfo = await FlutterTimezone.getLocalTimezone();
-      const kelownaTimezones = <String>{
-        "America/Vancouver",
-        "America/Pacific",
-        "Canada/Pacific",
-      };
-
       if (!mounted) {
         return;
       }
 
-      setState(() { isKelownaTimezone = kelownaTimezones.contains(timezoneInfo.identifier); });
+      setState(() {
+        isKelownaTimezone =
+            KelownaTimezone.isBritishColumbiaOrYukon(timezoneInfo.identifier);
+      });
     } catch (_) {
       if (!mounted) {
         return;
@@ -63,7 +61,7 @@ class _PrayerWidgetState extends State<PrayerView> {
     String myLocale = Localizations.localeOf(context).languageCode;
     String dateTime = DateFormat.jm(myLocale)
         .addPattern(" - EEE. d MMMM")
-        .format(DateTime.now());
+        .format(KelownaTimezone.now());
     setState(() {
       timeString = dateTime;
     });
