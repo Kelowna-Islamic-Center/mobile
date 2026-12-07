@@ -2,7 +2,6 @@ import "dart:convert";
 import "dart:io";
 import "dart:ui";
 
-import "package:flutter_timezone/flutter_timezone.dart";
 import "package:flutter_local_notifications/flutter_local_notifications.dart";
 import "package:flutter/services.dart";
 import "package:intl/date_symbol_data_local.dart";
@@ -10,9 +9,9 @@ import "package:intl/intl.dart";
 import "package:kelowna_islamic_center/config.dart";
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
 import "package:kelowna_islamic_center/services/athan_alarm_service.dart";
+import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
 import "package:kelowna_islamic_center/structs/prayer_item.dart";
 import "package:shared_preferences/shared_preferences.dart";
-import "package:timezone/data/latest.dart" as tz;
 import "package:timezone/timezone.dart" as tz;
 import "package:workmanager/workmanager.dart";
 
@@ -21,8 +20,8 @@ class PrayerAlertSchedulerService {
   static const String managedIdsKey = "scheduledPrayerAlertIdsV2";
   static const String nativeDirtyKey = "prayerAlertNativeDirty";
   // Key for native Android Athan scheduling state. If true, the app will not schedule prayer alerts in the background to avoid dual scheduling.
-  static const String nativeAthanActiveKey = "nativeAthanSchedulingActive"; 
-  // Fingerprint of the last scheduled prayer alerts. If this fingerprint changes, the app will reschedule prayer alerts. 
+  static const String nativeAthanActiveKey = "nativeAthanSchedulingActive";
+  // Fingerprint of the last scheduled prayer alerts. If this fingerprint changes, the app will reschedule prayer alerts.
   // Ensures that user changes that affect prayer alerts (e.g. language, iqamah offset, etc.) are reflected in the scheduled notifications.
   static const String scheduleFingerprintKey = "scheduledPrayerAlertFingerprintV2";
 
@@ -42,7 +41,6 @@ class PrayerAlertSchedulerService {
 
   // Reschedules prayer alerts based on the current prayer times and user preferences.
   static Future<void> reconcileSchedules({ bool force = false, bool fromBackground = false }) async {
-    
     SharedPreferences prefs = await SharedPreferences.getInstance();
     await _initNotifications();
 
@@ -98,7 +96,7 @@ class PrayerAlertSchedulerService {
     await _cancelManagedNotifications(prefs);
 
     AppLocalizations l10n = await AppLocalizations.delegate.load(Locale(localeCode));
-    DateTime now = DateTime.now();
+    tz.TZDateTime now = KelownaTimezone.now();
 
     await _schedulePrayerDay(
       date: now,
@@ -114,7 +112,12 @@ class PrayerAlertSchedulerService {
 
     if (nextDayItems.isNotEmpty) {
       await _schedulePrayerDay(
-        date: now.add(const Duration(days: 1)),
+        date: tz.TZDateTime(
+          KelownaTimezone.location,
+          now.year,
+          now.month,
+          now.day + 1,
+        ),
         prayerItems: nextDayItems,
         athanEnabled: athanEnabled,
         iqamahEnabled: iqamahEnabled,
@@ -159,9 +162,8 @@ class PrayerAlertSchedulerService {
     required AppLocalizations l10n,
     required bool append
   }) async {
-
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    DateTime now = DateTime.now();
+    tz.TZDateTime now = KelownaTimezone.now();
     List<int> managedIds = <int>[];
 
     for (PrayerItem prayerItem in prayerItems) {
@@ -171,11 +173,9 @@ class PrayerAlertSchedulerService {
 
       // Skip Jumuah athan, duhr athan replaces it on Fridays.
       if (athanEnabled && prayerItem.id.toLowerCase() != "jumuah") {
-
         DateTime? athanTime = _parsePrayerTimeForDate(prayerItem.startTime, date);
 
         if (athanTime != null && athanTime.isAfter(now)) {
-
           await initializeDateFormatting();
 
           int athanId = _notificationId(date: date, prayerId: prayerItem.id, kind: "athan");
@@ -185,7 +185,7 @@ class PrayerAlertSchedulerService {
             _localizedPrayerName(l10n, prayerItem.id),
             DateFormat.jm(l10n.localeName).format(athanTime),
           );
-          
+
           _localizedPrayerName(l10n, prayerItem.id);
 
           if (Platform.isAndroid && useNativeAthanOnAndroid) {
@@ -232,7 +232,6 @@ class PrayerAlertSchedulerService {
       }
 
       if (iqamahEnabled) {
-
         // Skip Jumuah iqamah scheduling on non-Friday days.
         if (prayerItem.id.toLowerCase() == "jumuah" && date.weekday != DateTime.friday) {
           continue;
@@ -247,9 +246,8 @@ class PrayerAlertSchedulerService {
 
         if (iqamahTime != null) {
           DateTime reminderTime = iqamahTime.subtract(Duration(minutes: iqamahOffsetMinutes));
-          
-          if (reminderTime.isAfter(now)) {
 
+          if (reminderTime.isAfter(now)) {
             int iqamahId = _notificationId(date: date, prayerId: prayerItem.id, kind: "iqamah");
 
             await _notifications.zonedSchedule(
@@ -361,7 +359,6 @@ class PrayerAlertSchedulerService {
     );
   }
 
-
   static List<PrayerItem> _readPrayerItemsFromPrefs(SharedPreferences prefs, { required String key }) {
     List<String> raw = prefs.getStringList(key) ?? <String>[];
     List<PrayerItem> items = <PrayerItem>[];
@@ -391,7 +388,8 @@ class PrayerAlertSchedulerService {
 
     try {
       DateTime parsed = DateFormat("h:m a").parse(value);
-      return DateTime(
+      return tz.TZDateTime(
+        KelownaTimezone.location,
         date.year,
         date.month,
         date.day,
@@ -441,6 +439,7 @@ class PrayerAlertSchedulerService {
     String encode(List<PrayerItem> items) => items.map((item) => "${item.id}|${item.startTime}|${item.iqamahTime}").join(";");
 
     return [
+      KelownaTimezone.id,
       localeCode,
       athanEnabled,
       iqamahEnabled,
@@ -457,15 +456,7 @@ class PrayerAlertSchedulerService {
       return;
     }
 
-    // ** Potential Change **: Use Kelowna time exclusively instead of local timezone
-    tz.initializeTimeZones();
-    try {
-      TimezoneInfo timezoneInfo = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));
-    } catch (_) {
-      // Fall back to Kelowna timezone if local timezone resolution fails.
-      tz.setLocalLocation(tz.getLocation("America/Vancouver"));
-    }
+    tz.setLocalLocation(KelownaTimezone.location);
 
     const AndroidInitializationSettings androidInit = AndroidInitializationSettings("@mipmap/ic_launcher");
     const DarwinInitializationSettings iosInit = DarwinInitializationSettings();
@@ -480,8 +471,6 @@ class PrayerAlertSchedulerService {
 
     _isInitialized = true;
   }
-
-
 
   // Runs a user-facing preview: native Athan alarm on Android, notification fallback on iOS.
   static Future<void> triggerAthanNotificationPreview({
