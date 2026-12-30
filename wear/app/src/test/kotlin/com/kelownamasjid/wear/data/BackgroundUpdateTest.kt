@@ -41,7 +41,7 @@ class BackgroundUpdateTest {
         shadowOf(app.getSystemService(UserManager::class.java)).setUserUnlocked(isUnlocked)
 
     private fun useFakeServer(now: String = "2026-06-02T19:00:00Z") {
-        app.data = AppData(app, server.api()) { Instant.parse(now) }
+        app.useData(AppData(app, server.api()) { Instant.parse(now) })
     }
 
     private fun runWorker() = runBlocking { TestListenableWorkerBuilder<UpdateWorker>(app).build().doWork() }
@@ -73,7 +73,6 @@ class BackgroundUpdateTest {
     @Test
     fun `doesn't request itself again before the server's new day in winter`() {
         useFakeServer(now = "2026-12-30T07:30:00Z")
-        app.data.onDataChanged { BackgroundUpdate.requestNow(app) }
         assertEquals(Result.success(), runWorker())
         assertTrue(requested().isEmpty())
         assertEquals(2, server.requests.size)

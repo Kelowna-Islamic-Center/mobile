@@ -6,7 +6,7 @@ import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** The single instances of the settings and the prayer times. */
-class AppData(context: Context, api: PrayerApi = PrayerApi(), now: () -> Instant = Instant::now) {
+class AppData(context: Context, api: PrayerApi = PrayerApi(), val now: () -> Instant = Instant::now) {
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
     val settings = SettingsStore(context, ::notifyListeners)

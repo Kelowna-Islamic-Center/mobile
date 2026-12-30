@@ -1,0 +1,325 @@
+package com.kelownamasjid.wear.alerts
+
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Looper
+import android.os.PowerManager
+import android.os.VibrationAttributes
+import android.os.Vibrator
+import android.provider.Settings
+import com.kelownamasjid.wear.PrayerTimesApp
+import com.kelownamasjid.wear.R
+import com.kelownamasjid.wear.data.AlertType
+import com.kelownamasjid.wear.data.Language
+import com.kelownamasjid.wear.time.PrayerId
+import com.kelownamasjid.wear.ui.alert.AlertActivity
+import java.io.IOException
+import java.time.Duration
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.shadows.ShadowMediaPlayer.MediaInfo
+import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.util.DataSource
+
+@RunWith(RobolectricTestRunner::class)
+class AlertServiceTest {
+    private val app = RuntimeEnvironment.getApplication() as PrayerTimesApp
+    private val vibrator = shadowOf(app.getSystemService(Vibrator::class.java))
+    private val audioManager = app.getSystemService(AudioManager::class.java)
+    private val controller = Robolectric.buildService(AlertService::class.java)
+    private val service get() = shadowOf(controller.get())
+    private val players = mutableListOf<ShadowMediaPlayer>()
+    private var now = at("15:19:02")
+    private var startId = 0
+
+    private val athan = Alert(AlertKind.ATHAN, PrayerId.ASR, at("15:19"))
+    private val reminder = Alert(AlertKind.REMINDER, PrayerId.ASR, at("15:19"), at("15:09"))
+    private val athanSound = Uri.parse("android.resource://${app.packageName}/${R.raw.athan_default}")
+
+    @Before
+    fun setUp() {
+        app.useWinterTimes { now }
+        ShadowMediaPlayer.setCreateListener { _, shadow -> players += shadow }
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(app, athanSound), MediaInfo(176_000, 0))
+        ShadowMediaPlayer.addMediaInfo(
+            DataSource.toDataSource(app, Settings.System.DEFAULT_NOTIFICATION_URI), MediaInfo(60_000, 0),
+        )
+        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, 5, 0)
+        controller.create()
+    }
+
+    @After
+    fun tearDown() {
+        // The running alert is static, the next test would see it
+        controller.destroy()
+    }
+
+    /** What startForegroundService does. */
+    private fun start(alert: Alert) {
+        AlertService.start(app, alert)
+        controller.get().onStartCommand(shadowOf(app as Application).nextStartedService, 0, ++startId)
+    }
+
+    private fun startWithSound(alert: Alert) {
+        app.data.settings.update { it.copy(alertType = AlertType.SOUND) }
+        start(alert)
+    }
+
+    private fun pass(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
+    private fun notification(): Notification = service.lastForegroundNotification
+    private fun Notification.title() = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+    private fun Notification.text() = extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+
+    @Test
+    fun `an athan vibrates as an alarm for 30 seconds`() {
+        start(athan)
+        assertArrayEquals(longArrayOf(0, 800, 400, 800), vibrator.pattern)
+        assertEquals(VibrationAttributes.USAGE_ALARM, (vibrator.vibrationAttributesFromLastVibration as VibrationAttributes).usage)
+        pass(28)
+        assertTrue("a new round every 3 seconds", vibrator.isVibrating)
+        assertFalse(service.isStoppedBySelf)
+        assertEquals(athan, AlertService.running.value?.alert)
+        pass(2)
+        assertTrue(service.isStoppedBySelf)
+        assertNull(AlertService.running.value)
+        pass(10)
+        assertFalse(vibrator.isVibrating)
+        assertTrue(players.isEmpty())
+    }
+
+    @Test
+    fun `the athan plays once at the alarm volume without vibration`() {
+        startWithSound(athan)
+        val player = players.single()
+        assertEquals(DataSource.toDataSource(app, athanSound), player.dataSource)
+        assertEquals(AudioAttributes.USAGE_ALARM, player.audioAttributes.usage)
+        val focus = shadowOf(audioManager).lastAudioFocusRequest.audioFocusRequest
+        assertEquals(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK, focus.focusGain)
+        assertFalse(vibrator.isVibrating)
+
+        pass(175)
+        assertNotNull(AlertService.running.value)
+        pass(2)
+        assertTrue(service.isStoppedBySelf)
+        assertEquals(focus, shadowOf(audioManager).lastAbandonedAudioFocusRequest)
+    }
+
+    @Test
+    fun `plays even if the audio focus is refused`() {
+        shadowOf(audioManager).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        startWithSound(athan)
+        assertTrue(players.single().isReallyPlaying)
+    }
+
+    @Test
+    fun `a player that hangs ends after 5 minutes`() {
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(app, athanSound), MediaInfo(3_600_000, 0))
+        startWithSound(athan)
+        pass(300)
+        assertTrue(service.isStoppedBySelf)
+        assertEquals(ShadowMediaPlayer.State.END, players.single().state)
+    }
+
+    @Test
+    fun `a reminder vibrates twice, stays for 15 seconds and leaves a quiet notification until the athan`() {
+        now = at("15:09:01")
+        start(reminder)
+        assertArrayEquals(longArrayOf(0, 300, 200, 300), vibrator.pattern)
+        assertEquals("in 10 minutes", notification().text())
+        pass(14)
+        assertNotNull(AlertService.running.value)
+        now = at("15:09:16")
+        pass(1)
+        assertTrue(service.isStoppedBySelf)
+
+        val left = app.shownNotifications().getNotification(AlertNotifications.FINISHED_REMINDER_ID)
+        assertEquals("Asr" to "Athan at 3:19 PM", left.title() to left.text())
+        assertEquals(Duration.between(now, reminder.athanAt).toMillis(), left.timeoutAfter)
+        assertNull(left.fullScreenIntent)
+        assertEquals("no sound or pop-up", Notification.GROUP_ALERT_SUMMARY, left.groupAlertBehavior)
+    }
+
+    @Test
+    fun `a reminder plays the watch's sound for at most 10 seconds`() {
+        startWithSound(reminder)
+        assertEquals(DataSource.toDataSource(app, Settings.System.DEFAULT_NOTIFICATION_URI), players.single().dataSource)
+        pass(9)
+        assertTrue(players.single().isReallyPlaying)
+        pass(1)
+        assertEquals(ShadowMediaPlayer.State.END, players.single().state)
+        assertFalse(service.isStoppedBySelf)
+        pass(5)
+        assertTrue(service.isStoppedBySelf)
+    }
+
+    @Test
+    fun `the screen of a reminder stays when its sound is short`() {
+        ShadowMediaPlayer.addMediaInfo(
+            DataSource.toDataSource(app, Settings.System.DEFAULT_NOTIFICATION_URI), MediaInfo(1_000, 0),
+        )
+        startWithSound(reminder)
+        pass(14)
+        assertNotNull(AlertService.running.value)
+        pass(1)
+        assertNull(AlertService.running.value)
+    }
+
+    @Test
+    fun `a late reminder says how long it really is until the athan`() {
+        now = at("15:12:30")
+        start(reminder)
+        assertEquals("in 7 minutes", notification().text())
+        assertEquals(7, AlertService.running.value?.minutesLeft)
+    }
+
+    @Test
+    fun `vibrates if the alarm volume is 0`() {
+        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
+        startWithSound(athan)
+        assertTrue(vibrator.isVibrating)
+        assertTrue(players.isEmpty())
+        assertEquals(AlertResult.VIBRATED, app.alerts.log.entries.value.first().result)
+        pass(30)
+        assertTrue(service.isStoppedBySelf)
+    }
+
+    @Test
+    fun `vibrates if the sound can't be played`() {
+        ShadowMediaPlayer.addException(DataSource.toDataSource(app, athanSound), IOException("broken"))
+        startWithSound(athan)
+        assertTrue(vibrator.isVibrating)
+        pass(30)
+        assertTrue(service.isStoppedBySelf)
+    }
+
+    @Test
+    fun `vibrates if the sound breaks off`() {
+        startWithSound(athan)
+        pass(1)
+        players.single().invokeErrorListener(1, 0)
+        assertEquals(ShadowMediaPlayer.State.END, players.single().state)
+        assertTrue(vibrator.isVibrating)
+        pass(30)
+        assertTrue(service.isStoppedBySelf)
+    }
+
+    @Test
+    fun `a newer alert replaces the running one completely`() {
+        startWithSound(reminder)
+        val firstId = service.lastForegroundNotificationId
+        pass(5)
+        start(athan)
+        assertEquals(ShadowMediaPlayer.State.END, players[0].state)
+        assertTrue(players[1].isReallyPlaying)
+        assertEquals(athan, AlertService.running.value?.alert)
+        // Android opens the alert screen only for a new notification
+        assertNotEquals(firstId, service.lastForegroundNotificationId)
+        pass(20)
+        assertEquals("the reminder's limits are gone", athan, AlertService.running.value?.alert)
+        assertTrue(players[1].isReallyPlaying)
+        assertNull(app.shownNotifications().getNotification(AlertNotifications.FINISHED_REMINDER_ID))
+
+        app.data.settings.update { it.copy(alertType = AlertType.VIBRATE) }
+        start(athan)
+        assertEquals(ShadowMediaPlayer.State.END, players[1].state)
+        assertTrue(vibrator.isVibrating)
+    }
+
+    @Test
+    fun `Stop on the notification ends everything`() {
+        for (alert in listOf(athan, reminder)) {
+            start(alert)
+            val stop = notification().actions.single()
+            assertEquals(if (alert == athan) "Stop" else "OK", stop.title)
+            assertEquals("swiping it away does the same", stop.actionIntent, notification().deleteIntent)
+            app.deliver(shadowOf(stop.actionIntent).savedIntent)
+            assertTrue(service.isStoppedBySelf)
+            assertNull(AlertService.running.value)
+            pass(3)
+            assertFalse(vibrator.isVibrating)
+            assertNull(app.shownNotifications().getNotification(AlertNotifications.FINISHED_REMINDER_ID))
+        }
+    }
+
+    @Test
+    fun `the notification is silent itself and opens the alert screen`() {
+        start(athan)
+        assertEquals("Asr, 3:19 PM" to "Time for athan", notification().title() to notification().text())
+        assertEquals(Notification.CATEGORY_ALARM, notification().category)
+        assertEquals(Notification.VISIBILITY_PUBLIC, notification().visibility)
+        val screen: PendingIntent = notification().fullScreenIntent
+        assertEquals(AlertActivity::class.java.name, shadowOf(screen).savedIntent.component?.className)
+
+        val channel = app.shownNotifications().notificationChannels.first { it.id == notification().channelId }
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertNull(channel.sound)
+        assertFalse(channel.shouldVibrate())
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED, controller.get().foregroundServiceType)
+    }
+
+    @Test
+    fun `the notification is in the language of the settings`() {
+        app.data.settings.update { it.copy(language = Language.ARABIC) }
+        start(athan)
+        assertEquals("العصر، 3:19 م" to "حان وقت الأذان", notification().title() to notification().text())
+        assertEquals("إيقاف", notification().actions.single().title)
+        now = at("15:09")
+        start(reminder)
+        assertEquals("بعد 10 دقائق", notification().text())
+    }
+
+    @Test
+    fun `keeps the watch awake while the alert runs`() {
+        ShadowPowerManager.clearWakeLocks()
+        AlertService.start(app, athan)
+        assertTrue("until the service has started", ShadowPowerManager.getLatestWakeLock().isHeld)
+        controller.get().onStartCommand(shadowOf(app as Application).nextStartedService, 0, ++startId)
+        val lock: PowerManager.WakeLock = ShadowPowerManager.getLatestWakeLock()
+        pass(29)
+        assertTrue(lock.isHeld)
+        controller.get().onDestroy()
+        assertFalse(lock.isHeld)
+    }
+
+    @Test
+    fun `alerts even if Android refuses the foreground service`() {
+        service.setThrowInStartForeground(IllegalStateException("refused"))
+        start(athan)
+        assertTrue(vibrator.isVibrating)
+        assertNotNull(app.shownNotifications().getNotification(AlertNotifications.REFUSED_ID))
+    }
+
+    @Test
+    fun `logs when the vibration started`() {
+        start(athan)
+        assertEquals(LoggedAlert(athan, AlertResult.VIBRATED, now), app.alerts.log.entries.value.first())
+        assertEquals(Duration.ofSeconds(2), app.alerts.log.entries.value.first().delay)
+    }
+
+    @Test
+    fun `a stop without an alert does nothing`() {
+        StopReceiver().onReceive(app, Intent())
+        assertFalse(service.isStoppedBySelf)
+    }
+}

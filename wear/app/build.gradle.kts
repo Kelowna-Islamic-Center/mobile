@@ -27,6 +27,9 @@ android {
         localeFilters += listOf("en", "ar")
     }
 
+    // The language can be changed in the app, so every watch needs both
+    bundle.language.enableSplit = false
+
     signingConfigs {
         if (signingFile.exists()) {
             val key = Properties().apply { signingFile.inputStream().use(::load) }

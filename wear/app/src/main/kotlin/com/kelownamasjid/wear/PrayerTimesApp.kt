@@ -2,6 +2,7 @@ package com.kelownamasjid.wear
 
 import android.app.Application
 import androidx.work.Configuration
+import com.kelownamasjid.wear.alerts.AlertScheduler
 import com.kelownamasjid.wear.data.AppData
 import com.kelownamasjid.wear.data.BackgroundUpdate
 
@@ -13,15 +14,35 @@ import com.kelownamasjid.wear.data.BackgroundUpdate
  */
 class PrayerTimesApp : Application(), Configuration.Provider {
     lateinit var data: AppData
-        internal set
+        private set
+    lateinit var alerts: AlertScheduler
+        private set
 
     override val workManagerConfiguration = Configuration.Builder().build()
 
     override fun onCreate() {
         super.onCreate()
-        data = AppData(this)
-        // The calculation method may have changed
-        data.onDataChanged { BackgroundUpdate.requestNow(this) }
+        useData(AppData(this))
+        // Plans nothing yet: an alarm may have started the app, and must find the plan with its alert
+        alerts = AlertScheduler(this)
         BackgroundUpdate.schedule(this)
+    }
+
+    internal fun useData(new: AppData) {
+        data = new
+        new.onDataChanged {
+            alerts.replan()
+            // The calculation method may have changed
+            BackgroundUpdate.requestNow(this)
+        }
+    }
+
+    /**
+     * Runs at every athan, reminder and prayer, even if all alerts are off, and after a restart, an app update or
+     * a change of the clock. The place to refresh whatever shows the past or next prayer without an open screen.
+     */
+    fun onPrayerMoment() {
+        // Every day needs new times
+        BackgroundUpdate.requestNow(this)
     }
 }

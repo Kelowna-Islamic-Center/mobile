@@ -1,0 +1,112 @@
+package com.kelownamasjid.wear.alerts
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import com.kelownamasjid.wear.R
+import com.kelownamasjid.wear.data.appData
+import com.kelownamasjid.wear.ui.MainActivity
+import com.kelownamasjid.wear.ui.alert.AlertActivity
+import com.kelownamasjid.wear.ui.formatTime
+import com.kelownamasjid.wear.ui.inLanguage
+import com.kelownamasjid.wear.ui.nameId
+import java.time.Duration
+
+class AlertNotifications(private val context: Context) {
+    private val manager = context.getSystemService(NotificationManager::class.java)
+    private val texts = context.inLanguage(context.appData.settings.current.language)
+
+    init {
+        // Silent, because the service vibrates and plays itself: Android would use the volume for notifications
+        val alerts = NotificationChannel(CHANNEL, texts.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_HIGH)
+        alerts.setSound(null, null)
+        alerts.enableVibration(false)
+        alerts.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+
+        val refused = NotificationChannel(
+            REFUSED_CHANNEL, texts.getString(R.string.channel_refused), NotificationManager.IMPORTANCE_HIGH,
+        )
+        refused.setSound(null, null)
+        refused.vibrationPattern = longArrayOf(0, 800, 400, 800, 400, 800)
+        refused.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        manager.createNotificationChannels(listOf(alerts, refused))
+    }
+
+    /** For the service. Opens the alert screen by itself if the watch isn't in use. */
+    fun running(running: RunningAlert): Notification {
+        val alertScreen = activity(AlertActivity::class.java)
+        val stop = PendingIntent.getBroadcast(
+            context, 0,
+            Intent(context, StopReceiver::class.java).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        val isAthan = running.alert.kind == AlertKind.ATHAN
+        return builder(CHANNEL, running)
+            .setContentIntent(alertScreen)
+            .setFullScreenIntent(alertScreen, true)
+            .addAction(0, texts.getString(if (isAthan) R.string.stop else R.string.ok), stop)
+            .setDeleteIntent(stop)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    /** Vibrates by itself, for when Android didn't let the service start. */
+    fun showRefused(running: RunningAlert) =
+        manager.notify(REFUSED_ID, builder(REFUSED_CHANNEL, running).setAutoCancel(true).build())
+
+    /** Stays quietly until it is dismissed or the athan comes. */
+    fun showFinishedReminder(alert: Alert) {
+        val left = Duration.between(context.appData.now(), alert.athanAt).toMillis()
+        if (left <= 0) return
+        val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(texts.getString(alert.prayer.nameId))
+            .setContentText(texts.getString(R.string.athan_at, texts.formatTime(alert.athanAt)))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(activity(MainActivity::class.java))
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setTimeoutAfter(left)
+            .build()
+        manager.notify(FINISHED_REMINDER_ID, notification)
+    }
+
+    private fun builder(channel: String, running: RunningAlert): NotificationCompat.Builder {
+        val (alert, minutesLeft) = running
+        val prayer = texts.getString(alert.prayer.nameId)
+        val builder = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(activity(MainActivity::class.java))
+        return when (alert.kind) {
+            AlertKind.ATHAN -> builder
+                .setContentTitle(texts.getString(R.string.prayer_and_time, prayer, texts.formatTime(alert.athanAt)))
+                .setContentText(texts.getString(R.string.time_for_athan))
+            AlertKind.REMINDER -> builder
+                .setContentTitle(prayer)
+                .setContentText(
+                    texts.resources.getQuantityString(R.plurals.in_minutes, minutesLeft, minutesLeft.toString()),
+                )
+        }
+    }
+
+    private fun activity(activity: Class<*>): PendingIntent = PendingIntent.getActivity(
+        context, 0, Intent(context, activity), PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    companion object {
+        const val CHANNEL = "alerts"
+        const val REFUSED_CHANNEL = "alerts_refused"
+
+        /** The service uses this and the next one in turn. */
+        const val FIRST_RUNNING_ID = 1
+        const val REFUSED_ID = 3
+        const val FINISHED_REMINDER_ID = 4
+    }
+}

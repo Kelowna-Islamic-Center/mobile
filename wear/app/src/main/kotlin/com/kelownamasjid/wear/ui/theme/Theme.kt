@@ -10,6 +10,7 @@ private val Ring = Color(0xFF35C46D)
 private val HighlightedRow = Color(0xFF0E5A30)
 private val Card = Color(0xFF1E2621)
 private val Text = Color(0xFFEEF3EE)
+val WarningText = Color(0xFFFFC857)
 private val MutedText = Color(0xFFA3B0A6)
 
 private val Colors = ColorScheme(
@@ -21,6 +22,7 @@ private val Colors = ColorScheme(
     surfaceContainer = Card,
     onSurface = Text,
     onSurfaceVariant = MutedText,
+    outline = MutedText,
     background = Color.Black,
     onBackground = Text,
 )

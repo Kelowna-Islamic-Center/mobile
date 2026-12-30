@@ -1,6 +1,11 @@
 package com.kelownamasjid.wear.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.dropbox.differ.SimpleImageComparator
@@ -25,14 +30,18 @@ private val OPTIONS = RoborazziOptions(
  * Compares [content] with src/test/screenshots/<name>-<size>-<language>.png,
  * or records those pictures, on both watch sizes and in both languages.
  */
-fun roundScreenshots(name: String, content: @Composable () -> Unit) {
+fun roundScreenshots(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
     val failures = mutableListOf<Throwable>()
     for ((size, dp) in SIZES) {
         for (language in LANGUAGES) {
             RuntimeEnvironment.setQualifiers("$language-w${dp}dp-h${dp}dp-small-notlong-round-watch-xhdpi")
+            RuntimeEnvironment.setFontScale(fontScale)
             // Collected, so that one run shows every picture that changed
             runCatching {
-                captureRoboImage("$name-$size-$language.png", OPTIONS) { PrayerTimesTheme(content) }
+                captureRoboImage("$name-$size-$language.png", OPTIONS) {
+                    // Black like the window of the app
+                    Box(Modifier.fillMaxSize().background(Color.Black)) { InAppLanguage { PrayerTimesTheme(content) } }
+                }
             }.onFailure(failures::add)
         }
     }

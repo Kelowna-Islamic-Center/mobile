@@ -9,4 +9,40 @@
     <string name="prayer_maghrib">Maghrib</string>
     <string name="prayer_isha">Isha</string>
     <string name="prayer_jumuah">Jumuah</string>
+
+    <string name="time_am">%1$s AM</string>
+    <string name="time_pm">%1$s PM</string>
+    <string name="prayer_and_time">%1$s, %2$s</string>
+    <string name="athan_at">Athan at %1$s</string>
+    <string name="no_times">No prayer times yet</string>
+
+    <string name="athan">Athan</string>
+    <string name="reminder">Reminder</string>
+    <string name="time_for_athan">Time for athan</string>
+    <plurals name="in_minutes">
+        <item quantity="one">in %1$s minute</item>
+        <item quantity="other">in %1$s minutes</item>
+    </plurals>
+    <string name="stop">Stop</string>
+    <string name="ok">OK</string>
+    <string name="channel_alerts">Athan and reminders</string>
+    <string name="channel_refused">Alerts that couldn’t start</string>
+
+    <string name="test_alert">Test alert</string>
+    <string name="problem_notifications">Notifications are off. The alert screen won’t open.</string>
+    <string name="problem_full_screen">The alert screen isn’t allowed to open by itself.</string>
+    <string name="problem_exact_alarms">Exact alarms are off. Alerts can be late.</string>
+    <string name="vibrate">Vibrate</string>
+    <string name="sound">Sound</string>
+    <string name="athan_now">Athan now</string>
+    <string name="reminder_now">Reminder now</string>
+    <string name="athan_in_1_minute">Athan in 1 minute</string>
+    <string name="athan_in_15_minutes">Athan in 15 minutes</string>
+    <string name="next_alert">Next alert</string>
+    <string name="last_alerts">Last alerts</string>
+    <string name="none">None</string>
+    <string name="kind_test">%1$s, test</string>
+    <string name="missed">Missed</string>
+    <string name="delay_seconds">%1$s s late</string>
+    <string name="only_notification">%1$s, only a notification</string>
 </resources>
