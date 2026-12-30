@@ -36,7 +36,8 @@ public class AthanAudioForegroundService extends Service {
   private static final String CHANNEL_ID = "athan_playback_silent_channel";
   private static final String OLD_CHANNEL_ID = "athan_playback_channel";
   private static final String CHANNEL_NAME = "Athan Playback";
-  static final String SOUND_SYSTEM_NOTIFICATION = "system_notification";
+  // The sound of every reminder, also of one with an own file, and of no athan
+  private static final String SOUND_SYSTEM_NOTIFICATION = "system_notification";
   private static final String FINISHED_REMINDER_TAG = "finished_reminder";
   private static final String VOLUME_NOTIFICATION = "notification";
   // The reminder sound can be shorter than a second, and its pop-up disappears with the service.
@@ -49,6 +50,12 @@ public class AthanAudioForegroundService extends Service {
   private static boolean playing;
 
   private final Handler handler = new Handler(Looper.getMainLooper());
+  private final PlaybackQueue queue = new PlaybackQueue();
+  // Of the alert that plays. The finished one is null for an athan.
+  private int foregroundId;
+  private Notification foregroundNotification;
+  @Nullable
+  private Notification finishedNotification;
   private long startedAt;
   private MediaPlayer mediaPlayer;
   private AudioManager audioManager;
@@ -66,6 +73,10 @@ public class AthanAudioForegroundService extends Service {
 
   public static void removePlaybackListener(PlaybackListener listener) {
     playbackListeners.remove(listener);
+  }
+
+  static boolean isReminder(String soundResName) {
+    return SOUND_SYSTEM_NOTIFICATION.equals(soundResName);
   }
 
   public static boolean isPlaying() {
@@ -108,6 +119,24 @@ public class AthanAudioForegroundService extends Service {
     String soundResName = intent.getStringExtra(AthanAlarmScheduler.EXTRA_SOUND_RES);
     String soundFilePath = intent.getStringExtra(AthanAlarmScheduler.EXTRA_SOUND_FILE);
 
+    title = title == null ? "Athan Reminder" : title;
+    body = body == null ? "Prayer time" : body;
+
+    Notification newFinishedNotification = isReminder(soundResName)
+      ? buildFinishedReminderNotification(alarmId, title, body)
+      : null;
+
+    if (!queue.start(startId, newFinishedNotification != null)) {
+      // Android expects this for every start. The athan's own notification keeps its place and its Stop button.
+      startForeground(foregroundId, foregroundNotification);
+      showFinishedReminder(newFinishedNotification);
+      return START_NOT_STICKY;
+    }
+
+    // A reminder that is still playing makes way, but its text stays
+    showFinishedReminder(finishedNotification);
+    finishedNotification = newFinishedNotification;
+
     audioAttributes = new AudioAttributes.Builder()
       .setUsage(VOLUME_NOTIFICATION.equals(intent.getStringExtra(AthanAlarmScheduler.EXTRA_SOUND_VOLUME))
         ? AudioAttributes.USAGE_NOTIFICATION
@@ -115,18 +144,13 @@ public class AthanAudioForegroundService extends Service {
       .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
       .build();
 
-    title = title == null ? "Athan Reminder" : title;
-    body = body == null ? "Prayer time" : body;
-
-    Notification notification = buildForegroundNotification(alarmId, title, body);
-    Notification finishedNotification = SOUND_SYSTEM_NOTIFICATION.equals(soundResName)
-      ? buildFinishedReminderNotification(alarmId, title, body)
-      : null;
+    foregroundId = alarmId;
+    foregroundNotification = buildForegroundNotification(alarmId, title, body);
 
     // If another alert is still showing, Android removes its notification when the id changes here.
-    startForeground(alarmId, notification);
+    startForeground(foregroundId, foregroundNotification);
     startedAt = SystemClock.elapsedRealtime();
-    playSound(soundResName == null ? "athan_default" : soundResName, soundFilePath, startId, finishedNotification);
+    playSound(soundResName == null ? "athan_default" : soundResName, soundFilePath);
 
     return START_NOT_STICKY;
   }
@@ -145,12 +169,7 @@ public class AthanAudioForegroundService extends Service {
     return null;
   }
 
-  private void playSound(
-    String soundResName,
-    String soundFilePath,
-    int startId,
-    @Nullable Notification finishedNotification
-  ) {
+  private void playSound(String soundResName, String soundFilePath) {
     // An earlier alert (e.g. the reminder) may still be playing, so replace it completely.
     releasePlayer();
     abandonAudioFocus();
@@ -159,55 +178,59 @@ public class AthanAudioForegroundService extends Service {
 
     mediaPlayer = createPlayer(soundResName, soundFilePath);
     if (mediaPlayer == null) {
-      finishAlert(startId, finishedNotification);
+      finishAlert();
       return;
     }
 
     mediaPlayer.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
-    mediaPlayer.setOnCompletionListener(player -> finishIfCurrent(player, startId, finishedNotification));
+    mediaPlayer.setOnCompletionListener(this::finishIfCurrent);
     mediaPlayer.setOnErrorListener((player, what, extra) -> {
-      finishIfCurrent(player, startId, finishedNotification);
+      finishIfCurrent(player);
       return true;
     });
     mediaPlayer.start();
     setPlaying(true);
 
     if (finishedNotification != null && (soundFilePath == null || soundFilePath.isEmpty())) {
-      handler.postDelayed(() -> finishAlert(startId, finishedNotification), MAX_DEFAULT_REMINDER_MILLIS);
+      handler.postDelayed(this::finishAlert, MAX_DEFAULT_REMINDER_MILLIS);
     }
   }
 
   /** Ignores callbacks from a player that has been replaced. */
-  private void finishIfCurrent(MediaPlayer player, int startId, @Nullable Notification finishedNotification) {
+  private void finishIfCurrent(MediaPlayer player) {
     if (player != mediaPlayer) {
       return;
     }
 
     long remainingMillis = startedAt + MIN_REMINDER_MILLIS - SystemClock.elapsedRealtime();
     if (finishedNotification == null || remainingMillis <= 0) {
-      finishAlert(startId, finishedNotification);
+      finishAlert();
       return;
     }
 
     // Nothing plays anymore, so let other sounds return to normal and hide the stop button in the app.
     abandonAudioFocus();
     setPlaying(false);
-    handler.postDelayed(() -> finishAlert(startId, finishedNotification), remainingMillis);
+    handler.postDelayed(this::finishAlert, remainingMillis);
   }
 
   /**
    * Leaves the reminder text behind as a separate notification, so the service can stay in the
-   * foreground until it stops or a newer alert takes over. Passing the startId keeps the service
-   * alive when a newer alert is already queued but has not reached onStartCommand yet.
+   * foreground until it stops or a newer alert takes over. The id keeps the service alive when
+   * a newer alert is already queued but has not reached onStartCommand yet.
    */
-  private void finishAlert(int startId, @Nullable Notification finishedNotification) {
-    NotificationManager notificationManager = getSystemService(NotificationManager.class);
-    if (finishedNotification != null && notificationManager != null) {
-      // The tag keeps this apart from the alarm ids. The fixed id lets a newer reminder replace an old one.
-      notificationManager.notify(FINISHED_REMINDER_TAG, 0, finishedNotification);
-    }
+  private void finishAlert() {
+    showFinishedReminder(finishedNotification);
+    finishedNotification = null;
+    stopSelf(queue.finish());
+  }
 
-    stopSelf(startId);
+  private void showFinishedReminder(@Nullable Notification notification) {
+    NotificationManager notificationManager = getSystemService(NotificationManager.class);
+    if (notification != null && notificationManager != null) {
+      // The tag keeps this apart from the alarm ids. The fixed id lets a newer reminder replace an old one.
+      notificationManager.notify(FINISHED_REMINDER_TAG, 0, notification);
+    }
   }
 
   @Nullable
@@ -221,7 +244,7 @@ public class AthanAudioForegroundService extends Service {
     }
 
     // Used for the short reminder, so this must never fall through to a full athan.
-    if (SOUND_SYSTEM_NOTIFICATION.equals(soundResName)) {
+    if (isReminder(soundResName)) {
       return createPlayerFromUri(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
     }
 
@@ -314,6 +337,8 @@ public class AthanAudioForegroundService extends Service {
       .setOngoing(false)
       .setDeleteIntent(dismissPendingIntent)
       .setAutoCancel(false)
+      // Shown again when a reminder arrives during the athan, which mustn't pop up a second time
+      .setOnlyAlertOnce(true)
       .addAction(0, "Stop", stopPendingIntent)
       .build();
   }

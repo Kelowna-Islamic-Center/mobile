@@ -22,7 +22,7 @@ void main() {
   setUpAll(() => initializeDateFormatting());
   tearDown(() {
     PrayerAlertSchedulerService.currentTime = KelownaTimezone.now;
-    AlertPauseService.pausedUntil.value = null;
+    AlertPauseService.saved.value = null;
   });
 
   // The clock of the scheduler passes together with the time of the test
@@ -31,6 +31,7 @@ void main() {
     Widget page, {
     required tz.TZDateTime now,
     tz.TZDateTime? pausedUntil,
+    tz.TZDateTime? pausedFrom,
     Size size = const Size(360, 740),
     Locale locale = const Locale("en"),
     double textScale = 1,
@@ -47,7 +48,10 @@ void main() {
       "prayerTimes": times,
       "prayerTimesNextDay": times,
       "launchDefaultIndex": 0,
-      if (pausedUntil != null) AlertPauseService.pausedUntilKey: pausedUntil.millisecondsSinceEpoch,
+      if (pausedUntil != null) ...{
+        AlertPauseService.pausedFromKey: (pausedFrom ?? now).millisecondsSinceEpoch,
+        AlertPauseService.pausedUntilKey: pausedUntil.millisecondsSinceEpoch,
+      },
     });
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel("flutter_timezone"), (call) async => {"identifier": "America/Vancouver"});
@@ -74,7 +78,8 @@ void main() {
       (widget) => widget is Text && (widget.data ?? "").replaceAll(RegExp("[\u202f\u00a0]"), " ") == text);
 
   testWidgets("the notice says until when, and goes away by itself", (tester) async {
-    Future<void> show(tz.TZDateTime now, tz.TZDateTime? end) => pump(tester, const Scaffold(body: AlertPauseNotice()), now: now, pausedUntil: end);
+    Future<void> show(tz.TZDateTime now, tz.TZDateTime? end, {tz.TZDateTime? start}) =>
+        pump(tester, const Scaffold(body: AlertPauseNotice()), now: now, pausedUntil: end, pausedFrom: start);
 
     await show(time(11, 5), null);
     expect(find.byType(Card), findsNothing);
@@ -85,8 +90,12 @@ void main() {
     await show(time(11, 5), time(14, 5));
     expect(text("Alerts paused until Fri, Dec 14, 5:00 AM"), findsOneWidget);
     // Set while the clock was wrong
-    await show(time(11, 5), time(19, 5, 1));
+    await show(time(11, 5), time(11, 6), start: time(11, 5, 11));
     expect(find.byType(Card), findsNothing);
+    // Its time comes while the page is open
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+    expect(find.byType(Card), findsOneWidget);
     // Not the midnight that comes next
     await show(time(11, 0), time(14, 0));
     expect(text("Alerts paused until Fri, Dec 14, 12:00 AM"), findsOneWidget);
@@ -108,6 +117,7 @@ void main() {
     await tester.tap(find.text("1 hour"));
     await tester.pump();
     await tester.pump();
+    expect(prefs.getInt(AlertPauseService.pausedFromKey), closeTo(time(11, 14, 20).millisecondsSinceEpoch + 42000, 2000));
     expect(prefs.getInt(AlertPauseService.pausedUntilKey), time(11, 15, 20).millisecondsSinceEpoch);
     expect(text("Alerts paused until 3:20 PM"), findsNWidgets(2));
 
@@ -121,6 +131,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(prefs.getInt(AlertPauseService.pausedUntilKey), isNull);
+    expect(prefs.getInt(AlertPauseService.pausedFromKey), isNull);
     expect(find.textContaining("Alerts paused"), findsNothing);
   });
 

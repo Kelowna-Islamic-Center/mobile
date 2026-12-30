@@ -296,26 +296,30 @@ void main() {
       expect(localTimesOf("athan"), contains("14 6:00"));
     });
 
-    test("an athan in the same minute goes first, but only if it is on", () async {
+    test("comes silently while an athan may still be playing", () async {
       now = on(14, 5);
-      setAlerts(14, {"preAthanReminderTime_isha": 60});
-      await reconcile();
-      expect(localTimesOf("pre_athan"), isNot(contains("14 16:00")));
-      expect(localTimesOf("athan"), contains("14 16:00"));
-
-      await setAll({"athanTimeAlert_maghrib": false});
-      await PrayerAlertSchedulerService.reconcileSchedules();
-      expect(localTimesOf("pre_athan"), contains("14 16:00"));
-      expect(localTimesOf("athan"), isNot(contains("14 16:00")));
+      // Maghrib is at 16:00, Isha at 17:00
+      for ((int, bool, bool) step in const [(61, true, false), (60, true, true), (57, true, true), (56, true, false), (60, false, false)]) {
+        setAlerts(14, {"preAthanReminderTime_isha": step.$1, "athanTimeAlert_maghrib": step.$2});
+        await reconcile();
+        String time = "2035-12-14T${step.$1 > 60 ? "22:59" : "23:0${60 - step.$1}"}:00";
+        Map<dynamic, dynamic> reminder = pending.values.singleWhere((request) =>
+            request["payload"].startsWith("prayer_alert_v2:pre_athan:") && request["scheduledDateTime"] == time);
+        expect(reminder["platformSpecifics"]["silent"], step.$3, reason: "$step");
+        expect(localTimesOf("athan").contains("14 16:00"), step.$2);
+      }
     });
   });
 
   group("Pause", () {
-    tearDown(() => AlertPauseService.pausedUntil.value = null);
+    tearDown(() => AlertPauseService.saved.value = null);
 
     void setAlerts() => setPreferences({"preAthanReminderAlert": true}, allPrayers);
     Future<void> pauseUntil(tz.TZDateTime end) async {
-      await setAll({AlertPauseService.pausedUntilKey: end.millisecondsSinceEpoch});
+      await setAll({
+        AlertPauseService.pausedFromKey: now.millisecondsSinceEpoch,
+        AlertPauseService.pausedUntilKey: end.millisecondsSinceEpoch,
+      });
       await PrayerAlertSchedulerService.reconcileSchedules();
     }
 
@@ -375,26 +379,50 @@ void main() {
       expect(pending, waiting);
     });
 
-    test("of more than 8 days comes from a wrong clock and is ignored", () async {
+    test("set while the clock was wrong costs at most the chosen length", () async {
+      // Days that the clock was ahead, and the days with silent athans once that time comes
+      for ((int, Set<int>) step in const [(20, {31, 32, 33}), (5, {16, 17, 18}), (-5, {})]) {
+        setAlerts();
+        await setAll({"preAthanReminderAlert": false, "iqamahTimeAlert": false});
+        now = on(11 + step.$1, 8);
+        await AlertPauseService.pause(AlertPause.threeDays);
+        await PrayerAlertSchedulerService.reconcileSchedules();
+        expect(pending.values.where((alert) => DateTime.parse("${alert["scheduledDateTime"]}Z").isBefore(now.add(const Duration(hours: 24)))), isEmpty);
+
+        // The right time again. Not forced, so the fingerprint has to notice it.
+        for (int day = 11; day <= 40; day++) {
+          now = on(day, 8, 1);
+          await PrayerAlertSchedulerService.reconcileSchedules();
+          int athans = localTimesOf("athan").where((time) => time.startsWith("${on(day, 0).day} ")).length;
+          expect(athans, step.$2.contains(day) ? 0 : 4, reason: "${step.$1} $day");
+        }
+      }
+    });
+
+    test("survives a correction of the clock by a minute, and doesn't count without a start", () async {
       setAlerts();
-      await pauseUntil(on(11, 5).add(const Duration(days: 8)));
-      expect(pending, isEmpty);
-      await pauseUntil(on(11, 5).add(const Duration(days: 8, minutes: 1)));
+      await AlertPauseService.pause(AlertPause.oneWeek);
+      for ((tz.TZDateTime, int) step in [(on(11, 4, 59), 0), (on(11, 4, 50), 0), (on(11, 4, 49), 30), (on(11, 5), 0)]) {
+        now = step.$1;
+        await PrayerAlertSchedulerService.reconcileSchedules();
+        expect(pending, hasLength(step.$2), reason: "$now");
+      }
+
+      await (await SharedPreferences.getInstance()).remove(AlertPauseService.pausedFromKey);
+      await PrayerAlertSchedulerService.reconcileSchedules();
       expect(pending, hasLength(30));
-      // Still in the settings, the screens ignore it as well
-      expect(AlertPauseService.readEnd(await SharedPreferences.getInstance(), now), isNull);
     });
 
     test("comes back at once with resume", () async {
       setAlerts();
       await AlertPauseService.pause(AlertPause.oneWeek);
       await PrayerAlertSchedulerService.reconcileSchedules();
-      expect(AlertPauseService.pausedUntil.value, on(18, 5));
+      expect(AlertPauseService.saved.value, (start: on(11, 5), end: on(18, 5)));
       expect(pending, isEmpty);
 
       await AlertPauseService.resume();
       await PrayerAlertSchedulerService.reconcileSchedules();
-      expect(AlertPauseService.pausedUntil.value, isNull);
+      expect(AlertPauseService.saved.value, isNull);
       expect(pending, hasLength(30));
     });
 

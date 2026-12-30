@@ -33,6 +33,9 @@ class PrayerAlertSchedulerService {
 
   static List<String> prayerIdsOf(String alertKey) => alertKey == "preAthanReminderAlert" ? reminderPrayerIds : athanPrayerIds;
 
+  // The longest athan of the app takes almost 4 minutes
+  static const Duration _longestAthan = Duration(minutes: 4);
+
   static final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
 
   static bool _isInitialized = false;
@@ -155,7 +158,7 @@ class PrayerAlertSchedulerService {
 
     // Also decides which alerts are still ahead
     tz.TZDateTime now = currentTime();
-    DateTime? pausedUntil = AlertPauseService.readEnd(prefs, now);
+    DateTime? pausedUntil = AlertPauseService.endAt(AlertPauseService.read(prefs), now);
 
     ({List<PrayerItem> today, List<PrayerItem> nextDay}) cachedDays = resolveCachedDays(
       todayItems: _readPrayerItemsFromPrefs(prefs, key: "prayerTimes"),
@@ -436,10 +439,7 @@ class PrayerAlertSchedulerService {
       if (minutesBefore != null && (isFriday ? prayerItem.id.toLowerCase() != "duhr" : !isJumuah)) {
         DateTime? reminderTime = _parsePrayerTimeForDate(prayerItem.startTime, date)?.subtract(Duration(minutes: minutesBefore));
 
-        // Only one can sound at a time, so an athan in the same minute goes first
-        if (reminderTime != null
-            && _isAhead(reminderTime, now: now, pausedUntil: pausedUntil)
-            && !athanTimes.any(reminderTime.isAtSameMomentAs)) {
+        if (reminderTime != null && _isAhead(reminderTime, now: now, pausedUntil: pausedUntil)) {
           int reminderId = _notificationId(date: date, prayerId: prayerItem.id, kind: "pre_athan");
 
           isComplete &= await _tryScheduleAlert("pre_athan", () => _schedulePreAthanReminder(
@@ -451,6 +451,8 @@ class PrayerAlertSchedulerService {
                 : l10n.preAthanReminderNotificationDescription(localizedPrayerName(l10n, prayerItem.id), minutesBefore),
             soundFilePath: reminderSoundFilePath,
             volume: reminderVolume,
+            isDuringAthan: athanTimes.any((athanTime) =>
+                !reminderTime.isBefore(athanTime) && reminderTime.isBefore(athanTime.add(_longestAthan))),
             useNativeAlarm: useNativeAlarms,
             scheduleMode: scheduleMode,
           ));
@@ -595,6 +597,7 @@ class PrayerAlertSchedulerService {
     required String body,
     required String? soundFilePath,
     required String volume,
+    required bool isDuringAthan,
     required bool useNativeAlarm,
     required AndroidScheduleMode scheduleMode,
   }) async {
@@ -616,13 +619,15 @@ class PrayerAlertSchedulerService {
       title: title,
       body: body,
       scheduledDate: _toUtc(reminderTime),
-      notificationDetails: _preAthanNotificationDetails(volume),
+      // The native service knows whether an athan is playing. A notification doesn't, and its sound would cut off one that is
+      // a notification as well.
+      notificationDetails: _preAthanNotificationDetails(volume, isSilent: isDuringAthan),
       payload: "prayer_alert_v2:pre_athan:$reminderId",
       androidScheduleMode: scheduleMode,
     );
   }
 
-  static NotificationDetails _preAthanNotificationDetails(String volume) {
+  static NotificationDetails _preAthanNotificationDetails(String volume, {bool isSilent = false}) {
     bool isAlarmVolume = volume != AthanAlarmService.notificationVolume;
 
     return NotificationDetails(
@@ -632,6 +637,7 @@ class PrayerAlertSchedulerService {
         isAlarmVolume ? "${Config.preAthanAlertChannel.name} (alarm volume)" : Config.preAthanAlertChannel.name,
         audioAttributesUsage: isAlarmVolume ? AudioAttributesUsage.alarm : AudioAttributesUsage.notification,
         channelDescription: Config.preAthanAlertChannel.description,
+        silent: isSilent,
         importance: Importance.high,
         priority: Priority.high,
         // Newer Android versions only allow the alarm volume for alarms
@@ -780,7 +786,7 @@ class PrayerAlertSchedulerService {
 
     return [
       // Raise this when alerts are scheduled in a different way, so an app update replaces the ones that are already waiting
-      "v3",
+      "v4",
       KelownaTimezone.id,
       "${date.year}-${date.month}-${date.day}",
       exactAlarmsAllowed,

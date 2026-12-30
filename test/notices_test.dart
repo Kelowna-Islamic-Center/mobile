@@ -29,7 +29,7 @@ void main() {
   setUp(() => PrayerAlertSchedulerService.currentTime = () => now);
   tearDown(() {
     PrayerAlertSchedulerService.currentTime = KelownaTimezone.now;
-    AlertPauseService.pausedUntil.value = null;
+    AlertPauseService.saved.value = null;
   });
 
   Future<Map<String, dynamic>> fetch({required bool isOld}) async => {
@@ -47,9 +47,13 @@ void main() {
 
   Future<void> pump(WidgetTester tester, Widget page,
       {required Size size, required Locale locale, double textScale = 1, bool isPaused = true, String timezone = "America/Toronto"}) async {
-    SharedPreferences.setMockInitialValues(
-        {if (isPaused) AlertPauseService.pausedUntilKey: now.add(const Duration(days: 7)).millisecondsSinceEpoch});
-    AlertPauseService.pausedUntil.value = null;
+    SharedPreferences.setMockInitialValues({
+      if (isPaused) ...{
+        AlertPauseService.pausedFromKey: now.millisecondsSinceEpoch,
+        AlertPauseService.pausedUntilKey: now.add(const Duration(days: 7)).millisecondsSinceEpoch,
+      },
+    });
+    AlertPauseService.saved.value = null;
     tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel("flutter_timezone"), (call) async => {"identifier": timezone});
     tester.view.devicePixelRatio = 1;

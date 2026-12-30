@@ -39,6 +39,24 @@ class KelownaTimezone {
 
   static tz.TZDateTime now() => tz.TZDateTime.now(location);
 
+  // The time at the server of the prayer times for a time in Kelowna. The server doesn't know yet that Kelowna stays on UTC-7. It still
+  // changes to UTC-8 in winter, like Los Angeles, so its day starts at 1:00 AM in Kelowna then.
+  static tz.TZDateTime serverTime(DateTime time) => tz.TZDateTime.from(
+      tz.TZDateTime(location, time.year, time.month, time.day, time.hour, time.minute, time.second),
+      tz.getLocation("America/Los_Angeles"));
+
+  // Whether prayer times that were loaded at one time have to be loaded again, because it's a new day in Kelowna or for the server
+  static bool isNewDay(DateTime last, DateTime now) =>
+      !_isSameDay(last, now) || !_isSameDay(serverTime(last), serverTime(now));
+
+  // The first minute of the server's day. The times are cached for the whole day, so nothing is requested until its clock is there as well.
+  static bool isServerMidnight(DateTime time) {
+    DateTime server = serverTime(time);
+    return server.hour == 0 && server.minute == 0;
+  }
+
+  static bool _isSameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
   static bool isBritishColumbiaOrYukon(String timezoneId) =>
       britishColumbiaAndYukonIds.contains(timezoneId);
 

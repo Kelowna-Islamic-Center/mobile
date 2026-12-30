@@ -24,14 +24,14 @@ class _AlertPauseBuilderState extends State<AlertPauseBuilder> {
   @override
   void initState() {
     super.initState();
-    AlertPauseService.pausedUntil.addListener(_update);
+    AlertPauseService.saved.addListener(_update);
     _update();
     unawaited(AlertPauseService.load());
   }
 
   @override
   void dispose() {
-    AlertPauseService.pausedUntil.removeListener(_update);
+    AlertPauseService.saved.removeListener(_update);
     _timer?.cancel();
     super.dispose();
   }
@@ -39,14 +39,12 @@ class _AlertPauseBuilderState extends State<AlertPauseBuilder> {
   void _update() {
     _timer?.cancel();
     DateTime now = PrayerAlertSchedulerService.currentTime();
-    DateTime? end = AlertPauseService.ignoreTooFar(AlertPauseService.pausedUntil.value, now);
-    if (end != null && !end.isAfter(now)) {
-      end = null;
-    }
+    SavedPause? pause = AlertPauseService.saved.value;
+    DateTime? end = AlertPauseService.endAt(pause, now);
 
-    if (end != null) {
+    if (pause != null && now.isBefore(pause.end)) {
       // Looks again every few seconds, because a timer stands still while the device sleeps, and the clock can be changed
-      Duration remaining = end.difference(now);
+      Duration remaining = pause.end.difference(now);
       Duration interval = const Duration(seconds: 10);
       _timer = Timer(remaining < interval ? remaining : interval, _update);
     }

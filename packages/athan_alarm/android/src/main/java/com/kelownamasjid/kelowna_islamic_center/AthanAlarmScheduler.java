@@ -38,10 +38,9 @@ public final class AthanAlarmScheduler {
   private static final String KEY_LEGACY_IDS = "scheduled_athan_ids";
 
   static final String FLUTTER_PREFS = "FlutterSharedPreferences";
-  // pausedUntilKey in alert_pause_service.dart
+  // The keys in alert_pause_service.dart
+  private static final String KEY_PAUSED_FROM = "flutter.alertsPausedFrom";
   private static final String KEY_PAUSED_UNTIL = "flutter.alertsPausedUntil";
-  // An end further away was set while the clock was wrong. The same limit as in alert_pause_service.dart.
-  private static final long LONGEST_PAUSE_MILLIS = 8 * 24 * 60 * 60 * 1000L;
 
   private AthanAlarmScheduler() {}
 
@@ -127,8 +126,9 @@ public final class AthanAlarmScheduler {
    * go off before it has run, or that restoreAlarms brings back.
    */
   static boolean isPaused(Context context) {
-    long remaining = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE).getLong(KEY_PAUSED_UNTIL, 0) - System.currentTimeMillis();
-    return remaining > 0 && remaining <= LONGEST_PAUSE_MILLIS;
+    SharedPreferences flutterPrefs = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE);
+    return AlertPause.isActive(
+      flutterPrefs.getLong(KEY_PAUSED_FROM, 0), flutterPrefs.getLong(KEY_PAUSED_UNTIL, 0), System.currentTimeMillis());
   }
 
   public static void markFired(Context context, int id) {
@@ -178,7 +178,7 @@ public final class AthanAlarmScheduler {
     );
 
     long triggerAtMillis = alarm.optLong("triggerAtMillis");
-    boolean isAthan = !AthanAudioForegroundService.SOUND_SYSTEM_NOTIFICATION.equals(alarm.optString("soundResName"));
+    boolean isAthan = !AthanAudioForegroundService.isReminder(alarm.optString("soundResName"));
     if (isAthan && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
       // While the phone sleeps, Android 8 to 11 deliver only one "allow while idle" alarm per app every 9 minutes, so a
       // reminder shortly before could delay the athan. An alarm clock has no such limit, but shows an icon in the status bar.

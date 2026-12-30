@@ -33,6 +33,7 @@ There are two parts. They began as two branches:
 
 - A reminder a chosen number of minutes before the athan, the same for all prayers or different for each
 - A reminder before Jumuah. On Fridays it replaces the one before Duhr.
+- A reminder never interrupts an athan that is playing. It comes without sound then.
 - A pause for an hour, until tomorrow, 3 days or a week, in the settings and in the menu of the wall clock. The main screen and the wall clock show until when. The alerts come back by themselves.
 - Athan and reminder can be turned on or off for each prayer, in the settings or with the icons beside the prayer times
 - One athan sound for all prayers, or a different one for each

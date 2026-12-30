@@ -108,12 +108,11 @@ class _PrayerListState extends State<PrayerList> with WidgetsBindingObserver {
   // The app can stay open for weeks, e.g. behind the wall clock.
   Future<void> _refreshPrayerTimes({Duration retryInterval = const Duration(minutes: 15)}) async {
     DateTime now = widget.now();
-    // The times are cached for the whole day, so the server gets a minute to reach the new day as well
-    if (now.hour == 0 && now.minute == 0) {
+    if (KelownaTimezone.isServerMidnight(now)) {
       return;
     }
 
-    bool isNewDay = !DateUtils.isSameDay(now, _lastRequest);
+    bool isNewDay = KelownaTimezone.isNewDay(_lastRequest, now);
     if (!isNewDay && !(_isRetryNeeded && now.difference(_lastRequest).abs() >= retryInterval)) {
       return;
     }

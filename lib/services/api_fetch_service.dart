@@ -28,7 +28,7 @@ class ApiFetchService {
     );
   }
 
-  // Requests that are running in this isolate, by date and calculation method
+  // Requests that are running in this isolate, by the date of the server and calculation method
   static final Map<String, Future<bool?>> _runningRequests = {};
 
   // Set local time data to updated prayer times from firebase functions api
@@ -55,7 +55,7 @@ class ApiFetchService {
       // Tries once more if the day or the calculation method changed during the request
       for (int i = 0; i < 2; i++) {
         await prefs.reload(); // The app or a background task may have changed them
-        String date = _formatDate(now());
+        String date = _getServerDate(now());
         String method = getCalculationMethod(prefs);
         String key = "$date $method";
 
@@ -74,9 +74,10 @@ class ApiFetchService {
 
   static String getCalculationMethod(SharedPreferences prefs) => prefs.getString("calculationMethod") ?? "hanafi";
 
-  static String _formatDate(DateTime time) => DateFormat("yyyy-MM-dd").format(time);
+  // The date that the server means by "today"
+  static String _getServerDate(DateTime time) => DateFormat("yyyy-MM-dd").format(KelownaTimezone.serverTime(time));
 
-  // Returns null without saving if the times are no longer for the current day and calculation method
+  // Returns null without saving if the times are no longer for the current day of the server and calculation method
   static Future<bool?> _requestAndSave(
     SharedPreferences prefs, {
     required String date,
@@ -90,7 +91,7 @@ class ApiFetchService {
         isHanbali ? "${Config.apiLinkForNextDay}&method=hanbali" : Config.apiLinkForNextDay, timeout);
 
     await prefs.reload();
-    if (_formatDate(now()) != date || getCalculationMethod(prefs) != method) {
+    if (_getServerDate(now()) != date || getCalculationMethod(prefs) != method) {
       return null;
     }
 

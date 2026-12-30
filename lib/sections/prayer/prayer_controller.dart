@@ -12,7 +12,7 @@ class PrayerController {
 
   // Get saved prayer times, updated from the server first if necessary. The result has:
   // "data" and "dataForNextDay": the prayers of today and tomorrow, or as close as possible when offline
-  // "timeStampDiff": days since the last update, 0 if there is nothing to update and -1 if unknown
+  // "timeStampDiff": days of the server since the last update, 0 if there is nothing to update and -1 if unknown
   // "day": the day that "data" is for, null if unknown
   // "isOtherMethod": whether they were calculated with another method than the chosen one
   static Future<Map<String, dynamic>> fetchPrayerTimes({DateTime Function() now = KelownaTimezone.now}) async {
@@ -48,8 +48,9 @@ class PrayerController {
       };
     }
 
-    int timeStampDiff = savedDay == null ? -1 : _daysBetween(savedDay, now);
-    // Offline on a later day, the times saved for the day after are the closest. The alerts use the same ones.
+    int timeStampDiff = savedDay == null ? -1 : _daysBetween(savedDay, KelownaTimezone.serverTime(now));
+    // On a later day, the times saved for the day after are the closest. They are the right ones offline on the next day, and until
+    // the server gets there as well. The alerts use the same ones.
     ({List<PrayerItem> today, List<PrayerItem> nextDay}) days = PrayerAlertSchedulerService.resolveCachedDays(
         todayItems: items, nextDayItems: nextDayItems, timeStamp: timeStamp, now: now);
 
@@ -58,8 +59,8 @@ class PrayerController {
 
     return {
       "timeStampDiff": timeStampDiff == 0 && isOtherMethod ? -1 : timeStampDiff,
-      // Of the times for the next day, unless they were saved today
-      "day": savedDay == null || timeStampDiff == 0 ? savedDay : DateTime(savedDay.year, savedDay.month, savedDay.day + 1),
+      // Of the times for the next day, unless they were saved for today
+      "day": savedDay == null || _daysBetween(savedDay, now) == 0 ? savedDay : DateTime(savedDay.year, savedDay.month, savedDay.day + 1),
       "isOtherMethod": isOtherMethod,
       "data": days.today,
       "dataForNextDay": days.nextDay

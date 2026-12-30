@@ -137,12 +137,11 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
   // Loads the times again on a new day, or every now and then while they are missing or outdated
   void _refreshPrayerTimes({Duration retryInterval = _retryInterval}) {
     DateTime now = widget.now();
-    // The times are cached for the whole day, so the server gets a minute to reach the new day as well
-    if (now.hour == 0 && now.minute == 0) {
+    if (KelownaTimezone.isServerMidnight(now)) {
       return;
     }
 
-    bool isNewDay = _dayOf(now) != _dayOf(_lastRequest);
+    bool isNewDay = KelownaTimezone.isNewDay(_lastRequest, now);
     if (isNewDay || (_isRetryNeeded && now.difference(_lastRequest).abs() >= retryInterval)) {
       unawaited(_loadPrayerTimes());
     }
