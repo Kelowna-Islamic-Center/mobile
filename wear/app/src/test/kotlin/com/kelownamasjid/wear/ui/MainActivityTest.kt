@@ -346,7 +346,7 @@ class MainActivityTest {
     fun `a missing permission shows below the times while an alert is on`() {
         app.shownNotifications().setNotificationsEnabled(false)
         open()
-        val warning = "Notifications are off. The alert screen won’t open."
+        val warning = "Notifications are off. Alerts may not show."
         scrollTo(warning)
         compose.runOnIdle { app.appData.settings.update { it.copy(athans = emptySet()) } }
         compose.waitForIdle()

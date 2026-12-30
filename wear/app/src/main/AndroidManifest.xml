@@ -17,6 +17,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- To turn the display on for an alert. Some Android versions don't grant it. -->
+    <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
+    <!-- Never used to draw over apps. Only lets the alert screen open from the background, if it is given over adb. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
 

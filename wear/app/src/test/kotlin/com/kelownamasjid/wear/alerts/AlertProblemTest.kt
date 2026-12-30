@@ -21,6 +21,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowNotificationManager
+import org.robolectric.shadows.ShadowSettings
 
 /** Robolectric can't change the answer to this question itself. */
 @Implements(NotificationManager::class)
@@ -63,6 +64,13 @@ class AlertProblemTest {
         FullScreenNotificationManager.isAllowed = false
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
         assertEquals(AlertProblem.entries, AlertProblem.find(app))
+    }
+
+    @Test
+    fun `a watch that lets the app open the screen itself needs no full-screen intent`() {
+        FullScreenNotificationManager.isAllowed = false
+        ShadowSettings.setCanDrawOverlays(true)
+        assertEquals(emptyList<AlertProblem>(), AlertProblem.find(app))
     }
 
     @Test

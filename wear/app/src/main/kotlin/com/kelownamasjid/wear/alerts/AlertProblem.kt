@@ -45,7 +45,7 @@ enum class AlertProblem(private val settingsAction: String) {
             val isChannelOff = manager.getNotificationChannel(AlertNotifications.CHANNEL)?.importance ==
                 NotificationManager.IMPORTANCE_NONE
             val canOpenScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-                manager.canUseFullScreenIntent()
+                manager.canUseFullScreenIntent() || Settings.canDrawOverlays(context)
             return listOfNotNull(
                 NOTIFICATIONS.takeIf { !manager.areNotificationsEnabled() || isChannelOff },
                 FULL_SCREEN.takeIf { !canOpenScreen },

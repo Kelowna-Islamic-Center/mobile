@@ -12,7 +12,7 @@ import com.kelownamasjid.wear.ui.theme.PrayerTimesTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Android opens this over everything else when an alert starts, also on a locked watch. */
+/** Opens over everything else when an alert starts, also on a locked watch, if the watch supports or allows it. */
 class AlertActivity : ComponentActivity() {
     private var hasEnded = false
 

@@ -24,8 +24,8 @@ class AlertNotifications(private val context: Context) {
         // A channel can't be changed once it exists. This one had no vibration.
         manager.deleteNotificationChannel(OLD_CHANNEL)
 
-        // The service vibrates and plays itself, as an alarm. But Wear OS turns the display on and opens the alert
-        // screen only for a notification with a sound or a vibration, so this has one that is too short to feel.
+        // The service vibrates and plays itself, as an alarm. But Wear OS shows a notification at once only
+        // if it has a sound or a vibration, so this has one that is too short to feel.
         val alerts = NotificationChannel(CHANNEL, texts.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_HIGH)
         alerts.setSound(null, null)
         alerts.vibrationPattern = longArrayOf(0, 1)
@@ -47,7 +47,7 @@ class AlertNotifications(private val context: Context) {
         manager.createNotificationChannels(listOf(alerts, finished, refused))
     }
 
-    /** For the service. Opens the alert screen by itself if the watch isn't in use. */
+    /** For the service. Some watches open the alert screen for it while the display is off, others only show it. */
     fun running(running: RunningAlert): Notification {
         val alertScreen = activity(AlertActivity::class.java)
         val stop = PendingIntent.getBroadcast(

@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
             val savedPages = rememberSaveableStateHolder()
             InAppLanguage {
                 PrayerTimesTheme {
-                    // The alert screen doesn't open by itself without notifications, or while the app is in use
+                    // The alert screen may not open by itself, least of all while the app is in use
                     running?.let {
                         BackHandler(onBack = AlertService::stop)
                         AlertScreen(it, onStop = AlertService::stop)

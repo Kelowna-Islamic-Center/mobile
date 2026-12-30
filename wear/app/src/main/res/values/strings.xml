@@ -30,7 +30,7 @@
     <string name="channel_refused">Alerts that couldn’t start</string>
 
     <string name="test_alert">Test alert</string>
-    <string name="problem_notifications">Notifications are off. The alert screen won’t open.</string>
+    <string name="problem_notifications">Notifications are off. Alerts may not show.</string>
     <string name="problem_full_screen">The alert screen isn’t allowed to open by itself.</string>
     <string name="problem_exact_alarms">Exact alarms are off. Alerts can be late.</string>
     <string name="vibrate">Vibrate</string>

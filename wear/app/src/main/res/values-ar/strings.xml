@@ -34,7 +34,7 @@
     <string name="channel_refused">تنبيهات تعذّر تشغيلها</string>
 
     <string name="test_alert">تجربة التنبيه</string>
-    <string name="problem_notifications">الإشعارات معطّلة. لن تظهر شاشة التنبيه.</string>
+    <string name="problem_notifications">الإشعارات معطّلة. قد لا تظهر التنبيهات.</string>
     <string name="problem_full_screen">لا يُسمح لشاشة التنبيه بالظهور تلقائيًا.</string>
     <string name="problem_exact_alarms">التنبيهات الدقيقة معطّلة. قد تتأخر التنبيهات.</string>
     <string name="vibrate">اهتزاز</string>

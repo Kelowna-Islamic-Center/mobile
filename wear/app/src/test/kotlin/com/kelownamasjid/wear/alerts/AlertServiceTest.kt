@@ -5,7 +5,9 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -41,6 +43,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.ShadowMediaPlayer.MediaInfo
 import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.util.DataSource
 
 @RunWith(RobolectricTestRunner::class)
@@ -49,6 +52,7 @@ class AlertServiceTest {
     private val vibrator = shadowOf(app.getSystemService(Vibrator::class.java))
     private val audioManager = app.getSystemService(AudioManager::class.java)
     private val manager = app.getSystemService(NotificationManager::class.java)
+    private val power = app.getSystemService(PowerManager::class.java)
     private val controller = Robolectric.buildService(AlertService::class.java)
     private val service get() = shadowOf(controller.get())
     private val players = mutableListOf<ShadowMediaPlayer>()
@@ -92,7 +96,7 @@ class AlertServiceTest {
     private fun notification(): Notification = service.lastForegroundNotification
     private fun channel(of: Notification) = manager.getNotificationChannel(of.channelId)
 
-    /** Wear OS turns the display on and opens the alert screen only for a notification that makes itself noticed. */
+    /** Wear OS shows a notification at once only if it makes itself noticed. */
     private fun assertAlerts(notification: Notification) {
         assertNotNull(notification.fullScreenIntent)
         val channel = channel(notification)
@@ -256,7 +260,7 @@ class AlertServiceTest {
         assertEquals(ShadowMediaPlayer.State.END, players[0].state)
         assertTrue(players[1].isReallyPlaying)
         assertEquals(athan, AlertService.running.value?.alert)
-        // Android opens the alert screen only for a new notification
+        // Android alerts only for a new notification
         assertNotEquals(firstId, service.lastForegroundNotificationId)
         assertAlerts(notification())
         pass(20)
@@ -287,7 +291,7 @@ class AlertServiceTest {
     }
 
     @Test
-    fun `the notification opens the alert screen with a vibration that nobody feels`() {
+    fun `the notification has a full-screen intent and a vibration that nobody feels`() {
         start(athan)
         assertEquals("Asr, 3:19 PM" to "Time for athan", notification().title() to notification().text())
         assertEquals(Notification.CATEGORY_ALARM, notification().category)
@@ -332,6 +336,111 @@ class AlertServiceTest {
         assertTrue(lock.isHeld)
         controller.get().onDestroy()
         assertFalse(lock.isHeld)
+    }
+
+    /** The one that turns the display on, if it was used. */
+    private fun displayLock() = ShadowPowerManager.getLatestWakeLock()
+        ?.takeIf { shadowOf(it).tag.endsWith(":alert-display") && it.isHeld }
+
+    @Test
+    fun `turns the display on for a moment if it is still off after 2 seconds`() {
+        shadowOf(power).turnScreenOn(false)
+        for (alert in listOf(reminder, athan)) {
+            start(alert)
+            pass(1)
+            assertNull("a full-screen intent comes first", displayLock())
+            pass(1)
+            assertNotNull(displayLock())
+            pass(11)
+            assertNull(displayLock())
+            assertNotNull(AlertService.running.value)
+        }
+    }
+
+    @Test
+    fun `leaves a display alone that is on`() {
+        shadowOf(power).turnScreenOn(false)
+        start(athan)
+        pass(1)
+        shadowOf(power).turnScreenOn(true)
+        pass(5)
+        assertNull(displayLock())
+    }
+
+    @Test
+    fun `turns the display on neither after Stop nor twice for a replaced alert`() {
+        shadowOf(power).turnScreenOn(false)
+        start(athan)
+        pass(1)
+        AlertService.stop()
+        pass(5)
+        assertNull(displayLock())
+
+        start(reminder)
+        pass(1)
+        start(athan)
+        pass(1)
+        assertNull("the reminder's wake-up is gone", displayLock())
+        pass(1)
+        val lock = displayLock()
+        assertNotNull(lock)
+        AlertService.stop()
+        assertFalse(lock!!.isHeld)
+    }
+
+    @Test
+    fun `releases the display when a newer alert starts or the service ends`() {
+        shadowOf(power).turnScreenOn(false)
+        start(reminder)
+        pass(2)
+        val first = displayLock()!!
+        start(athan)
+        assertFalse(first.isHeld)
+        pass(2)
+        val second = displayLock()!!
+        controller.get().onDestroy()
+        assertFalse(second.isHeld)
+    }
+
+    @Test
+    fun `turns the display on even if the sound breaks off`() {
+        shadowOf(power).turnScreenOn(false)
+        startWithSound(athan)
+        pass(1)
+        players.single().invokeErrorListener(1, 0)
+        pass(1)
+        assertNotNull(displayLock())
+    }
+
+    @Test
+    fun `opens the alert screen itself only with the permission`() {
+        ShadowSettings.setCanDrawOverlays(false)
+        start(athan)
+        assertNull(shadowOf(app as Application).nextStartedActivity)
+
+        ShadowSettings.setCanDrawOverlays(true)
+        start(athan)
+        val opened = shadowOf(app as Application).nextStartedActivity
+        assertEquals(AlertActivity::class.java.name, opened.component?.className)
+        assertNotEquals(0, opened.flags and Intent.FLAG_ACTIVITY_NEW_TASK)
+        assertNull(shadowOf(app as Application).nextStartedActivity)
+        // So the full-screen intent and a newer alert use the screen that is open
+        val screen = app.packageManager.getActivityInfo(opened.component!!, 0)
+        assertEquals(ActivityInfo.LAUNCH_SINGLE_INSTANCE, screen.launchMode)
+    }
+
+    @Test
+    fun `alerts even if the alert screen can't open`() {
+        ShadowSettings.setCanDrawOverlays(true)
+        shadowOf(power).turnScreenOn(false)
+        // No such activity makes startActivity throw
+        shadowOf(app.packageManager).removeActivity(ComponentName(app, AlertActivity::class.java))
+        shadowOf(app as Application).checkActivities(true)
+        start(athan)
+        assertTrue(vibrator.isVibrating)
+        assertEquals(AlertResult.VIBRATED, app.alerts.log.entries.value.first().result)
+        pass(2)
+        assertNotNull(displayLock())
     }
 
     @Test

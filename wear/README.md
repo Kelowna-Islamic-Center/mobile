@@ -27,7 +27,7 @@ A standalone Wear OS app that shows the Kelowna prayer times and alerts you. It 
 | `ui/` | Screens, with Compose for Wear OS. Here: the list of all pages, the language of the app, how it writes a time |
 | `ui/main/` | The main screen: countdown, ring and today's times |
 | `ui/settings/` | The settings, one page for each |
-| `ui/alert/` | The screen that opens when an alert starts |
+| `ui/alert/` | The alert screen |
 | `ui/test/` | The page to test the alerts |
 | `ui/theme/` | Colours |
 
@@ -87,14 +87,16 @@ Scroll down on the main screen, below today's times. Changes are saved at once. 
 
 The sound uses the alarm volume. If that is 0 or the sound can't be played, the watch vibrates instead. A reminder shows for 15 seconds, then a quiet notification stays until the athan.
 
-Wear OS turns the display on and opens the alert screen only for a notification that has a sound or a vibration. That is why the alerts' notification channel has a vibration of 1 ms, although the app does the real vibration itself. Android can't change a channel that exists, so changing its sound or vibration needs a new channel id.
+When an alert starts, the display turns on and shows a notification with a **Stop** button (**OK** for a reminder). On some watches the alert screen opens instead. It always opens if you allow it with the [command below](#optional-always-open-the-alert-screen). If the Prayer Times app itself is open, the alert shows in it.
 
-The alert screen opens by itself only while the watch isn't in use. If you are using the watch, Android may show just a pop-up with a **Stop** button. If the Prayer Times app itself is open, the alert screen shows in it.
+If the display is still off after 2 seconds, the app turns it on itself. Android 13 doesn't let it, so there the display may stay off until you raise your wrist.
+
+Wear OS shows a notification at once only if it has a sound or a vibration. That is why the alerts' notification channel has a vibration of 1 ms, although the app does the real vibration itself. Android can't change a channel that exists, so changing its sound or vibration needs a new channel id.
 
 ### Without permission
 
-- **Notifications off:** alerts still vibrate or play, but the alert screen doesn't open. Open the app to stop the alert.
-- **Alert screen not allowed to open by itself** (Android 14 and newer): there is only a notification with a Stop button.
+- **Notifications off:** alerts still vibrate or play, but the watch may not show them. Open the app to stop the alert.
+- **Alert screen not allowed to open by itself** (Android 14 and newer): there is only the notification with its button, unless you used the command below.
 - **Exact alarms off** (only possible on Android 12): alerts can be late, and there is only a notification that vibrates.
 
 If the app is force-stopped in the watch's settings, Android removes its alarms. Open the app once to set them again.
@@ -199,6 +201,16 @@ Menu names can differ a little between watch versions.
 You pair only once. For the next version, repeat steps 4 to 6. The port can change each time.
 
 If `adb` reports more than one device, add `-s WATCH_IP:PORT` after `adb`.
+
+### Optional: always open the alert screen
+
+This lets the app open the alert screen by itself when an alert starts. The watch has no setting for it. Run it while the watch is connected, after step 5:
+
+```bash
+adb shell appops set com.kelownamasjid.kelowna_islamic_center.wear SYSTEM_ALERT_WINDOW allow
+```
+
+Android calls this permission "display over other apps", but the app never does that. Updates keep it; after you uninstall the app, run the command again.
 
 ### If the update is refused
 

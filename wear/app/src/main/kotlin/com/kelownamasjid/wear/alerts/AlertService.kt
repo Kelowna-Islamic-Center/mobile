@@ -29,6 +29,7 @@ class AlertService : Service() {
     private val notifications by lazy { AlertNotifications(this) }
     private val vibration by lazy { AlertVibration(this) }
     private val sound by lazy { AlertSound(this) }
+    private val display by lazy { AlertDisplay(this) }
     private val wakeLock by lazy { newWakeLock(this, "alert") }
     private var lastStartId = 0
 
@@ -47,7 +48,7 @@ class AlertService : Service() {
         wakeLock.acquire((MAX_SOUND + Duration.ofSeconds(30)).toMillis())
         val new = RunningAlert(alert, minutesLeft(alert, appData.now()))
         try {
-            // A new number for every alert. Android opens the alert screen for a new notification, not for a changed one.
+            // A new number for every alert. Android alerts for a new notification, not for a changed one.
             ServiceCompat.startForeground(
                 this,
                 AlertNotifications.FIRST_RUNNING_ID + lastStartId % 2,
@@ -72,6 +73,8 @@ class AlertService : Service() {
             handler.postDelayed(sound::stop, REMINDER_SOUND.toMillis())
             endAfter(REMINDER)
         }
+        // Last, so that it can't delay the vibration or the sound
+        display.show()
         alerts.log.add(alert, if (playsSound) AlertResult.PLAYED else AlertResult.VIBRATED, appData.now())
     }
 
@@ -95,6 +98,7 @@ class AlertService : Service() {
 
     private fun end() {
         silence()
+        display.hide()
         runningAlert.value = null
         // With the number the service stays if a newer alert is already on its way
         stopSelf(lastStartId)
@@ -108,6 +112,7 @@ class AlertService : Service() {
 
     override fun onDestroy() {
         silence()
+        display.hide()
         service = null
         runningAlert.value = null
         if (wakeLock.isHeld) wakeLock.release()
