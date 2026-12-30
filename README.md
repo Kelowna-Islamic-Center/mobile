@@ -52,9 +52,9 @@ GitHub builds an APK for testing after each push to this branch: open the latest
 
 The test build uses placeholder Firebase files (see `.github/`), so prayer times and alerts work, but announcements, admin sign-in and changing the language in the app don't. It can't be used for the Play Store, or to update the app from there.
 
-### Planned: Galaxy Watch app
+### Galaxy Watch app
 
-A standalone Wear OS app in its own `wear/` folder, written in Kotlin, developed on a branch of its own. It isn't started yet.
+A standalone Wear OS app, written in Kotlin. It is in development in the `wear/` folder. See [wear/README.md](wear/README.md) for what works so far, and how to build and install it.
 
 - Next prayer with a countdown, and the times of the day
 - Athan and reminder on or off for each prayer, with vibration or sound

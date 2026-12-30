@@ -1,0 +1,89 @@
+# Tests the Galaxy Watch app and builds an APK to install on a watch.
+# Signed with a test key, so it's not for the Play Store.
+name: Galaxy Watch test build
+
+on:
+  push:
+    branches: [galaxy-watch-app]
+    paths:
+      - wear/**
+      - .github/workflows/wear-build.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wear-build-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: wear
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      # Robolectric needs Java 21 to run tests on Android 16
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: wear-gradle-${{ hashFiles('wear/**/*.gradle.kts', 'wear/gradle.properties', 'wear/gradle/**') }}
+          restore-keys: wear-gradle-
+      # The same key for every build, otherwise a new version can't be installed over an older one.
+      # A new key is saved right away, so that a failing or cancelled build can't lose it.
+      - uses: actions/cache/restore@v6
+        id: signing
+        with:
+          path: ~/wear-test-signing
+          key: wear-test-signing-key-v1
+      - name: Create test signing key
+        if: steps.signing.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/wear-test-signing"
+          keytool -genkeypair -keystore "$HOME/wear-test-signing/test.keystore" -storepass android -keypass android -alias test \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Test build"
+      - uses: actions/cache/save@v6
+        if: steps.signing.outputs.cache-hit != 'true'
+        with:
+          path: ~/wear-test-signing
+          key: wear-test-signing-key-v1
+      - name: Prepare test signing
+        run: printf 'storeFile=%s\nstorePassword=android\nkeyAlias=test\nkeyPassword=android\n' "$HOME/wear-test-signing/test.keystore" > key.properties
+      - name: Test
+        shell: bash
+        run: ./gradlew testDebugUnitTest verifyRoborazziDebug lintDebug --continue 2>&1 | tee build.log
+      - name: Build
+        shell: bash
+        run: |
+          ./gradlew assembleRelease -PversionCode="$((1000 + GITHUB_RUN_NUMBER))" 2>&1 | tee build.log
+          mv app/build/outputs/apk/release/app-release.apk kelowna-prayer-times-watch.apk
+      - name: Check signature
+        run: '"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs kelowna-prayer-times-watch.apk'
+      - name: Show errors
+        if: failure()
+        run: bash ../.github/show-errors.sh build.log
+      - name: Upload changed screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: changed-screenshots
+          path: wear/app/build/outputs/roborazzi
+          if-no-files-found: ignore
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kelowna-prayer-times-watch
+          path: wear/kelowna-prayer-times-watch.apk
+          if-no-files-found: error
+          retention-days: 30

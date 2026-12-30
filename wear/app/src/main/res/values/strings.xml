@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Prayer Times</string>
+
+    <string name="prayer_fajr">Fajr</string>
+    <string name="prayer_shurooq">Shurooq</string>
+    <string name="prayer_duhr">Duhr</string>
+    <string name="prayer_asr">Asr</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Isha</string>
+    <string name="prayer_jumuah">Jumuah</string>
+</resources>
