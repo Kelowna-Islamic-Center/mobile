@@ -19,10 +19,12 @@ def text(key, value):
     return f'<string name="{key}">{html.escape(value)}</string>'
 
 
-def times(at):
-    """Prayer times with Duhr at [at]. Enough days that the app has nothing to download."""
+def times(at, asr_at=None):
+    """Prayer times with Duhr at [at], and Asr at [asr_at] on the same day. Enough days that the app has nothing to download."""
     duhr = datetime.fromtimestamp(at, KELOWNA)
     others = {"fajr": "06:57", "shurooq": "08:55", "asr": "15:20", "maghrib": "17:06", "isha": "18:44", "jumuah": "13:30"}
+    if asr_at:
+        others["asr"] = datetime.fromtimestamp(asr_at, KELOWNA).strftime("%H:%M")
     days = [
         {
             "date": str(duhr.date() + timedelta(days=day)),
@@ -34,10 +36,26 @@ def times(at):
     return preferences(text("days", json.dumps(days)))
 
 
-def settings(alert_type):
-    """Only the athan of Duhr is on."""
-    athans = '<set name="athans"><string>DUHR</string></set>'
-    return preferences("\n".join([athans, text("alertType", alert_type), text("language", "ENGLISH")]))
+def settings(alert_type, paused_until=None):
+    """
+    Only the athan of Duhr is on. In the form of the app's first version, which the app must still understand.
+    With [paused_until] those of Duhr and Asr are on, and it is everything that the present app saves.
+    """
+    if paused_until is None:
+        athans = '<set name="athans"><string>DUHR</string></set>'
+        return preferences("\n".join([athans, text("alertType", alert_type), text("language", "ENGLISH")]))
+    prayers = ["FAJR", "DUHR", "ASR", "MAGHRIB", "ISHA", "JUMUAH"]
+    return preferences("\n".join([
+        '<set name="athans"><string>DUHR</string><string>ASR</string></set>',
+        '<set name="reminders" />',
+        *(f'<int name="minutesBefore.{prayer}" value="10" />' for prayer in prayers),
+        f'<long name="pausedUntil" value="{paused_until * 1000}" />',
+        text("alertType", alert_type),
+        text("calculationMethod", "HANAFI"),
+        text("iftarCountdown", "RAMADAN"),
+        '<int name="hijriCorrection" value="0" />',
+        text("language", "ENGLISH"),
+    ]))
 
 
 def plan(*alerts):
@@ -129,9 +147,9 @@ def small_png(source, target):
 if __name__ == "__main__":
     command, *arguments = sys.argv[1:]
     if command == "times":
-        print(times(int(arguments[0])), end="")
+        print(times(*map(int, arguments)), end="")
     elif command == "settings":
-        print(settings(arguments[0]), end="")
+        print(settings(arguments[0], *map(int, arguments[1:])), end="")
     elif command == "plan":
         print(plan(*arguments), end="")
     elif command == "result":

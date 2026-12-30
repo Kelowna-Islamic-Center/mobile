@@ -184,6 +184,7 @@ The tile's pictures in `res/drawable-nodpi` and `res/drawable-ar-nodpi` are for 
 
 - an athan while the watch sleeps and saves battery, and how late it comes
 - **Stop** on the alert screen, on the notification and in the open app
+- a pause: the watch stays asleep at the athan in it, and the next athan comes without opening the app
 - a reminder that an athan replaces
 - a restart of the watch, and an update of the app
 - on Wear OS 6, the app on a dimmed display

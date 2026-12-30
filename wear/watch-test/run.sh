@@ -117,21 +117,30 @@ kill_app() {
 }
 
 # arm VIBRATE|SOUND TIME [KIND:TIME...]: an athan at TIME, a whole minute. Or only test alerts, at any second.
+# With PAUSED_UNTIL and ASR_AT: the athan at TIME is in a pause, the next one at ASR_AT is after it.
 arm() {
-  local type=$1 at=$2 last
+  local type=$1 at=$2 last planned
   shift 2
-  if [ $# -gt 0 ]; then last=${*: -1}; else last=":$at"; fi
+  if [ $# -gt 0 ]; then last=${*: -1}; else last=":${ASR_AT:-$at}"; fi
   for _ in 1 2 3; do
-    python3 "$TOOLS" settings "$type" | put settings
-    python3 "$TOOLS" times "$at" | put prayer_times
+    python3 "$TOOLS" settings "$type" ${PAUSED_UNTIL:-} | put settings
+    python3 "$TOOLS" times "$at" ${ASR_AT:-} | put prayer_times
     if [ $# -gt 0 ]; then python3 "$TOOLS" plan "$@" | put alert_plan; else as_app rm -f "$FILES/alert_plan.xml"; fi
     kill_app
     watch input keyevent WAKEUP
     watch am start -W --activity-clear-task -n $MAIN > /dev/null
     sleep 3
-    if has "trigger&quot;:${last#*:}000" "$(as_app cat "$FILES/alert_plan.xml")" && has_alarms; then return; fi
+    planned=$(as_app cat "$FILES/alert_plan.xml")
+    if has "trigger&quot;:${last#*:}000" "$planned" && has_alarms; then
+      if [ -z "${PAUSED_UNTIL:-}" ]; then return; fi
+      if ! has "trigger&quot;:${at}000" "$planned"; then
+        say PASS "the app plans the athan after the pause, not the one in it"
+        return
+      fi
+    fi
   done
   say FAIL "the app plans the alert"
+  return 1
 }
 
 next_minute() { echo $((($(clock) + $1 + 59) / 60 * 60)); }
@@ -152,11 +161,13 @@ save_battery() {
   echo "deep idle: $(watch dumpsys deviceidle get deep), low power: $(watch settings get global low_power), $(wakefulness)"
 }
 
+log_entry() { as_app cat "$FILES/alert_log.xml" | python3 "$TOOLS" result "$1" "$2" 2> /dev/null; }
+
 # expect KIND TIME RESULT [EXTRA SECONDS]: waits for the alert and checks how it ran and how late
 expect() {
   local found="" end=$(($2 - $(clock) + MAX_DELAY + ${4:-15} + SECONDS))
   while [ -z "$found" ] && [ $SECONDS -lt $end ]; do
-    found=$(as_app cat "$FILES/alert_log.xml" | python3 "$TOOLS" result "$1" "$2" 2> /dev/null)
+    found=$(log_entry "$1" "$2")
     if [ -z "$found" ]; then sleep 1; fi
   done
   if [ -z "$found" ]; then
@@ -232,9 +243,16 @@ check_vibration() {
   fi
 }
 
+# The Stop button of the alert screen fills the bottom of the screen
+tap_alert_screen() {
+  local size
+  size=$(watch wm size | grep -oE '[0-9]+x[0-9]+' | tail -n 1)
+  watch input tap $((${size%x*} / 2)) $((${size#*x} * 87 / 100))
+}
+
 sound_and_stop() {
   begin stop
-  local at size start
+  local at start
   watch appops set $APP SYSTEM_ALERT_WINDOW allow
   at=$(next_minute 60)
   arm SOUND "$at"
@@ -246,10 +264,8 @@ sound_and_stop() {
     sleep 3
     check "plays at the alarm volume" plays
     screenshot stop-before
-    # The Stop button fills the bottom of the screen
-    size=$(watch wm size | grep -oE '[0-9]+x[0-9]+' | tail -n 1)
     start=$SECONDS
-    watch input tap $((${size%x*} / 2)) $((${size#*x} * 87 / 100))
+    tap_alert_screen
     check "Stop ends the service" until_true 10 is_stopped
     check "Stop ends the sound" until_true 5 is_silent
     say INFO "ended $((SECONDS - start)) s after the tap, the athan takes 176 s"
@@ -258,6 +274,35 @@ sound_and_stop() {
   fi
   end
 }
+
+# A pause ends between two athans. The app must stay silent for the first and come back for the second by itself.
+paused() {
+  begin paused
+  local at asr
+  watch appops set $APP SYSTEM_ALERT_WINDOW allow
+  at=$(next_minute 45)
+  # Both must be on the same day in Kelowna, 7 hours behind UTC
+  if [ $(((at - 25200) / 86400)) != $(((at + 120 - 25200) / 86400)) ]; then at=$((at + 120)); fi
+  asr=$((at + 120))
+  if PAUSED_UNTIL=$((at + 60)) ASR_AT=$asr arm VIBRATE "$at"; then
+    sleep_watch
+    save_battery
+    check "the watch sleeps before the athan in the pause" [ "$(clock)" -lt "$at" ]
+    until_true 300 is_after $((at + 8))
+    check "no alert runs in the pause" is_stopped
+    check "the watch still sleeps" is_asleep
+    if expect ATHAN "$asr" VIBRATED; then
+      until_true 10 shows AlertActivity
+      screenshot paused
+      tap_alert_screen
+      until_true 10 is_stopped
+    fi
+    # After the other one, which proves that the list can be read
+    check "the athan in the pause isn't in the list of the last alerts" [ -z "$(log_entry ATHAN "$at")" ]
+  fi
+  end
+}
+is_after() { [ "$(clock)" -ge "$1" ]; }
 
 # The app is open and in use, and may not open the alert screen
 in_app() {
@@ -418,6 +463,7 @@ screenshot start
 
 asleep_without_permission
 sound_and_stop
+paused
 in_app
 replaced
 restart
