@@ -102,6 +102,11 @@ jobs:
           flutter pub get
           flutter build apk --release --target-platform android-arm,android-arm64 --build-number "$((1000 + GITHUB_RUN_NUMBER))" 2>&1 | tee build.log
           mv build/app/outputs/flutter-apk/app-release.apk kelowna-prayer-times-test.apk
+      # After the build, because Flutter creates gradlew
+      - name: Test the native alarms
+        shell: bash
+        working-directory: android
+        run: ./gradlew :athan_alarm:testReleaseUnitTest 2>&1 | tee -a ../build.log
       - name: Check signature
         run: '"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs kelowna-prayer-times-test.apk'
       - name: Show errors
