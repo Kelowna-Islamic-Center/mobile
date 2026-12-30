@@ -388,9 +388,9 @@ void main() {
 
   group("Settings", () {
     List<bool> rowsEnabled(WidgetTester tester) => [
-          for (String title in ["Wall clock background", "Clock size", "Time format"])
+          for (String title in ["Wall clock background", "Clock size", "Time format", "Hijri date correction"])
             tester.widget<ListTile>(find.widgetWithText(ListTile, title)).enabled,
-          for (String title in ["Show seconds", "Show date and weekday", "Show iqamah times"])
+          for (String title in ["Show seconds", "Show date and weekday", "Show iqamah times", "Show moon phase", "Show Hijri date"])
             tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title)).onChanged != null,
         ];
 
@@ -473,7 +473,7 @@ void main() {
                   child: WallClockSettingsRows(settings: WallClockSettings.defaults, onChoosePicture: () {}, onChanged: (key, value) {}),
                 ),
               ));
-          expect(find.byType(DropdownButton<String>), findsNWidgets(4));
+          expect(find.byType(DropdownButton<String>), findsNWidgets(5));
           expect(tester.takeException(), isNull, reason: "$locale $textScale");
         }
       }

@@ -27,6 +27,9 @@ class WallClockSettings {
   static const String showSecondsKey = "wallClockShowSeconds";
   static const String showDateKey = "wallClockShowDate";
   static const String showIqamahKey = "wallClockShowIqamah";
+  static const String showMoonKey = "wallClockShowMoon";
+  static const String showHijriDateKey = "wallClockShowHijriDate";
+  static const String hijriCorrectionKey = "wallClockHijriCorrection";
 
   static const String standardDesign = "standard";
   static const String wallClockDesign = "wall_clock";
@@ -41,6 +44,9 @@ class WallClockSettings {
     showSecondsKey: true,
     showDateKey: true,
     showIqamahKey: true,
+    showMoonKey: true,
+    showHijriDateKey: true,
+    hijriCorrectionKey: "0",
   };
 
   final bool isEnabled;
@@ -52,6 +58,10 @@ class WallClockSettings {
   final bool showSeconds;
   final bool showDate;
   final bool showIqamah;
+  final bool showMoon;
+  final bool showHijriDate;
+  // Days to add to the calculated Hijri date, which can differ from the one announced after a moon sighting
+  final int hijriCorrection;
 
   const WallClockSettings({
     this.isEnabled = false,
@@ -62,6 +72,9 @@ class WallClockSettings {
     this.showSeconds = true,
     this.showDate = true,
     this.showIqamah = true,
+    this.showMoon = true,
+    this.showHijriDate = true,
+    this.hijriCorrection = 0,
   });
 
   factory WallClockSettings.fromPrefs(SharedPreferences prefs) => WallClockSettings(
@@ -73,5 +86,8 @@ class WallClockSettings {
         showSeconds: prefs.getBool(showSecondsKey) ?? true,
         showDate: prefs.getBool(showDateKey) ?? true,
         showIqamah: prefs.getBool(showIqamahKey) ?? true,
+        showMoon: prefs.getBool(showMoonKey) ?? true,
+        showHijriDate: prefs.getBool(showHijriDateKey) ?? true,
+        hijriCorrection: int.tryParse(prefs.getString(hijriCorrectionKey) ?? "") ?? 0,
       );
 }

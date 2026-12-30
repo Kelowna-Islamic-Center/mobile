@@ -4,6 +4,8 @@ import "package:flutter/material.dart";
 
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_alert_icons.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/moon_phase.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_sky.dart";
 import "package:kelowna_islamic_center/services/prayer_alert_scheduler_service.dart";
 import "package:kelowna_islamic_center/structs/prayer_item.dart";
 
@@ -27,6 +29,9 @@ class WallClockPrayerTimes extends StatelessWidget {
   final int daysOld;
   final double unit;
   final bool showIqamah;
+  // Shown below the prayers if there is room, null hides them
+  final MoonPhase? moonPhase;
+  final HijriDate? hijriDate;
   // Shows the icons to turn the athan and the reminder of each prayer on or off, if set. Called after a change.
   final VoidCallback? onAlertChanged;
 
@@ -38,6 +43,8 @@ class WallClockPrayerTimes extends StatelessWidget {
     required this.daysOld,
     required this.unit,
     this.showIqamah = true,
+    this.moonPhase,
+    this.hijriDate,
     this.onAlertChanged,
   });
 
@@ -140,10 +147,13 @@ class WallClockPrayerTimes extends StatelessWidget {
         if (showIqamah) _buildCell(iqamah, flex: 4, textDirection: timeDirection),
       ]));
 
+  // Height a prayer needs to have its icons on a second line
+  double get _twoLineHeight => unit * 3 + 40;
+
   // The icons go below the times, or in their place where the row is too low for a second line
   Widget _addAlertIcons(String id, String name, Widget row) => LayoutBuilder(builder: (context, constraints) {
         double iconSize = max(22, unit * 1.9);
-        bool hasSecondLine = constraints.maxHeight >= unit * 3 + 40;
+        bool hasSecondLine = constraints.maxHeight >= _twoLineHeight;
         Widget icons = PrayerAlertIcons(
           prayerId: id,
           color: DefaultTextStyle.of(context).style.color,
@@ -188,6 +198,16 @@ class WallClockPrayerTimes extends StatelessWidget {
                     : row));
   }
 
+  // What the prayers can spare for the moon and the date
+  double _getSkyHeight(double height) {
+    // The title row, and the warning with up to four lines
+    double prayersHeight = height - unit * (daysOld > 0 ? 9 : 2.2);
+    // Always leaves room for the icons on a large tablet, so that the moon doesn't change its size when they appear.
+    // Smaller screens only do so while the icons are shown. One more than needed, against rounding.
+    double spareHeight = prayersHeight - (_twoLineHeight + 1) * prayerIds.length;
+    return spareHeight >= unit * 14 || onAlertChanged != null ? spareHeight : prayersHeight - unit * 3.4 * prayerIds.length;
+  }
+
   @override
   Widget build(BuildContext context) {
     AppLocalizations l10n = AppLocalizations.of(context)!;
@@ -201,13 +221,14 @@ class WallClockPrayerTimes extends StatelessWidget {
             fontFeatures: const [FontFeature.tabularFigures()]),
         child: Padding(
             padding: EdgeInsetsDirectional.fromSTEB(unit * 1.6, unit * 2.2, 0, unit * 2.2),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            child: LayoutBuilder(builder: (context, constraints) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Padding(
                   padding: EdgeInsets.only(bottom: unit * 0.6),
                   child: DefaultTextStyle.merge(
                       style: smallStyle,
                       child: _buildRow("", l10n.athan, l10n.wallClockIqamah))),
               for (String id in prayerIds) _buildPrayer(l10n, id),
+              WallClockSky(moonPhase: moonPhase, hijriDate: hijriDate, unit: unit, maxHeight: _getSkyHeight(constraints.maxHeight)),
               if (daysOld > 0)
                 Padding(
                     padding: EdgeInsets.fromLTRB(unit * 0.8, unit * 0.6, unit * 0.8, 0),
@@ -215,6 +236,6 @@ class WallClockPrayerTimes extends StatelessWidget {
                         maxLines: 4,
                         overflow: TextOverflow.ellipsis,
                         style: smallStyle.copyWith(color: const Color(0xFFD9B26A)))),
-            ])));
+            ]))));
   }
 }

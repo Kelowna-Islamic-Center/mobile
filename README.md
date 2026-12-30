@@ -80,3 +80,5 @@ For more details, see [Building & Distribution Documentation](https://kelowna-is
 ## License
 
 GPL-v3
+
+The moon picture (`assets/images/moon.jpg`) is by NASA's Scientific Visualization Studio.

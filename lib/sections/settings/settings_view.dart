@@ -732,6 +732,38 @@ class WallClockSettingsRows extends StatelessWidget {
               : null,
           secondary: const Icon(Icons.record_voice_over_rounded),
           title: Text(l10n.wallClockShowIqamah)),
+
+      SwitchListTile(
+          value: settings[WallClockSettings.showMoonKey] ?? true,
+          onChanged: isWallClock
+              ? (bool newValue) {
+                  onChanged(WallClockSettings.showMoonKey, newValue);
+                }
+              : null,
+          secondary: const Icon(Icons.nightlight_round),
+          title: Text(l10n.wallClockShowMoon)),
+
+      SwitchListTile(
+          value: settings[WallClockSettings.showHijriDateKey] ?? true,
+          onChanged: isWallClock
+              ? (bool newValue) {
+                  onChanged(WallClockSettings.showHijriDateKey, newValue);
+                }
+              : null,
+          secondary: const Icon(Icons.event_rounded),
+          title: Text(l10n.wallClockShowHijriDate)),
+
+      _buildDropdownTile(
+        settingKey: WallClockSettings.hijriCorrectionKey,
+        icon: Icons.edit_calendar_rounded,
+        title: l10n.wallClockHijriCorrection,
+        enabled: isWallClock && (settings[WallClockSettings.showHijriDateKey] ?? true),
+        options: {
+          "-1": l10n.wallClockHijriEarlier,
+          "0": l10n.wallClockHijriCalculated,
+          "1": l10n.wallClockHijriLater,
+        },
+      ),
     ]);
   }
 }

@@ -7,8 +7,10 @@ import "package:intl/intl.dart" show DateFormat;
 
 import "package:kelowna_islamic_center/sections/prayer/prayer_controller.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/flip_card.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/moon_phase.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_prayer_times.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_sky.dart";
 import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
 
 // Full screen flip clock with the prayer times beside it, made to be read from across a room.
@@ -288,6 +290,11 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
                   daysOld: _daysOld,
                   unit: unit,
                   showIqamah: widget.settings.showIqamah,
+                  moonPhase: widget.settings.showMoon ? MoonPhase.at(now) : null,
+                  hijriDate: widget.settings.showHijriDate
+                      ? WallClockSky.getHijriDate(now,
+                          maghrib: _prayerTimes["maghrib"]?.athan, correction: widget.settings.hijriCorrection)
+                      : null,
                   onAlertChanged: widget.onAlertChanged)),
           Expanded(
               child: Center(
