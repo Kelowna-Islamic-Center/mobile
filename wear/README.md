@@ -7,10 +7,10 @@ A standalone Wear OS app that shows the Kelowna prayer times and alerts you. It 
 The app is in development. **Working now:**
 
 - The app starts and shows its name, in English or Arabic
+- It fetches the prayer times and saves them for offline use. No screen shows them yet
 
 **Not built yet:**
 
-- Fetching the prayer times and saving them for offline use
 - Main screen with the next prayer, a countdown and the times of the day
 - Athan and reminder on or off for each prayer, with vibration or sound
 - A tile with the next prayer
@@ -22,11 +22,25 @@ The app is in development. **Working now:**
 
 | Folder | What it holds |
 | --- | --- |
-| `time/` | Prayers and times. Plain Kotlin, without Android |
+| `time/` | Prayers and times: Kelowna's time, which athan or prayer is past or next, the Friday rules. Plain Kotlin, without Android |
+| `data/` | Fetching and saving the prayer times, the settings, the background update |
 | `ui/` | Screens, with Compose for Wear OS |
 | `ui/theme/` | Colours |
 
 Texts are in `app/src/main/res/values` (English) and `values-ar` (Arabic). Library versions are in `gradle/libs.versions.toml`.
+
+## How the prayer times are fetched and kept
+
+- The watch fetches the times of today and tomorrow itself, over any internet connection it has.
+- It checks every 8 hours, and again when the calculation method (Hanafi or Hanbali) changes. It downloads only if something is missing. Android can delay this while the watch saves battery.
+- It keeps the times of the last week. Without a connection for longer, it uses the latest times it has.
+- Times and settings can be read after a restart, before the watch is unlocked.
+
+### Dates and time zone
+
+- Kelowna stays on UTC-7 all year since March 2026. The app has this rule built in, because the time zone data on a watch may be older. The time zone set on the watch doesn't matter.
+- The server doesn't know this rule yet. In winter its day starts an hour late, at 1:00 AM in Kelowna. The app takes this into account, so times are saved under the right date. It fetches the new day after 1:00 AM.
+- If the server is corrected, change the zone in `data/ServerDay.kt`.
 
 ## Build and test
 
@@ -41,6 +55,8 @@ Run everything from the `wear/` folder:
 cd wear
 ./gradlew testDebugUnitTest verifyRoborazziDebug lintDebug assembleRelease
 ```
+
+Tests never use the real server. They use a small one on the computer itself (`FakeServer`).
 
 ### Screenshot tests
 

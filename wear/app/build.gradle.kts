@@ -89,4 +89,5 @@ dependencies {
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.work.testing)
 }

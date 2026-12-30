@@ -18,6 +18,7 @@ wear-compose-material3 = { module = "androidx.wear.compose:compose-material3", v
 wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "wearCompose" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
+work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 tiles = { module = "androidx.wear.tiles:tiles", version.ref = "tiles" }
 protolayout = { module = "androidx.wear.protolayout:protolayout", version.ref = "protolayout" }
 protolayout-material3 = { module = "androidx.wear.protolayout:protolayout-material3", version.ref = "protolayout" }
