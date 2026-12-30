@@ -7,7 +7,10 @@ on:
     paths:
       - wear/watch-test/**
       - wear/app/src/main/AndroidManifest.xml
+      - wear/app/src/main/kotlin/com/kelownamasjid/wear/PrayerTimesApp.kt
       - wear/app/src/main/kotlin/com/kelownamasjid/wear/alerts/**
+      - wear/app/src/main/kotlin/com/kelownamasjid/wear/data/**
+      - wear/app/src/main/kotlin/com/kelownamasjid/wear/time/**
       - .github/workflows/wear-watch-test.yml
   workflow_dispatch:
 

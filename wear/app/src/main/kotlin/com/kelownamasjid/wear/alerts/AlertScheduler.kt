@@ -31,9 +31,13 @@ class AlertScheduler(private val context: Context) {
         val now = context.appData.now()
         val saved = store.load()
         val due = saved.alerts.filter { it.trigger <= now }
-        val next = due.filter { it.isStillUseful(now) }.maxWithOrNull(compareBy({ it.trigger }, { it.kind == AlertKind.ATHAN }))
+        val useful = due.filter { it.isStillUseful(now) }.sortedBy { it.trigger }
+        val reminder = useful.lastOrNull { it.kind == AlertKind.REMINDER }
+        val next = useful.lastOrNull { it.kind == AlertKind.ATHAN } ?: reminder
         next?.let { AlertService.start(context, it) }
-        (due - setOfNotNull(next)).forEach(log::addMissed)
+        // The service would do the same, but Android may refuse to start it
+        reminder?.takeIf { it != next }?.let { AlertService.showQuietly(context, it) }
+        (due - setOfNotNull(next, reminder)).forEach(log::addMissed)
         plan(now, saved.copy(alerts = saved.alerts - due.toSet(), lastStarted = next?.takeUnless { it.isTest } ?: saved.lastStarted))
     }
 

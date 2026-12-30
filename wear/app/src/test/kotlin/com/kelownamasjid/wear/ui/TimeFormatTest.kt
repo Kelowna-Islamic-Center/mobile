@@ -93,12 +93,15 @@ class TimeFormatTest {
     }
 
     @Test
-    fun `the end of a pause is a time within a day, and then a date`() {
+    fun `the end of a pause is a time, with the date if it isn't within a day`() {
         set24Hours(false)
         fun ends(end: String, now: String) =
             listOf(Language.ENGLISH, Language.ARABIC).map { context.inLanguage(it).formatPauseEnd(at(end), at(now)) }
         assertEquals(listOf("12:00 AM", "12:00 ص"), ends("2026-12-31T00:00", now = "13:55"))
-        assertEquals(listOf("2 Jan", "2 يناير"), ends("2027-01-02T13:55", now = "13:55"))
+        assertEquals(listOf("2 Jan, 1:55\u00A0PM", "2 يناير، 1:55\u00A0م"), ends("2027-01-02T13:55", now = "13:55"))
+        val english = context.inLanguage(Language.ENGLISH)
+        assertEquals("2 Jan", english.formatPauseEndBriefly(at("2027-01-02T13:55"), at("13:55")))
+        assertEquals("12:00 AM", english.formatPauseEndBriefly(at("2026-12-31T00:00"), at("13:55")))
         assertEquals(listOf("1:55 PM", "1:55 م"), ends("2027-01-02T13:55", now = "2027-01-01T13:55"))
     }
 

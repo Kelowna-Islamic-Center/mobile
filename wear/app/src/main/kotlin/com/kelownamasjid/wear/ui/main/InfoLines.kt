@@ -7,7 +7,7 @@ import com.kelownamasjid.wear.R
 import com.kelownamasjid.wear.data.CalculationMethod
 import com.kelownamasjid.wear.data.appData
 import com.kelownamasjid.wear.ui.formatDate
-import com.kelownamasjid.wear.ui.formatPauseEnd
+import com.kelownamasjid.wear.ui.formatPauseEndBriefly
 import com.kelownamasjid.wear.ui.settings.nameId
 import java.time.Instant
 
@@ -21,7 +21,7 @@ class InfoLines(val warning: List<String>, val pause: String?, val iftar: String
 fun infoLines(state: MainState, now: Instant, isUpdating: Boolean, chosen: CalculationMethod): InfoLines {
     val context = LocalContext.current
     val warning = timesWarning(state, isUpdating, chosen).orEmpty()
-    val pause = state.pauseEnd?.let { stringResource(R.string.alerts_paused_until, context.formatPauseEnd(it, now)) }
+    val pause = state.pauseEnd?.let { stringResource(R.string.alerts_paused_until, context.formatPauseEndBriefly(it, now)) }
     // While Maghrib is next, the large countdown is the one to iftar
     val iftar = state.iftar?.takeIf { !state.isIftarNext && (warning.isEmpty() || pause == null) }
         // Only the large countdown has seconds

@@ -50,9 +50,9 @@ class AlertNotifications(private val context: Context) {
 
     /**
      * For the service. Some watches open the alert screen for it while the display is off, others only show it.
-     * [isQuiet]: only in the list of notifications.
+     * [isQuiet]: only in the list of notifications. [isRepeated]: it shows already and must not alert again.
      */
-    fun running(running: RunningAlert, isQuiet: Boolean): Notification {
+    fun running(running: RunningAlert, isQuiet: Boolean, isRepeated: Boolean): Notification {
         val alertScreen = activity(AlertActivity::class.java)
         val stop = PendingIntent.getBroadcast(
             context, 0,
@@ -65,6 +65,7 @@ class AlertNotifications(private val context: Context) {
             .apply { if (!isQuiet) setFullScreenIntent(alertScreen, true) }
             .addAction(0, texts.getString(if (isAthan) R.string.stop else R.string.ok), stop)
             .setDeleteIntent(stop)
+            .setOnlyAlertOnce(isRepeated)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
@@ -73,7 +74,7 @@ class AlertNotifications(private val context: Context) {
     fun showRefused(running: RunningAlert) =
         manager.notify(REFUSED_ID, builder(REFUSED_CHANNEL, running).setAutoCancel(true).build())
 
-    /** Stays quietly until it is dismissed or the athan comes. */
+    /** Also for one that came during an athan. Stays quietly until it is dismissed or the athan comes. */
     fun showFinishedReminder(alert: Alert) {
         val left = Duration.between(context.appData.now(), alert.athanAt).toMillis()
         if (left <= 0) return

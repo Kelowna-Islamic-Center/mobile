@@ -7,11 +7,13 @@ import android.content.Intent
 import com.kelownamasjid.wear.PrayerTimesApp
 import com.kelownamasjid.wear.data.AppData
 import com.kelownamasjid.wear.data.CalculationMethod
+import com.kelownamasjid.wear.data.Pause
 import com.kelownamasjid.wear.data.PrayerApi
 import com.kelownamasjid.wear.data.PrayerTimesStore
 import com.kelownamasjid.wear.data.SavedDay
 import com.kelownamasjid.wear.time.DayTimes
 import com.kelownamasjid.wear.time.PrayerId
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -35,6 +37,9 @@ fun day(date: LocalDate, times: Map<PrayerId, String> = WINTER_TIMES) =
 /** "15:19" on December 30, or with a date such as "2027-01-01T15:19". */
 fun at(local: String): Instant =
     LocalDateTime.parse(if ("T" in local) local else "${DEC_30}T$local").toInstant(ZoneOffset.ofHours(-7))
+
+/** A pause that began long enough ago. */
+fun pauseUntil(end: Instant) = Pause(from = end - Duration.ofDays(7), until = end)
 
 /** Saved times for December 30 and 31, and a server that can't be reached. */
 fun PrayerTimesApp.useWinterTimes(now: () -> Instant) {

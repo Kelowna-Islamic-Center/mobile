@@ -9,6 +9,7 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import com.kelownamasjid.wear.R
+import com.kelownamasjid.wear.data.Pause
 import com.kelownamasjid.wear.data.PauseLength
 import com.kelownamasjid.wear.data.appData
 import com.kelownamasjid.wear.time.Timetable
@@ -33,17 +34,17 @@ fun PausePage(onDone: () -> Unit, listState: TransformingLazyColumnState = remem
     val clock = LocalContext.current.appData.now
     val now = currentTime(remember { Timetable(emptyList()) })
     SettingsPage(R.string.pause_alerts, listState) { settings, change ->
-        fun pauseUntil(end: Instant?) {
-            change { it.copy(pausedUntil = end) }
+        fun choose(pause: Pause?) {
+            change { it.copy(pause = pause) }
             onDone()
         }
         settings.pauseEnd(now)?.let { end ->
             item { Note(stringResource(R.string.alerts_paused_until, LocalContext.current.formatPauseEnd(end, now))) }
-            item { ActionButton(stringResource(R.string.resume_now)) { pauseUntil(null) } }
+            item { ActionButton(stringResource(R.string.resume_now)) { choose(null) } }
         }
         items(PauseLength.entries.size) { index ->
             val length = PauseLength.entries[index]
-            ActionButton(stringResource(length.nameId)) { pauseUntil(length.end(clock())) }
+            ActionButton(stringResource(length.nameId)) { choose(length.startingAt(clock())) }
         }
     }
 }

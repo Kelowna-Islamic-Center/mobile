@@ -39,7 +39,7 @@ def times(at, asr_at=None):
 def settings(alert_type, paused_until=None):
     """
     Only the athan of Duhr is on. In the form of the app's first version, which the app must still understand.
-    With [paused_until] those of Duhr and Asr are on, and it is everything that the present app saves.
+    With [paused_until], the end of an hour's pause, those of Duhr and Asr are on, and it is everything that the present app saves.
     """
     if paused_until is None:
         athans = '<set name="athans"><string>DUHR</string></set>'
@@ -49,6 +49,7 @@ def settings(alert_type, paused_until=None):
         '<set name="athans"><string>DUHR</string><string>ASR</string></set>',
         '<set name="reminders" />',
         *(f'<int name="minutesBefore.{prayer}" value="10" />' for prayer in prayers),
+        f'<long name="pausedFrom" value="{(paused_until - 3600) * 1000}" />',
         f'<long name="pausedUntil" value="{paused_until * 1000}" />',
         text("alertType", alert_type),
         text("calculationMethod", "HANAFI"),

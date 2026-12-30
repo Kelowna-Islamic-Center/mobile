@@ -4,6 +4,7 @@ import com.kelownamasjid.wear.alerts.DEC_30
 import com.kelownamasjid.wear.alerts.WINTER_TIMES
 import com.kelownamasjid.wear.alerts.at
 import com.kelownamasjid.wear.alerts.day
+import com.kelownamasjid.wear.alerts.pauseUntil
 import com.kelownamasjid.wear.data.IftarCountdown
 import com.kelownamasjid.wear.data.Settings
 import com.kelownamasjid.wear.time.PrayerId
@@ -144,7 +145,7 @@ class MainStateTest {
 
     @Test
     fun `is paused until the end`() {
-        fun pauseEnd(now: String) = MainState(winter, at(now), Settings(pausedUntil = at("14:55"))).pauseEnd
+        fun pauseEnd(now: String) = MainState(winter, at(now), Settings(pause = pauseUntil(at("14:55")))).pauseEnd
         assertEquals(at("14:55"), pauseEnd("14:54:59"))
         assertNull(pauseEnd("14:55"))
     }

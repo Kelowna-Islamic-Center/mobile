@@ -33,7 +33,10 @@ private fun SharedPreferences.write(settings: Settings) = edit()
     .putStringSet("athans", settings.athans.mapTo(mutableSetOf()) { it.name })
     .putStringSet("reminders", settings.reminders.mapTo(mutableSetOf()) { it.name })
     .apply { settings.reminderMinutes.forEach { (prayer, minutes) -> putInt(minutesKey(prayer), minutes) } }
-    .apply { settings.pausedUntil?.let { putLong("pausedUntil", it.toEpochMilli()) } ?: remove("pausedUntil") }
+    .apply {
+        settings.pause?.let { putLong("pausedFrom", it.from.toEpochMilli()).putLong("pausedUntil", it.until.toEpochMilli()) }
+            ?: remove("pausedFrom").remove("pausedUntil")
+    }
     .putString("alertType", settings.alertType.name)
     .putString("calculationMethod", settings.calculationMethod.name)
     .putString("iftarCountdown", settings.iftarCountdown.name)
@@ -51,6 +54,8 @@ private fun SharedPreferences.readSettings(): Settings {
     fun prayers(key: String, all: List<PrayerId>) =
         (saved[key] as? Set<*>)?.let { names -> all.filterTo(mutableSetOf()) { it.name in names } }
 
+    fun instant(key: String) = (saved[key] as? Long)?.let(Instant::ofEpochMilli)
+
     fun minutes(key: String) = (saved[key] as? Int)?.takeIf { it in MINUTES_BEFORE_CHOICES }
 
     // Until version 1.0 there was one time for all prayers, and Jumuah had no reminder of its own
@@ -62,7 +67,7 @@ private fun SharedPreferences.readSettings(): Settings {
         athans = prayers("athans", ATHAN_PRAYERS) ?: default.athans,
         reminders = reminders,
         reminderMinutes = REMINDER_PRAYERS.associateWith { minutes(minutesKey(it)) ?: sharedMinutes },
-        pausedUntil = (saved["pausedUntil"] as? Long)?.let(Instant::ofEpochMilli),
+        pause = instant("pausedFrom")?.let { from -> instant("pausedUntil")?.let { until -> Pause(from, until) } },
         alertType = AlertType.entries.find { it.name == saved["alertType"] } ?: default.alertType,
         calculationMethod = CalculationMethod.entries.find { it.name == saved["calculationMethod"] } ?: default.calculationMethod,
         iftarCountdown = IftarCountdown.entries.find { it.name == saved["iftarCountdown"] } ?: default.iftarCountdown,

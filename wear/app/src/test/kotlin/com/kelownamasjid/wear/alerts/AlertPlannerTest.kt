@@ -112,7 +112,7 @@ class AlertPlannerTest {
     @Test
     fun `a pause leaves out what is before its end`() {
         fun first(until: String, settings: Settings = Settings()) =
-            plan("15:00", settings.copy(pausedUntil = at(until))).alerts.first()
+            plan("15:00", settings.copy(pause = pauseUntil(at(until)))).alerts.first()
         assertEquals(athan(ASR, "15:19"), first("15:19"))
         assertEquals(athan(MAGHRIB, "17:05"), first("15:20"))
         assertEquals(athan(FAJR, "2026-12-31T06:57"), first("2026-12-31T00:00"))
@@ -124,10 +124,10 @@ class AlertPlannerTest {
 
     @Test
     fun `a pause keeps every wake time, and one that is over changes nothing`() {
-        val paused = plan("15:00", Settings(pausedUntil = at("2027-01-06T15:00")))
+        val paused = plan("15:00", Settings(pause = pauseUntil(at("2027-01-06T15:00"))))
         assertTrue(paused.alerts.isEmpty())
         assertEquals(plan("15:00").wakeTimes, paused.wakeTimes)
-        assertEquals(plan("15:00"), plan("15:00", Settings(pausedUntil = at("15:00"))))
+        assertEquals(plan("15:00"), plan("15:00", Settings(pause = pauseUntil(at("15:00")))))
     }
 
     @Test

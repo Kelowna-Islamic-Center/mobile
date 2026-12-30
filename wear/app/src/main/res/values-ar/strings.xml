@@ -142,6 +142,7 @@
     <string name="pause_alerts">إيقاف التنبيهات مؤقتًا</string>
     <string name="not_paused">غير موقوفة</string>
     <string name="paused_until">حتى %1$s</string>
+    <string name="date_and_time">%1$s، %2$s</string>
     <string name="resume_now">استئناف الآن</string>
     <string name="pause_hour">ساعة واحدة</string>
     <string name="pause_until_tomorrow">حتى الغد</string>

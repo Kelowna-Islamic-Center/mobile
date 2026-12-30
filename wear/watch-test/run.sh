@@ -331,23 +331,27 @@ replaced() {
   local at
   watch appops set $APP SYSTEM_ALERT_WINDOW allow
   at=$(($(clock) + 60))
-  # The athan of the saved times is tomorrow's, so only the two test alerts come
-  arm VIBRATE $(((at - 7200) / 60 * 60)) "REMINDER:$at" "ATHAN:$((at + 10))"
+  # The athan of the saved times is tomorrow's, so only the test alerts come
+  arm VIBRATE $(((at - 7200) / 60 * 60)) "REMINDER:$at" "ATHAN:$((at + 10))" "REMINDER:$((at + 18))"
   sleep_watch
   if expect REMINDER "$at" VIBRATED; then
     check "the reminder's screen opens" until_true 6 shows AlertActivity
     screenshot replaced-reminder
   fi
   if expect ATHAN $((at + 10)) VIBRATED; then
-    # Longer than the reminder would have lasted
-    sleep 8
+    # A reminder doesn't interrupt the athan. This is also later than the first one would have ended.
+    expect REMINDER $((at + 18)) NOTIFICATION
     check "the athan still runs" is_running
     check "the alert screen is still open" shows AlertActivity
+    check "Stop still shows" has_stop
+    say INFO "$(($(clock) - at - 10)) s after the athan's start, it vibrates for 30 s"
     screenshot replaced-athan
     check "ends by itself" until_true 40 is_stopped
   fi
   end
 }
+
+has_stop() { [ -n "$(screen_xml | python3 "$TOOLS" middle Stop)" ]; }
 
 restart() {
   begin restart

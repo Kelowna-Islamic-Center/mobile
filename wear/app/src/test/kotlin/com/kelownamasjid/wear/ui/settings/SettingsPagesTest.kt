@@ -42,7 +42,7 @@ class SettingsPagesTest {
     @Test
     fun pause() {
         roundScreenshots("pause") { PausePage(onDone = {}) }
-        app.appData.settings.update { it.copy(pausedUntil = PauseLength.WEEK.end(at("13:55"))) }
+        app.appData.settings.update { it.copy(pause = PauseLength.WEEK.startingAt(at("13:55"))) }
         roundScreenshots("pause-paused") { PausePage(onDone = {}) }
     }
 

@@ -25,7 +25,7 @@ class SettingsStoreTest {
                 athans = setOf(PrayerId.FAJR, PrayerId.DUHR, PrayerId.ASR, PrayerId.MAGHRIB, PrayerId.ISHA),
                 reminders = emptySet(),
                 reminderMinutes = (ATHAN_PRAYERS + PrayerId.JUMUAH).associateWith { 10 },
-                pausedUntil = null,
+                pause = null,
                 alertType = AlertType.VIBRATE,
                 calculationMethod = CalculationMethod.HANAFI,
                 iftarCountdown = IftarCountdown.RAMADAN,
@@ -42,7 +42,7 @@ class SettingsStoreTest {
             athans = emptySet(),
             reminders = setOf(PrayerId.FAJR, PrayerId.ISHA),
             reminderMinutes = REMINDER_PRAYERS.zip(listOf(5, 15, 20, 30, 45, 60)).toMap(),
-            pausedUntil = Instant.parse("2026-12-30T22:55:00Z"),
+            pause = Pause(Instant.parse("2026-12-30T21:55:42Z"), Instant.parse("2026-12-30T22:55:00Z")),
             alertType = AlertType.SOUND,
             calculationMethod = CalculationMethod.HANBALI,
             iftarCountdown = IftarCountdown.ALWAYS,
@@ -53,8 +53,8 @@ class SettingsStoreTest {
         store.update { changed }
         assertEquals(changed, store.flow.value)
         assertEquals(changed, store().current)
-        store.update { it.copy(pausedUntil = null) }
-        assertEquals(changed.copy(pausedUntil = null), store().current)
+        store.update { it.copy(pause = null) }
+        assertEquals(changed.copy(pause = null), store().current)
     }
 
     @Test
@@ -81,6 +81,13 @@ class SettingsStoreTest {
             .putString("language", "")
             .commit()
         assertEquals(Settings(athans = setOf(PrayerId.FAJR)), store().current)
+    }
+
+    @Test
+    fun `a pause without its start doesn't count`() {
+        val preferences = context.deviceProtectedPreferences("settings")
+        preferences.edit().putLong("pausedUntil", Instant.parse("2026-12-30T22:55:00Z").toEpochMilli()).commit()
+        assertEquals(null, store().current.pause)
     }
 
     private fun saveAsVersion1(reminders: Set<String>, minutes: Int) = context.deviceProtectedPreferences("settings").edit()

@@ -35,6 +35,7 @@ import com.kelownamasjid.wear.alerts.FullScreenNotificationManager
 import com.kelownamasjid.wear.alerts.DEC_30
 import com.kelownamasjid.wear.alerts.at
 import com.kelownamasjid.wear.alerts.day
+import com.kelownamasjid.wear.alerts.pauseUntil
 import com.kelownamasjid.wear.alerts.deliver
 import com.kelownamasjid.wear.alerts.shownNotifications
 import com.kelownamasjid.wear.alerts.useWinterTimes
@@ -43,6 +44,7 @@ import com.kelownamasjid.wear.data.AppData
 import com.kelownamasjid.wear.data.CalculationMethod
 import com.kelownamasjid.wear.data.FakeServer
 import com.kelownamasjid.wear.data.Language
+import com.kelownamasjid.wear.data.Pause
 import com.kelownamasjid.wear.data.PrayerTimesStore
 import com.kelownamasjid.wear.data.SavedDay
 import com.kelownamasjid.wear.data.appData
@@ -232,16 +234,16 @@ class MainActivityTest {
         open()
         tap("Pause alerts")
         tap("1 hour")
-        assertEquals(at("14:55"), settings.pausedUntil)
+        assertEquals(Pause(at("13:55"), at("14:55")), settings.pause)
         scrollTo("Until 2:55 PM")
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         compose.onNodeWithContentDescription(line).assertHeightIsAtLeast(48.dp).performClick()
         compose.waitForIdle()
         tap("Resume now")
         compose.onNodeWithContentDescription(line).assertDoesNotExist()
-        assertEquals(null, settings.pausedUntil)
+        assertEquals(null, settings.pause)
 
-        compose.runOnIdle { app.appData.settings.update { it.copy(pausedUntil = at("14:55")) } }
+        compose.runOnIdle { app.appData.settings.update { it.copy(pause = pauseUntil(at("14:55"))) } }
         compose.waitForIdle()
         now = at("14:54:59")
         app.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))

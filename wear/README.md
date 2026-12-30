@@ -43,7 +43,7 @@ Texts are in `app/src/main/res/values` (English) and `values-ar` (Arabic). Libra
 - The Hijri date is below the clock, and with the year above the list. It is from the Umm al-Qura calendar, as in the mobile app, and changes at Maghrib. The table in `time/HijriDate.kt` ends with the year 1500 (2077).
 - Below the countdown there are up to three lines, only when they are needed. With three, the Hijri date makes room:
   1. In yellow, if the times aren't the right ones for today: the saved times are from another date, or Asr is still for the other calculation. The list says it too. It goes away after an update.
-  2. Until when the alerts are paused. Tap it to change that.
+  2. Until when the alerts are paused: the time, or the date if it is more than a day. Tap it to change that.
   3. The countdown to iftar, from Fajr until Maghrib. It gives way to the other two. When Maghrib is the next prayer, there is no second countdown: the large one is for iftar too, and the line below it says "Iftar at" instead of "at".
 - The small time at the top is the watch's own clock. Prayer times are always in Kelowna's time. If the two differ, a line above the list says "Times are in Kelowna time". This happens while you travel, and in winter if the time zone data on the watch is old. The countdown is still right.
 - **While the display is dimmed:** on Wear OS 6 and newer the app stays visible. It then changes about once a minute, shows whole minutes instead of seconds, and draws only thin lines for the ring and the next prayer. On older versions the watch shows a blurred picture of the app with the time. When you raise your wrist, the countdown is right again at once.
@@ -88,7 +88,8 @@ Scroll down on the main screen, below today's times. **Pause alerts** comes firs
 - The app also wakes at every prayer without an alert, to keep its times up to date.
 - The alarms only wake the app. What it does then comes from the saved plan, so an alert doesn't come twice.
 - After a restart, an app update or a change of the clock, the app sets its alarms again. This works before the watch is unlocked.
-- If the watch was off or busy, an alert still comes up to 10 minutes late. After that it is skipped. If several are due, only the latest comes, and an athan before a reminder for the same minute.
+- If the watch was off or busy, an alert still comes up to 10 minutes late. After that it is skipped. If several are due, only the latest comes.
+- A reminder never interrupts an athan, also if both are due at once. It then shows only as a quiet notification. An athan does replace a reminder.
 
 | Alert | Vibrate | Sound |
 | --- | --- | --- |
@@ -110,7 +111,7 @@ Wear OS shows a notification at once only if it has a sound or a vibration. That
 - A pause leaves out every athan and reminder whose own time is before its end. It doesn't change the switches, and it doesn't stop an alert that is already running. Test alerts still come.
 - The alerts after the end are planned like all others, so they come back without opening the app, also after a restart.
 - **1 hour** ends at a whole minute, and **Until tomorrow** at midnight in Kelowna.
-- An end more than 8 days away doesn't count. The watch's clock was wrong when it was set.
+- A pause doesn't count before its start, except in the 10 minutes before it, for small corrections of the clock. So if the clock was ahead when you paused and is right again, the alerts come back at once. When the time of that pause comes, alerts can be left out, but only for its length.
 
 ### Without permission
 
@@ -127,13 +128,13 @@ Open the app and scroll down to **Test alert**.
 - **Athan now** and **Reminder now** show the alert at once.
 - **Athan in 1 minute** and **Athan in 15 minutes** set a real alarm. Use the longer one, leave the app and let the screen turn off, to see whether the alert comes on time while the watch sleeps.
 - **Next alert** is what comes next, tests included.
-- **Last alerts** has the last 20, the newest first, with the planned time and how late the vibration or sound started. A few seconds are normal. **Missed** means that an alert didn't come, for example because the watch was off or a newer alert took its place. **Only a notification** means that Android didn't let the alert start.
+- **Last alerts** has the last 20, the newest first, with the planned time and how late the vibration or sound started. A few seconds are normal. **Missed** means that an alert didn't come, for example because the watch was off or a newer alert took its place. **Only a notification** means that a reminder came during an athan, or that Android didn't let the alert start.
 - A yellow line at the top shows what Android doesn't allow the app. Tap it to open the setting.
 
 ## Tile and complications
 
 - **Tile:** swipe from the watch face to the end of the tiles, add a tile and choose **Next prayer**. It shows the next prayer, the time left and the five times of the day. On Fridays Jumuah takes the place of Duhr.
-- **Complications:** hold the watch face, customize it, tap a place for a complication and choose **Past athan**, **Next athan** or **Countdown to athan**. They show athans, so on Fridays it is Duhr. Most places show the time without AM or PM.
+- **Complications:** hold the watch face, customize it, tap a place for a complication and choose **Past athan**, **Next athan** or **Countdown to athan**. They show athans, so on Fridays it is Duhr. Most places show the time without AM or PM. They show no warning when the saved times are old. A tap opens the app, which does.
 - **Countdown to athan** shows the time left, and where the watch face has room also the name of the prayer, an icon and a ring that fills up from the last athan to the next.
 - A yellow warning sign on the tile means that the times aren't the right ones for today, for example after more than a day without a connection, or while Asr is still for the other calculation. It goes away after an update.
 - Tap any of them to open the app.
@@ -180,12 +181,12 @@ The tile's pictures in `res/drawable-nodpi` and `res/drawable-ar-nodpi` are for 
 
 ### Test on simulated watches
 
-**Actions > Galaxy Watch alert test** tests the alerts on simulated watches with Wear OS 3, 4, 5 and 6. It runs on every push to `galaxy-watch-app` that changes the alerts, the manifest or the test itself. You can also start it by hand. It checks:
+**Actions > Galaxy Watch alert test** tests the alerts on simulated watches with Wear OS 3, 4, 5 and 6. It runs on every push to `galaxy-watch-app` that changes the alerts, the times, the settings, the manifest or the test itself. You can also start it by hand. It checks:
 
 - an athan while the watch sleeps and saves battery, and how late it comes
 - **Stop** on the alert screen, on the notification and in the open app
 - a pause: the watch stays asleep at the athan in it, and the next athan comes without opening the app
-- a reminder that an athan replaces
+- a reminder that an athan replaces, and one that comes during the athan
 - a restart of the watch, and an update of the app
 - on Wear OS 6, the app on a dimmed display
 
