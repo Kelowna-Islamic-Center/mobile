@@ -19,6 +19,7 @@ import com.kelownamasjid.wear.data.AppData
 import com.kelownamasjid.wear.data.CalculationMethod
 import com.kelownamasjid.wear.data.FakeServer
 import com.kelownamasjid.wear.data.Language
+import com.kelownamasjid.wear.time.PrayerId
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -89,7 +90,7 @@ class GlanceUpdatesTest {
 
     @Test
     fun `asks for nothing if nothing changed, such as at a reminder`() {
-        app.data.settings.update { it.copy(minutesBefore = 5, alertType = AlertType.SOUND) }
+        app.data.settings.update { it.copy(alertType = AlertType.SOUND).withReminder(PrayerId.FAJR, 5) }
         alarmArrives("15:09")
         assertEquals(emptyList<String>(), requests())
     }

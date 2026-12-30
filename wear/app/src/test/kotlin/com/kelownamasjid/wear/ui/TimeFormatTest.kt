@@ -5,6 +5,7 @@ import android.provider.Settings
 import com.kelownamasjid.wear.alerts.DEC_30
 import com.kelownamasjid.wear.alerts.at
 import com.kelownamasjid.wear.data.Language
+import com.kelownamasjid.wear.time.HijriDate
 import java.util.TimeZone
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -89,5 +90,23 @@ class TimeFormatTest {
     fun `dates have Western digits in both languages`() {
         assertEquals("Wed 30 Dec", context.inLanguage(Language.ENGLISH).formatWeekdayAndDate(DEC_30))
         assertEquals("الأربعاء 30 ديسمبر", context.inLanguage(Language.ARABIC).formatWeekdayAndDate(DEC_30))
+    }
+
+    @Test
+    fun `the end of a pause is a time within a day, and then a date`() {
+        set24Hours(false)
+        fun ends(end: String, now: String) =
+            listOf(Language.ENGLISH, Language.ARABIC).map { context.inLanguage(it).formatPauseEnd(at(end), at(now)) }
+        assertEquals(listOf("12:00 AM", "12:00 ص"), ends("2026-12-31T00:00", now = "13:55"))
+        assertEquals(listOf("2 Jan", "2 يناير"), ends("2027-01-02T13:55", now = "13:55"))
+        assertEquals(listOf("1:55 PM", "1:55 م"), ends("2027-01-02T13:55", now = "2027-01-01T13:55"))
+    }
+
+    @Test
+    fun `Hijri dates in both languages`() {
+        val date = HijriDate(1448, 9, 1)
+        assertEquals("1 Ramadan 1448", context.inLanguage(Language.ENGLISH).formatHijriDate(date))
+        assertEquals("1 رمضان 1448", context.inLanguage(Language.ARABIC).formatHijriDate(date))
+        assertEquals("29 Dhul Hijjah", context.inLanguage(Language.ENGLISH).formatHijriDay(HijriDate(1448, 12, 29)))
     }
 }

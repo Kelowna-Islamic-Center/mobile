@@ -5,9 +5,11 @@ A standalone Wear OS app that shows the Kelowna prayer times and alerts you. It 
 ## What it does
 
 - Main screen with the next prayer and a countdown, and below it today's times. On Fridays with Jumuah
+- The Hijri date, and a countdown to iftar in Ramadan
 - Settings, in English or Arabic
 - The times are saved for offline use
-- Athan and reminder alerts with vibration or sound, also after a restart
+- Athan and reminder alerts with vibration or sound, also after a restart. Each prayer has its own reminder time
+- Alerts can be paused for an hour, until tomorrow, for 3 days or for a week
 - A tile with the next prayer, a countdown and the five times of the day
 - Three complications for the watch face: **Past athan**, **Next athan** and **Countdown to athan**
 - A page to test the alerts
@@ -18,7 +20,7 @@ A standalone Wear OS app that shows the Kelowna prayer times and alerts you. It 
 
 | Folder | What it holds |
 | --- | --- |
-| `time/` | Prayers and times: Kelowna's time, which athan or prayer is past or next, the Friday rules. Plain Kotlin, without Android |
+| `time/` | Prayers and times: Kelowna's time, which athan or prayer is past or next, the Friday rules, the Hijri date. Plain Kotlin, without Android |
 | `data/` | Fetching and saving the prayer times, the settings, the background update |
 | `alerts/` | Athan and reminder: planning, alarms, vibration, sound, notifications, the list of the last alerts |
 | `glances/` | What the tile and the complications share: what they show in the next 48 hours, and when they ask for an update |
@@ -38,23 +40,31 @@ Texts are in `app/src/main/res/values` (English) and `values-ar` (Arabic). Libra
 - The countdown shows minutes, and seconds in the last minute. The ring fills from the previous prayer to the next.
 - On Fridays it counts down to Jumuah instead of Duhr.
 - In summer, Isha can be after midnight. The list then stays on the evening before until Isha has come.
-- If the saved times are from another date, or Asr is still for the other calculation, a yellow text above the list says so.
+- The Hijri date is below the clock, and with the year above the list. It is from the Umm al-Qura calendar, as in the mobile app, and changes at Maghrib. The table in `time/HijriDate.kt` ends with the year 1500 (2077).
+- Below the countdown there are up to three lines, only when they are needed. With three, the Hijri date makes room:
+  1. In yellow, if the times aren't the right ones for today: the saved times are from another date, or Asr is still for the other calculation. The list says it too. It goes away after an update.
+  2. Until when the alerts are paused. Tap it to change that.
+  3. The countdown to iftar, from Fajr until Maghrib. It gives way to the other two. When Maghrib is the next prayer, there is no second countdown: the large one is for iftar too, and the line below it says "Iftar at" instead of "at".
 - The small time at the top is the watch's own clock. Prayer times are always in Kelowna's time. If the two differ, a line above the list says "Times are in Kelowna time". This happens while you travel, and in winter if the time zone data on the watch is old. The countdown is still right.
 - **While the display is dimmed:** on Wear OS 6 and newer the app stays visible. It then changes about once a minute, shows whole minutes instead of seconds, and draws only thin lines for the ring and the next prayer. On older versions the watch shows a blurred picture of the app with the time. When you raise your wrist, the countdown is right again at once.
 
 ## Settings
 
-Scroll down on the main screen, below today's times. Changes are saved at once. Swipe right to go back.
+Scroll down on the main screen, below today's times. **Pause alerts** comes first, see [below](#pause). Changes are saved at once. Swipe right to go back.
 
 | Setting | Choices | At first |
 | --- | --- | --- |
 | Athan | On or off for each prayer | All on |
-| Reminder | On or off for each prayer, and 5, 10, 15, 20 or 30 minutes before for all of them | All off, 10 minutes |
+| Reminder | For each prayer and for Jumuah: off, or 5, 10, 15, 20, 30, 45 or 60 minutes before | All off |
 | Alert type | Vibrate or sound, for athan and reminder | Vibrate |
 | Calculation | Hanafi or Hanbali. Only changes Asr, and needs a connection | Hanafi |
+| Iftar countdown | Off, Ramadan only or always | Ramadan only |
+| Hijri date | A day earlier, as calculated or a day later. Also decides when Ramadan is | As calculated |
 | Language | The watch's language, English or Arabic | The watch's language, or English if it is neither |
 
 - Shurooq has no alert. On Fridays the athan is at Duhr, not at Jumuah, so the switch for Duhr counts.
+- On Fridays there is no reminder before Duhr, but one before Jumuah. The entry for Jumuah does nothing on other days.
+- The first version had one reminder time for all prayers. After the update every prayer has that time, and Jumuah is on if Duhr was.
 - If Android doesn't allow something that alerts need, a yellow button shows above the settings while an alert is on. Tap it to open the watch's setting for it.
 
 ## How the prayer times are fetched and kept
@@ -78,14 +88,14 @@ Scroll down on the main screen, below today's times. Changes are saved at once. 
 - The app also wakes at every prayer without an alert, to keep its times up to date.
 - The alarms only wake the app. What it does then comes from the saved plan, so an alert doesn't come twice.
 - After a restart, an app update or a change of the clock, the app sets its alarms again. This works before the watch is unlocked.
-- If the watch was off or busy, an alert still comes up to 10 minutes late. After that it is skipped. If several are due, only the latest comes.
+- If the watch was off or busy, an alert still comes up to 10 minutes late. After that it is skipped. If several are due, only the latest comes, and an athan before a reminder for the same minute.
 
 | Alert | Vibrate | Sound |
 | --- | --- | --- |
 | Athan | 30 seconds | The athan once, about 3 minutes |
 | Reminder | Twice, briefly | The watch's notification sound, at most 10 seconds |
 
-The sound uses the alarm volume. If that is 0 or the sound can't be played, the watch vibrates instead. A reminder shows for 15 seconds, then a quiet notification stays until the athan.
+The sound uses the alarm volume. If that is 0 or the sound can't be played, the watch vibrates instead. A reminder shows for 15 seconds, then a quiet notification stays until the athan or Jumuah.
 
 When an alert starts, the display turns on and there is a notification with a **Stop** button (**OK** for a reminder). Depending on the watch, the notification shows at once, or you have to swipe up on the watch face. On some watches the alert screen opens instead. It always opens if you allow it with the [command below](#recommended-always-open-the-alert-screen). If the Prayer Times app itself is open, the alert shows in it.
 
@@ -94,6 +104,13 @@ While the alert is on the screen, its notification is a quiet one. Otherwise the
 If the display is still off after 2 seconds, the app turns it on itself. Android 13 doesn't let it, so there the display may stay off until you raise your wrist.
 
 Wear OS shows a notification at once only if it has a sound or a vibration. That is why the alerts' notification channel has a vibration of 1 ms, although the app does the real vibration itself. Android can't change a channel that exists, so changing its sound or vibration needs a new channel id.
+
+### Pause
+
+- A pause leaves out every athan and reminder whose own time is before its end. It doesn't change the switches, and it doesn't stop an alert that is already running. Test alerts still come.
+- The alerts after the end are planned like all others, so they come back without opening the app, also after a restart.
+- **1 hour** ends at a whole minute, and **Until tomorrow** at midnight in Kelowna.
+- An end more than 8 days away doesn't count. The watch's clock was wrong when it was set.
 
 ### Without permission
 

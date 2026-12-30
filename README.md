@@ -94,10 +94,12 @@ The test build uses placeholder Firebase files (see `.github/`), so prayer times
 
 A standalone Wear OS app in the `wear/` folder, written in Kotlin. It doesn't need a phone. See [wear/README.md](wear/README.md) for what it does, and how to download, install and build it.
 
-- Next prayer with a countdown, and the times of the day
-- Athan and reminder on or off for each prayer, with vibration or sound
-- A tile with the next prayer
-- Two complications for the watch face: the past athan and the next athan
+- Next prayer with a countdown, the times of the day and the Hijri date
+- Athan and reminder on or off for each prayer, with vibration or sound. Each prayer has its own reminder time.
+- Alerts can be paused for an hour, until tomorrow, for 3 days or for a week
+- The time left until iftar, and a warning when the times are old
+- A tile with a countdown and the five times of the day
+- Three complications for the watch face: the past athan, the next athan and the countdown to it
 
 ## Prerequisites
 

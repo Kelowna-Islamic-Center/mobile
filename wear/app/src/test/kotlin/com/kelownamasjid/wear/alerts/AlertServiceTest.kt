@@ -196,6 +196,22 @@ class AlertServiceTest {
     }
 
     @Test
+    fun `a pause doesn't stop an alert that runs`() {
+        start(athan)
+        app.data.settings.update { it.copy(pausedUntil = now.plusSeconds(3600)) }
+        assertEquals(athan, AlertService.running.value?.alert)
+        assertTrue(vibrator.isVibrating)
+    }
+
+    @Test
+    fun `the reminder for Jumuah doesn't speak of an athan`() {
+        start(Alert(AlertKind.REMINDER, PrayerId.JUMUAH, at("2027-01-01T13:30"), at("2027-01-01T13:20")))
+        pass(16)
+        val left = app.shownNotifications().getNotification(AlertNotifications.FINISHED_REMINDER_ID)
+        assertEquals("Jumuah" to "Prayer at 1:30 PM", left.title() to left.text())
+    }
+
+    @Test
     fun `a reminder plays the watch's sound for at most 10 seconds`() {
         startWithSound(reminder)
         assertEquals(DataSource.toDataSource(app, Settings.System.DEFAULT_NOTIFICATION_URI), players.single().dataSource)

@@ -58,13 +58,17 @@ class AlertScheduler(private val context: Context) {
         plan(now, saved.copy(alerts = saved.alerts + Alert(AlertKind.ATHAN, prayer, now + delay, isTest = true)))
     }
 
-    /** Keeps the tests and what is still due from [saved], and replaces everything else. */
+    /** Keeps the tests and what is still due from [saved], but only tests in a pause, and replaces everything else. */
     private fun plan(now: Instant, saved: SavedPlan) {
         val data = context.appData
-        val new = AlertPlanner.plan(Timetable(data.prayerTimes.days.value), data.settings.current, now)
+        val settings = data.settings.current
+        val new = AlertPlanner.plan(Timetable(data.prayerTimes.days.value), settings, now)
+        val isPaused = settings.pauseEnd(now) != null
         // Forgotten if the clock was hours ahead and is right again, because then the athan is still to come
         val lastStarted = saved.lastStarted?.takeIf { it.trigger <= now + MAX_DELAY }
-        val kept = saved.alerts.filter { it.trigger <= now || (it.isTest && it.trigger <= now + AlertPlanner.RANGE) }
+        val kept = saved.alerts.filter {
+            if (it.isTest) it.trigger <= now + AlertPlanner.RANGE else it.trigger <= now && !isPaused
+        }
         val alerts = (kept + new.alerts.filterNot { lastStarted != null && it.repeats(lastStarted) }).sortedBy { it.trigger }
         store.save(SavedPlan(alerts, lastStarted))
         alarms.set(alertTimes = alerts.map { it.trigger }, wakeTimes = new.wakeTimes)

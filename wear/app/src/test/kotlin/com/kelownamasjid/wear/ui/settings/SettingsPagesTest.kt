@@ -5,6 +5,7 @@ import com.kelownamasjid.wear.PrayerTimesApp
 import com.kelownamasjid.wear.alerts.at
 import com.kelownamasjid.wear.alerts.useWinterTimes
 import com.kelownamasjid.wear.data.CalculationMethod
+import com.kelownamasjid.wear.data.PauseLength
 import com.kelownamasjid.wear.data.appData
 import com.kelownamasjid.wear.time.PrayerId
 import com.kelownamasjid.wear.ui.roundScreenshots
@@ -30,12 +31,26 @@ class SettingsPagesTest {
 
     @Test
     fun reminder() {
-        app.appData.settings.update { it.copy(reminders = setOf(PrayerId.FAJR)) }
-        roundScreenshots("reminder") { ReminderPage(openMinutes = {}) }
+        app.appData.settings.update { it.withReminder(PrayerId.FAJR, 60).withReminder(PrayerId.JUMUAH, 30) }
+        roundScreenshots("reminder") { ReminderPage(openPrayer = {}) }
+        roundScreenshots("reminder-end") { ReminderPage(openPrayer = {}, rememberTransformingLazyColumnState(7)) }
     }
 
     @Test
-    fun minutes() = roundScreenshots("minutes") { MinutesPage() }
+    fun minutes() = roundScreenshots("minutes") { MinutesPage(PrayerId.JUMUAH) }
+
+    @Test
+    fun pause() {
+        roundScreenshots("pause") { PausePage(onDone = {}) }
+        app.appData.settings.update { it.copy(pausedUntil = PauseLength.WEEK.end(at("13:55"))) }
+        roundScreenshots("pause-paused") { PausePage(onDone = {}) }
+    }
+
+    @Test
+    fun iftar() = roundScreenshots("iftar") { IftarPage() }
+
+    @Test
+    fun hijri() = roundScreenshots("hijri") { HijriPage(rememberTransformingLazyColumnState(1)) }
 
     @Test
     fun alertType() = roundScreenshots("alert-type") { AlertTypePage() }

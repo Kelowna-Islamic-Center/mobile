@@ -4,10 +4,13 @@ import com.kelownamasjid.wear.alerts.DEC_30
 import com.kelownamasjid.wear.alerts.WINTER_TIMES
 import com.kelownamasjid.wear.alerts.at
 import com.kelownamasjid.wear.alerts.day
+import com.kelownamasjid.wear.data.IftarCountdown
+import com.kelownamasjid.wear.data.Settings
 import com.kelownamasjid.wear.time.PrayerId
 import com.kelownamasjid.wear.time.Timetable
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -101,5 +104,48 @@ class MainStateTest {
         assertNull(state.next)
         assertTrue(state.rows.isEmpty())
         assertNull(state.timesFrom)
+    }
+
+    private val ramadan = Timetable((-1L..2L).map { day(LocalDate.of(2027, 2, 8).plusDays(it)) })
+
+    private fun iftar(now: String, countdown: IftarCountdown = IftarCountdown.RAMADAN, correction: Int = 0) =
+        MainState(ramadan, at(now), Settings(iftarCountdown = countdown, hijriCorrection = correction)).iftar
+
+    @Test
+    fun `counts down to iftar from Fajr until Maghrib`() {
+        val maghrib = at("2027-02-08T17:05")
+        assertNull(iftar("2027-02-08T06:56:59"))
+        assertEquals(maghrib, iftar("2027-02-08T06:57"))
+        assertEquals(maghrib, iftar("2027-02-08T17:04:59"))
+        assertNull(iftar("2027-02-08T17:05"))
+        assertNull(iftar("2027-02-08T23:59"))
+        assertNull(iftar("2027-02-09T00:00"))
+    }
+
+    @Test
+    fun `iftar shows only in Ramadan, unless it is set to always or off`() {
+        assertNull("the day before", iftar("2027-02-07T12:00"))
+        assertNull("the evening is already Ramadan, but no fast", iftar("2027-02-07T20:00"))
+        assertEquals(at("2027-02-07T17:05"), iftar("2027-02-07T12:00", correction = 1))
+        assertNull(iftar("2027-02-08T12:00", correction = -1))
+        assertEquals(at("2027-02-07T17:05"), iftar("2027-02-07T12:00", IftarCountdown.ALWAYS))
+        assertNull(iftar("2027-02-08T12:00", IftarCountdown.OFF))
+    }
+
+    @Test
+    fun `after Asr the countdown to Maghrib is the one to iftar`() {
+        fun state(time: String, countdown: IftarCountdown = IftarCountdown.RAMADAN) =
+            MainState(ramadan, at("2027-02-08T$time"), Settings(iftarCountdown = countdown))
+        assertFalse(state("15:18").isIftarNext)
+        assertTrue(state("15:19").isIftarNext)
+        assertFalse(state("17:05").isIftarNext)
+        assertFalse(state("15:19", IftarCountdown.OFF).isIftarNext)
+    }
+
+    @Test
+    fun `is paused until the end`() {
+        fun pauseEnd(now: String) = MainState(winter, at(now), Settings(pausedUntil = at("14:55"))).pauseEnd
+        assertEquals(at("14:55"), pauseEnd("14:54:59"))
+        assertNull(pauseEnd("14:55"))
     }
 }

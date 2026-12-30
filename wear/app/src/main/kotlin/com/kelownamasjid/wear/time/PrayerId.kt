@@ -16,3 +16,6 @@ enum class PrayerId(val apiId: String) {
 
 /** Shurooq has no athan. On Fridays the Duhr athan stands for Jumuah. */
 val ATHAN_PRAYERS = listOf(PrayerId.FAJR, PrayerId.DUHR, PrayerId.ASR, PrayerId.MAGHRIB, PrayerId.ISHA)
+
+/** On Fridays the reminder for Jumuah replaces the one for Duhr. */
+val REMINDER_PRAYERS = ATHAN_PRAYERS + PrayerId.JUMUAH

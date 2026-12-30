@@ -12,6 +12,7 @@ import com.kelownamasjid.wear.alerts.shownNotifications
 import com.kelownamasjid.wear.alerts.useWinterTimes
 import com.kelownamasjid.wear.data.AppData
 import com.kelownamasjid.wear.data.CalculationMethod
+import com.kelownamasjid.wear.data.IftarCountdown
 import com.kelownamasjid.wear.data.PrayerApi
 import com.kelownamasjid.wear.data.PrayerTimesStore
 import com.kelownamasjid.wear.data.SavedDay
@@ -76,6 +77,10 @@ class MainScreenTest {
         screenshots("list-dimmed", item = 4)
         app.useWinterTimes { at("15:18:18") }
         screenshots("main-dimmed", item = 0)
+        app.appData.settings.update { it.copy(pausedUntil = at("16:00"), iftarCountdown = IftarCountdown.ALWAYS) }
+        screenshots("main-dimmed-iftar-paused", item = 0)
+        useTimesFrom(DEC_30.minusDays(3), now = "13:55")
+        screenshots("main-dimmed-warning", item = 0)
     }
 
     /** A watch in Kelowna that doesn't know yet that winter time has ended there. */
@@ -108,6 +113,41 @@ class MainScreenTest {
         screenshots("list-old", item = 3)
     }
 
+    /** The warning on the first view, with the line of a pause as well. */
+    @Test
+    fun warning() {
+        useTimesFrom(DEC_30.minusDays(3), now = "13:55")
+        screenshots("main-warning")
+        app.appData.settings.update { it.copy(pausedUntil = at("14:55"), iftarCountdown = IftarCountdown.ALWAYS) }
+        screenshots("main-warning-paused")
+        screenshots("main-warning-paused-large-letters", fontScale = 1.24f)
+    }
+
+    @Test
+    fun longHijriDate() {
+        useTimesFrom(LocalDate.of(2026, 12, 8), now = "2026-12-08T13:55")
+        screenshots("main-long-date", fontScale = 1.24f)
+    }
+
+    @Test
+    fun paused() {
+        app.appData.settings.update { it.copy(pausedUntil = at("2027-01-06T13:55")) }
+        screenshots("main-paused")
+        screenshots("list-paused", item = 8)
+    }
+
+    @Test
+    fun iftar() {
+        useTimesFrom(LocalDate.of(2027, 2, 8), now = "2027-02-08T12:05")
+        screenshots("main-iftar")
+        app.appData.settings.update { it.copy(pausedUntil = at("2027-02-09T00:00")) }
+        screenshots("main-iftar-paused")
+        screenshots("main-iftar-paused-large-letters", fontScale = 1.24f)
+        useTimesFrom(LocalDate.of(2027, 2, 8), now = "2027-02-08T15:20")
+        app.appData.settings.update { it.copy(pausedUntil = null) }
+        screenshots("main-iftar-next")
+    }
+
     @Test
     fun otherMethod() {
         app.appData.settings.update { it.copy(calculationMethod = CalculationMethod.HANBALI) }
@@ -123,8 +163,8 @@ class MainScreenTest {
 
     @Test
     fun settings() {
-        screenshots("settings", item = 10)
-        screenshots("settings-end", item = 14)
+        screenshots("settings", item = 11)
+        screenshots("settings-end", item = 17)
     }
 
     @Test
