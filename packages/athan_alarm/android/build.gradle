@@ -1,0 +1,35 @@
+group "com.kelownamasjid.athan_alarm"
+version "1.0"
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath "com.android.tools.build:gradle:8.6.0"
+    }
+}
+
+apply plugin: "com.android.library"
+
+android {
+    // Must differ from the app's namespace, even though most classes keep the app's package name.
+    namespace "com.kelownamasjid.athan_alarm"
+    compileSdkVersion flutter.compileSdkVersion
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    defaultConfig {
+        minSdkVersion 26
+    }
+}
+
+dependencies {
+    implementation "androidx.annotation:annotation:1.9.1"
+    implementation "androidx.core:core:1.13.1"
+}

@@ -53,7 +53,7 @@
     "notifications": "إشعارات",
     "notificationsDisabledWarning": "تم تعطيل الإشعارات. قم بتفعيل الإشعارات في الإعدادات لتلقي الإشعارات.",
     "kelownaTimezoneWarning": "قد تكون أوقات الصلاة والإشعارات غير صحيحة لأن المنطقة الزمنية في جهازك ليست مضبوطة على توقيت كيلونا (America/Vancouver).",
-    "exactAlarmPermissionRequired": "لتفعيل تنبيهات الأذان، اسمح بالتنبيهات الدقيقة من إعدادات التطبيق.",
+    "exactAlarmPermissionRequired": "لتفعيل تنبيهات الأذان والتذكير قبله، اسمح بالتنبيهات الدقيقة من إعدادات التطبيق.",
     "openSettings": "فتح الإعدادات",
     "timesToShowOnAppLaunch": "أوقات الصلاة المفضلة التي تظهر عند فتح التطبيق",
     "athan": "الأذان",
@@ -94,6 +94,30 @@
             }
         }
     },
+    "preAthanReminder": "تذكير قبل الأذان",
+    "preAthanReminderNotificationDescription": "{minutes, plural, =1{تبقّت دقيقة واحدة} =2{تبقّت دقيقتان} few{تبقّت {minutes} دقائق} other{تبقّت {minutes} دقيقة}} على أذان {prayer}.",
+    "@preAthanReminderNotificationDescription": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            },
+            "minutes": {
+                "type": "int"
+            }
+        }
+    },
+    "preAthanReminderDescription": "عرض إشعار قبل دقائق من كل أذان.",
+    "preAthanReminderMinutes": "الوقت قبل الأذان",
+    "preAthanReminderSound": "صوت التذكير",
+    "preAthanReminderPreviewTitle": "معاينة التذكير قبل الأذان",
+    "preAthanReminderPreviewDescription": "شاهد نموذجًا للتذكير واستمع إليه.",
+    "phoneNotificationSound": "صوت إشعارات الهاتف",
+    "chooseSoundFile": "اختر ملفًا…",
+    "customSound": "ملفي الصوتي",
+    "addingSoundFile": "جارٍ إضافة الملف…",
+    "soundFileUnsupported": "لا يمكن تشغيل هذا الملف. اختر ملف MP3 أو ملفًا صوتيًا آخر.",
+    "soundFileTooLarge": "هذا الملف كبير جدًا. اختر ملفًا لا يتجاوز حجمه 50 ميغابايت.",
+    "soundFileCopyFailed": "تعذّرت إضافة هذا الملف. حاول مرة أخرى.",
 
     "minutes": "دقائق {minutes}",
     "iqamaahReminder": "تذكير الإقامة",
@@ -168,5 +192,24 @@
     "maghrib": "المغرب",
     "isha": "العشاء",
     "jumuah": "الجمعة",
-    "unknownPrayer": "الصلاة"
+    "unknownPrayer": "الصلاة",
+    "wallClockIqamah": "الإقامة",
+    "landscapeDesign": "تصميم الوضع الأفقي",
+    "landscapeDesignStandard": "عادي",
+    "landscapeDesignWallClock": "ساعة حائط",
+    "wallClockBackground": "خلفية ساعة الحائط",
+    "wallClockBackgroundBlack": "سوداء",
+    "wallClockBackgroundImage": "صورة",
+    "wallClockSize": "حجم الساعة",
+    "wallClockSizeSmall": "صغير",
+    "wallClockSizeMedium": "متوسط",
+    "wallClockSizeLarge": "كبير",
+    "wallClockTimeFormat": "صيغة الوقت",
+    "wallClockTimeFormatPhone": "حسب إعداد الهاتف",
+    "wallClockTimeFormat24": "24 ساعة",
+    "wallClockTimeFormat12": "12 ساعة",
+    "wallClockShowSeconds": "إظهار الثواني",
+    "wallClockShowDate": "إظهار التاريخ واليوم",
+    "wallClockShowMenu": "إظهار القائمة",
+    "wallClockHideMenu": "إخفاء القائمة"
 }

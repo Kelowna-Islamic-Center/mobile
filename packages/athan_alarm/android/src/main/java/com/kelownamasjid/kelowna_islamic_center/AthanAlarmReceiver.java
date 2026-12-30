@@ -11,6 +11,7 @@ public class AthanAlarmReceiver extends BroadcastReceiver {
     String title = intent.getStringExtra(AthanAlarmScheduler.EXTRA_TITLE);
     String body = intent.getStringExtra(AthanAlarmScheduler.EXTRA_BODY);
     String soundRes = intent.getStringExtra(AthanAlarmScheduler.EXTRA_SOUND_RES);
+    String soundFilePath = intent.getStringExtra(AthanAlarmScheduler.EXTRA_SOUND_FILE);
 
     AthanAlarmScheduler.markFired(context, id);
 
@@ -19,7 +20,8 @@ public class AthanAlarmReceiver extends BroadcastReceiver {
       id,
       title == null ? "Athan Reminder" : title,
       body == null ? "Prayer time" : body,
-      soundRes == null ? "athan_default" : soundRes
+      soundRes == null ? "athan_default" : soundRes,
+      soundFilePath
     );
   }
 }

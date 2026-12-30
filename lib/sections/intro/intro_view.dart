@@ -1,3 +1,4 @@
+import "dart:async";
 import "dart:io";
 
 import "package:flutter/material.dart";
@@ -9,6 +10,7 @@ import "package:kelowna_islamic_center/sections/intro/battery_optimization_scree
 import "package:kelowna_islamic_center/sections/intro/completion_screen_page.dart";
 import "package:kelowna_islamic_center/sections/intro/notifications_permission_screen_page.dart";
 import "package:kelowna_islamic_center/sections/intro/welcome_screen_page.dart";
+import "package:kelowna_islamic_center/services/prayer_alert_scheduler_service.dart";
 
 class IntroView extends StatefulWidget {
   const IntroView({super.key});
@@ -35,6 +37,9 @@ class _IntroViewState extends State<IntroView> {
   Future<void> _completeIntro() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool("isIntroV2Complete", true);
+
+    // With all choices saved and the permissions given
+    unawaited(PrayerAlertSchedulerService.reconcileSchedules(force: true));
 
     if (!mounted) {
       return;

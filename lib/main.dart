@@ -18,21 +18,31 @@ import "package:kelowna_islamic_center/l10n/app_localizations.dart";
 
 
 // WorkManager callbackDispatcher for handling background services
+// The annotation keeps release builds from removing it, since only native code calls it.
+@pragma("vm:entry-point")
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     switch (task) {
       case PrayerAlertSchedulerService.taskUniqueName:
-        await PrayerAlertSchedulerService.reconcileSchedules(fromBackground: true);
+        await PrayerAlertSchedulerService.reconcileSchedules();
       case ApiFetchService.taskUniqueName:
         await ApiFetchService.updateSharedPreferencesTimes();
-        await PrayerAlertSchedulerService.reconcileSchedules(
-          fromBackground: true,
-          force: true,
-        );
+        // Already done if the fetch succeeded, otherwise the cached times may have to be used for a new day.
+        await PrayerAlertSchedulerService.reconcileSchedules();
     }
 
     return Future.value(true);
   });
+}
+
+
+// Runs a part of the startup that the app can open without. A failure is logged instead of preventing runApp.
+Future<void> _runStartupStep(String name, Future<void> Function() step) async {
+  try {
+    await step();
+  } catch (error, stackTrace) {
+    debugPrint("Startup step \"$name\" failed: $error\n$stackTrace");
+  }
 }
 
 
@@ -47,21 +57,20 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // Initialize app services
-  await Workmanager().initialize(callbackDispatcher);
-  await ApiFetchService.initBackgroundService();
-  await PrayerAlertSchedulerService.initBackgroundService();
-  await ApiFetchService.updateSharedPreferencesTimes();
-  await PrayerAlertSchedulerService.reconcileIfNativeDirty();
-  await PrayerAlertSchedulerService.reconcileSchedules(force: true);
-
   // Check if user has skipped the intro
-  bool? isIntroComplete = prefs.getBool("isIntroV2Complete");
-  isIntroComplete ??= false;
+  bool isIntroComplete = prefs.getBool("isIntroV2Complete") ?? false;
 
+  // Must stay above the services, they fill the preferences with the prayer times that the alerts need
   if (!isIntroComplete) {
     await prefs.clear();
   }
+
+  // Initialize app services
+  await _runStartupStep("Workmanager", () => Workmanager().initialize(callbackDispatcher));
+  await _runStartupStep("prayer times task", ApiFetchService.initBackgroundService);
+  await _runStartupStep("prayer alerts task", PrayerAlertSchedulerService.initBackgroundService);
+  await _runStartupStep("prayer times", ApiFetchService.updateSharedPreferencesTimes);
+  await _runStartupStep("prayer alerts", () => PrayerAlertSchedulerService.reconcileSchedules(force: true));
 
   runApp(MultiProvider(
     providers: [
@@ -103,7 +112,6 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      PrayerAlertSchedulerService.reconcileIfNativeDirty();
       PrayerAlertSchedulerService.reconcileSchedules();
     }
   }

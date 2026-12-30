@@ -2,12 +2,26 @@ import "dart:async";
 import "dart:io";
 
 import "package:kelowna_islamic_center/config.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
+import "package:kelowna_islamic_center/services/api_fetch_service.dart";
+import "package:kelowna_islamic_center/services/athan_alarm_service.dart";
 import "package:kelowna_islamic_center/services/cloud_messaging_service.dart";
 import "package:kelowna_islamic_center/services/prayer_alert_scheduler_service.dart";
 import "package:permission_handler/permission_handler.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
 class SettingsController {
+  // Defaults for the pre-athan reminder and custom sounds, used when an older config.dart doesn't list them yet.
+  static const Map<String, dynamic> _alertDefaults = {
+    "athanCustomAudioPath": "",
+    "athanCustomAudioName": "",
+    "preAthanReminderAlert": false,
+    "preAthanReminderTime": 10,
+    "preAthanReminderAudio": AthanAlarmService.systemNotificationAudio,
+    "preAthanReminderCustomAudioPath": "",
+    "preAthanReminderCustomAudioName": "",
+  };
+
   final Map<String, dynamic> settings = {};
   final Function(Map<String, dynamic>) onSettingsChanged;
   late SharedPreferences prefs;
@@ -22,7 +36,7 @@ class SettingsController {
   // Set settings values to data stored in SharedPreferences
   Future<void> _setToStoredValues() async {
 
-    for (MapEntry<String, dynamic> entry in Config.defaultSettings.entries) {
+    for (MapEntry<String, dynamic> entry in {..._alertDefaults, ...WallClockSettings.defaults, ...Config.defaultSettings}.entries) {
       String key = entry.key;
       dynamic defaultValue = entry.value;
       dynamic value;
@@ -35,7 +49,10 @@ class SettingsController {
         value = prefs.getBool(key);
       }
 
-      if (value == null) {
+      if (value == null && (_alertDefaults.containsKey(key) || WallClockSettings.defaults.containsKey(key))) {
+        // The scheduler falls back to the same alert defaults and doesn't use the wall clock, so saving these doesn't need a reschedule
+        await _persistValue(key, defaultValue);
+      } else if (value == null) {
         // Value not set by user, save the default
         await updateValue(key, defaultValue);
       } else {
@@ -48,7 +65,7 @@ class SettingsController {
   }
 
   Future<bool> updateValue(String key, dynamic value) async {
-    if (key == "athanTimeAlert" && value is bool && value && Platform.isAndroid) {
+    if ((key == "athanTimeAlert" || key == "preAthanReminderAlert") && value is bool && value && Platform.isAndroid) {
       PermissionStatus status = await Permission.scheduleExactAlarm.status;
       if (!status.isGranted) {
         status = await Permission.scheduleExactAlarm.request();
@@ -59,8 +76,50 @@ class SettingsController {
       }
     }
 
+    // Not when the default is saved, there is no earlier value then
+    bool isMethodChanged = key == "calculationMethod" && settings[key] != null && settings[key] != value;
+
+    // Persist first, the scheduler reads its values from SharedPreferences
+    await _persistValue(key, value);
     await subscriptionHandler(key, value);
 
+    if (isMethodChanged) {
+      // Also reschedules the alerts, and logs its own errors
+      unawaited(ApiFetchService.updatePrayerTimes());
+    }
+
+    // Notify the widget
+    onSettingsChanged(settings);
+    
+    return true;
+  }
+
+  // Lets the user pick their own sound for an alert and switches that alert to it.
+  // Returns false if the user cancelled. Throws a PlatformException if the file can't be used, see AthanAlarmService.pickCustomAudio.
+  Future<bool> pickCustomSound(CustomAudioSlot slot) async {
+    CustomAudioSelection? selection = await AthanAlarmService.pickCustomAudio(slot);
+    if (selection == null) {
+      return false;
+    }
+
+    String keyPrefix = switch (slot) {
+      CustomAudioSlot.athan => "athan",
+      CustomAudioSlot.reminder => "preAthanReminder",
+    };
+
+    await _persistValue("${keyPrefix}CustomAudioPath", selection.path);
+    await _persistValue("${keyPrefix}CustomAudioName", selection.name);
+    await _persistValue("${keyPrefix}Audio", AthanAlarmService.customAudio);
+
+    // Forced because the path stays the same when a new file is picked for the same alert
+    unawaited(PrayerAlertSchedulerService.reconcileSchedules(force: true));
+    onSettingsChanged(settings);
+
+    return true;
+  }
+
+  // Saves a value to SharedPreferences and the internal map
+  Future<void> _persistValue(String key, dynamic value) async {
     if (value is int) {
       await prefs.setInt(key, value);
     } else if (value is bool) {
@@ -69,14 +128,10 @@ class SettingsController {
       await prefs.setString(key, value);
     }
 
-    // Update internal map and notify the widget
     settings[key] = value;
-    onSettingsChanged(settings);
-    
-    return true;
   }
 
-  // Individual handlers for each settings change
+  // Individual handlers for each settings change. The new value must already be saved to SharedPreferences.
   static Future<void> subscriptionHandler(String key, dynamic value) async {
 
     if (key == "announcementAlert" && value is bool) {
@@ -100,6 +155,10 @@ class SettingsController {
     }
 
     if (key == "athanAudio" && value is String) {
+      unawaited(PrayerAlertSchedulerService.reconcileSchedules(force: true));
+    }
+
+    if (_alertDefaults.containsKey(key)) {
       unawaited(PrayerAlertSchedulerService.reconcileSchedules(force: true));
     }
   }

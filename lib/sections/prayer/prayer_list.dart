@@ -4,6 +4,7 @@ import "package:intl/intl.dart";
 import "package:skeletonizer/skeletonizer.dart";
 
 import "package:kelowna_islamic_center/sections/prayer/prayer_controller.dart";
+import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
 import "package:kelowna_islamic_center/structs/prayer_item.dart";
 import "package:kelowna_islamic_center/theme/theme.dart";
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
@@ -12,16 +13,30 @@ class PrayerList extends StatefulWidget {
   final bool isAthanTimesActive;
   final bool isTodayActive;
 
-  const PrayerList({super.key, required this.isAthanTimesActive, required this.isTodayActive});
+  // Replaced in tests
+  final DateTime Function() now;
+  final Future<Map<String, dynamic>> Function() fetchPrayerTimes;
+
+  const PrayerList({
+    super.key,
+    required this.isAthanTimesActive,
+    required this.isTodayActive,
+    this.now = KelownaTimezone.now,
+    this.fetchPrayerTimes = PrayerController.fetchPrayerTimes,
+  });
 
   @override
   State<PrayerList> createState() => _PrayerListState();
 }
 
-class _PrayerListState extends State<PrayerList> {
+class _PrayerListState extends State<PrayerList> with WidgetsBindingObserver {
 
   Timer? timer;
   late Future<Map<String, dynamic>> fetchedData;
+
+  late DateTime _lastRequest;
+  int _requestCount = 0;
+  bool _isRetryNeeded = true; // Until the latest request returns the times of the current day
 
   final skeletonData = [
     PrayerItem(id: "loading", startTime: "00:00 AM", iqamahTime: "00:00 AM", name: "Prayer - \u0635\u0644\u0627\u062D "),
@@ -41,23 +56,80 @@ class _PrayerListState extends State<PrayerList> {
   @override
   void initState() {
     super.initState();
-    fetchedData = PrayerController.fetchPrayerTimes(); // Set to latest Prayer Times
+    WidgetsBinding.instance.addObserver(this);
+    fetchedData = _requestPrayerTimes(); // Set to latest Prayer Times
     updateHighlightedPrayer();
-    timer = Timer.periodic(
-        const Duration(seconds: 20), (Timer t) => updateHighlightedPrayer());
+    timer = Timer.periodic(const Duration(seconds: 20), (Timer t) {
+      updateHighlightedPrayer();
+      _refreshPrayerTimes();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // The day may have changed in the background, and the connection may be back
+      updateHighlightedPrayer();
+      _refreshPrayerTimes(retryInterval: const Duration(minutes: 1));
+    }
   }
 
   @override
   void dispose() {
-    super.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     timer!.cancel();
+    super.dispose();
+  }
+
+  Future<Map<String, dynamic>> _requestPrayerTimes() async {
+    int request = ++_requestCount;
+    _lastRequest = widget.now();
+    _isRetryNeeded = true;
+
+    Map<String, dynamic> result = await widget.fetchPrayerTimes();
+    if (request == _requestCount) {
+      _isRetryNeeded = result["timeStampDiff"] != 0;
+    }
+    return result;
+  }
+
+  // Loads the times again on a new day, or every now and then while they are missing or outdated.
+  // The app can stay open for weeks, e.g. behind the wall clock.
+  Future<void> _refreshPrayerTimes({Duration retryInterval = const Duration(minutes: 15)}) async {
+    DateTime now = widget.now();
+    // The times are cached for the whole day, so the server gets a minute to reach the new day as well
+    if (now.hour == 0 && now.minute == 0) {
+      return;
+    }
+
+    bool isNewDay = !DateUtils.isSameDay(now, _lastRequest);
+    if (!isNewDay && !(_isRetryNeeded && now.difference(_lastRequest).abs() >= retryInterval)) {
+      return;
+    }
+
+    try {
+      Future<Map<String, dynamic>> request = _requestPrayerTimes();
+      int requestNumber = _requestCount;
+      Map<String, dynamic> result = await request;
+
+      // The old list stays until here. Only the latest request counts, an older one may have the times of an earlier day.
+      if (mounted && requestNumber == _requestCount) {
+        fetchedData = Future.value(result);
+        updateHighlightedPrayer();
+      }
+    } catch (error) {
+      debugPrint("Refreshing the prayer list failed: $error");
+    }
   }
 
   // Clock and highlight checker update
-  void updateHighlightedPrayer() async {
+  void updateHighlightedPrayer() {
     setState(() {
-      fetchedData.then(
-          (value) => _highlightedIndexes = PrayerController.getActivePrayer(value["data"]));
+      fetchedData.then((value) {
+        _highlightedIndexes = PrayerController.getActivePrayer(value["data"]);
+      }).catchError((Object error) {
+        debugPrint("Highlighting the next prayer failed: $error");
+      });
     });
   }
 
@@ -87,7 +159,7 @@ class _PrayerListState extends State<PrayerList> {
                 child: Column(children: [
                 /* Offline message if offline */
                 if (snapshot.hasData)
-                  if (snapshot.data!["timeStampDiff"] > 0)
+                  if (snapshot.data!["daysOld"] > 0)
                     Container(
                         margin:
                             const EdgeInsets.fromLTRB(15, 17, 15, 17),
@@ -117,7 +189,7 @@ class _PrayerListState extends State<PrayerList> {
                                       AppLocalizations.of(context)!.timesOutdatedWarning(
                                         NumberFormat("###", 
                                           (AppLocalizations.of(context)!.localeName == "ar") ? "ar_EG" : AppLocalizations.of(context)!.localeName
-                                        ).format(snapshot.data!["timeStampDiff"])
+                                        ).format(snapshot.data!["daysOld"])
                                       ),
                                       style: const TextStyle(
                                           color: Colors.white,
@@ -174,12 +246,14 @@ class _PrayerListState extends State<PrayerList> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(data[index].name ?? data[index].id,
-                                        style: TextStyle(
-                                            fontSize: 20,
-                                            color: isItemActive(index)
-                                                ? Colors.white
-                                                : null)),
+                                    Flexible(
+                                        child: Text(data[index].name ?? data[index].id,
+                                            style: TextStyle(
+                                                fontSize: 20,
+                                                color: isItemActive(index)
+                                                    ? Colors.white
+                                                    : null))),
+                                    const SizedBox(width: 8),
                                     Text(selectedTime,
                                         style: TextStyle(
                                             fontSize: 20,

@@ -54,7 +54,7 @@
     "notifications": "Notifications",
     "notificationsDisabledWarning": "Notifications are disabled. Enable them in settings to receive notifications.",
     "kelownaTimezoneWarning": "Prayer times and notifications may be incorrect because your device timezone is not set to Kelowna time (America/Vancouver).",
-    "exactAlarmPermissionRequired": "To enable Athan alerts, allow exact alarms in app settings.",
+    "exactAlarmPermissionRequired": "To enable Athan alerts and reminders, allow exact alarms in app settings.",
     "openSettings": "Open Settings",
     "athan": "Athan",
     "athanReminder": "Athan Reminder Alarm",
@@ -94,6 +94,30 @@
             }
         }
     },
+    "preAthanReminder": "Pre-Athan Reminder",
+    "preAthanReminderNotificationDescription": "{minutes, plural, =1{1 minute} other{{minutes} minutes}} left before {prayer} Athan.",
+    "@preAthanReminderNotificationDescription": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            },
+            "minutes": {
+                "type": "int"
+            }
+        }
+    },
+    "preAthanReminderDescription": "Show a notification a few minutes before each Athan.",
+    "preAthanReminderMinutes": "Time before Athan",
+    "preAthanReminderSound": "Reminder Sound",
+    "preAthanReminderPreviewTitle": "Preview Pre-Athan reminder",
+    "preAthanReminderPreviewDescription": "See and hear a sample reminder.",
+    "phoneNotificationSound": "Phone notification sound",
+    "chooseSoundFile": "Choose a file…",
+    "customSound": "My sound file",
+    "addingSoundFile": "Adding file…",
+    "soundFileUnsupported": "This file can't be played. Choose an MP3 or another audio file.",
+    "soundFileTooLarge": "This file is too large. Choose one that is 50 MB or smaller.",
+    "soundFileCopyFailed": "Couldn't add this file. Please try again.",
 
     "minutes": "{minutes} minutes",
     "iqamaahReminder": "Iqamah Reminder",
@@ -168,5 +192,24 @@
     "maghrib": "Maghrib - المغرب",
     "isha": "Isha - العشاء",
     "jumuah": "Jumuah - الجمعة",
-    "unknownPrayer": "Unknown Prayer"
+    "unknownPrayer": "Unknown Prayer",
+    "wallClockIqamah": "Iqamah",
+    "landscapeDesign": "Landscape design",
+    "landscapeDesignStandard": "Standard",
+    "landscapeDesignWallClock": "Wall clock",
+    "wallClockBackground": "Wall clock background",
+    "wallClockBackgroundBlack": "Black",
+    "wallClockBackgroundImage": "Image",
+    "wallClockSize": "Clock size",
+    "wallClockSizeSmall": "Small",
+    "wallClockSizeMedium": "Medium",
+    "wallClockSizeLarge": "Large",
+    "wallClockTimeFormat": "Time format",
+    "wallClockTimeFormatPhone": "Same as phone",
+    "wallClockTimeFormat24": "24-hour",
+    "wallClockTimeFormat12": "12-hour",
+    "wallClockShowSeconds": "Show seconds",
+    "wallClockShowDate": "Show date and weekday",
+    "wallClockShowMenu": "Show menu",
+    "wallClockHideMenu": "Hide menu"
 }

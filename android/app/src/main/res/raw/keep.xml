@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The athan sounds are only looked up by a name that comes from Dart, so resource shrinking can't see that they are used. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/athan_*" />

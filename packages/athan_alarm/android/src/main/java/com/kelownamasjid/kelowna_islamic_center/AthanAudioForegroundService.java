@@ -1,0 +1,300 @@
+package com.kelownamasjid.kelowna_islamic_center;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.ContentResolver;
+import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.PowerManager;
+import android.util.Log;
+
+import androidx.annotation.Nullable;
+import androidx.core.app.NotificationCompat;
+
+import java.io.File;
+import java.io.IOException;
+
+public class AthanAudioForegroundService extends Service {
+  private static final String TAG = "AthanAudioService";
+  // Silent, because this service plays the sound itself. The sound of an existing channel can't be changed, hence the new id.
+  private static final String CHANNEL_ID = "athan_playback_silent_channel";
+  private static final String OLD_CHANNEL_ID = "athan_playback_channel";
+  private static final String CHANNEL_NAME = "Athan Playback";
+  static final String SOUND_SYSTEM_NOTIFICATION = "system_notification";
+  private static final String FINISHED_REMINDER_TAG = "finished_reminder";
+  // Everything plays at the alarm volume
+  private static final AudioAttributes AUDIO_ATTRIBUTES = new AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_ALARM)
+    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+    .build();
+
+  private MediaPlayer mediaPlayer;
+  private AudioManager audioManager;
+  private AudioFocusRequest audioFocusRequest;
+
+  @Override
+  public void onCreate() {
+    super.onCreate();
+    audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+    ensureNotificationChannel();
+  }
+
+  @Override
+  public int onStartCommand(Intent intent, int flags, int startId) {
+    if (intent == null) {
+      stopSelf(startId);
+      return START_NOT_STICKY;
+    }
+
+    int alarmId = intent.getIntExtra(AthanAlarmScheduler.EXTRA_ALARM_ID, Math.abs((int) System.currentTimeMillis()));
+    String title = intent.getStringExtra(AthanAlarmScheduler.EXTRA_TITLE);
+    String body = intent.getStringExtra(AthanAlarmScheduler.EXTRA_BODY);
+    String soundResName = intent.getStringExtra(AthanAlarmScheduler.EXTRA_SOUND_RES);
+    String soundFilePath = intent.getStringExtra(AthanAlarmScheduler.EXTRA_SOUND_FILE);
+
+    title = title == null ? "Athan Reminder" : title;
+    body = body == null ? "Prayer time" : body;
+
+    Notification notification = buildForegroundNotification(alarmId, title, body);
+    Notification finishedNotification = SOUND_SYSTEM_NOTIFICATION.equals(soundResName)
+      ? buildFinishedReminderNotification(alarmId, title, body)
+      : null;
+
+    // If another alert is still showing, Android removes its notification when the id changes here.
+    startForeground(alarmId, notification);
+    playSound(soundResName == null ? "athan_default" : soundResName, soundFilePath, startId, finishedNotification);
+
+    return START_NOT_STICKY;
+  }
+
+  @Override
+  public void onDestroy() {
+    releasePlayer();
+    abandonAudioFocus();
+    super.onDestroy();
+  }
+
+  @Nullable
+  @Override
+  public IBinder onBind(Intent intent) {
+    return null;
+  }
+
+  private void playSound(
+    String soundResName,
+    String soundFilePath,
+    int startId,
+    @Nullable Notification finishedNotification
+  ) {
+    // An earlier alert (e.g. the reminder) may still be playing, so replace it completely.
+    releasePlayer();
+    abandonAudioFocus();
+
+    requestAudioFocus();
+
+    mediaPlayer = createPlayer(soundResName, soundFilePath);
+    if (mediaPlayer == null) {
+      finishAlert(startId, finishedNotification);
+      return;
+    }
+
+    mediaPlayer.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
+    mediaPlayer.setOnCompletionListener(player -> finishIfCurrent(player, startId, finishedNotification));
+    mediaPlayer.setOnErrorListener((player, what, extra) -> {
+      finishIfCurrent(player, startId, finishedNotification);
+      return true;
+    });
+    mediaPlayer.start();
+  }
+
+  /** Ignores callbacks from a player that has been replaced. */
+  private void finishIfCurrent(MediaPlayer player, int startId, @Nullable Notification finishedNotification) {
+    if (player == mediaPlayer) {
+      finishAlert(startId, finishedNotification);
+    }
+  }
+
+  /**
+   * Leaves the reminder text behind as a separate notification, so the service can stay in the
+   * foreground until it stops or a newer alert takes over. Passing the startId keeps the service
+   * alive when a newer alert is already queued but has not reached onStartCommand yet.
+   */
+  private void finishAlert(int startId, @Nullable Notification finishedNotification) {
+    NotificationManager notificationManager = getSystemService(NotificationManager.class);
+    if (finishedNotification != null && notificationManager != null) {
+      // The tag keeps this apart from the alarm ids. The fixed id lets a newer reminder replace an old one.
+      notificationManager.notify(FINISHED_REMINDER_TAG, 0, finishedNotification);
+    }
+
+    stopSelf(startId);
+  }
+
+  @Nullable
+  private MediaPlayer createPlayer(String soundResName, String soundFilePath) {
+    if (soundFilePath != null && !soundFilePath.isEmpty()) {
+      File file = new File(soundFilePath);
+      MediaPlayer player = file.isFile() ? createPlayerFromUri(Uri.fromFile(file)) : null;
+      if (player != null) {
+        return player;
+      }
+    }
+
+    // Used for the short reminder, so this must never fall through to a full athan.
+    if (SOUND_SYSTEM_NOTIFICATION.equals(soundResName)) {
+      return createPlayerFromUri(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
+    }
+
+    int soundResId = getResources().getIdentifier(soundResName, "raw", getPackageName());
+    if (soundResId == 0) {
+      soundResId = getResources().getIdentifier("athan_default", "raw", getPackageName());
+    }
+
+    return createPlayerFromUri(Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + getPackageName() + "/" + soundResId));
+  }
+
+  /** Returns null if the sound can't be played. MediaPlayer.create is no option, it prepares before the attributes can be set. */
+  @Nullable
+  private MediaPlayer createPlayerFromUri(Uri uri) {
+    MediaPlayer player = new MediaPlayer();
+    try {
+      player.setAudioAttributes(AUDIO_ATTRIBUTES);
+      player.setDataSource(this, uri);
+      player.prepare();
+      return player;
+    } catch (IOException | RuntimeException e) {
+      Log.w(TAG, "Could not play " + uri, e);
+      player.release();
+      return null;
+    }
+  }
+
+  private void releasePlayer() {
+    if (mediaPlayer == null) {
+      return;
+    }
+
+    if (mediaPlayer.isPlaying()) {
+      mediaPlayer.stop();
+    }
+
+    mediaPlayer.release();
+    mediaPlayer = null;
+  }
+
+  private void requestAudioFocus() {
+    if (audioManager == null) {
+      return;
+    }
+
+    audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+      .setAudioAttributes(AUDIO_ATTRIBUTES)
+      .build();
+
+    audioManager.requestAudioFocus(audioFocusRequest);
+  }
+
+  private void abandonAudioFocus() {
+    if (audioManager == null) {
+      return;
+    }
+
+    if (audioFocusRequest != null) {
+      audioManager.abandonAudioFocusRequest(audioFocusRequest);
+      audioFocusRequest = null;
+    }
+  }
+
+  private Notification buildForegroundNotification(int alarmId, String title, String body) {
+    PendingIntent stopPendingIntent = PendingIntent.getBroadcast(
+      this,
+      alarmId,
+      new Intent(this, AthanServiceActionReceiver.class)
+        .setAction(AthanServiceActionReceiver.ACTION_STOP_ATHAN),
+      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+    );
+
+    PendingIntent dismissPendingIntent = PendingIntent.getBroadcast(
+      this,
+      alarmId + 1,
+      new Intent(this, AthanServiceActionReceiver.class)
+        .setAction(AthanServiceActionReceiver.ACTION_DISMISS_ATHAN),
+      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+    );
+
+    return new NotificationCompat.Builder(this, CHANNEL_ID)
+      .setSmallIcon(getApplicationInfo().icon)
+      .setContentTitle(title)
+      .setContentText(body)
+      .setPriority(NotificationCompat.PRIORITY_HIGH)
+      .setCategory(NotificationCompat.CATEGORY_ALARM)
+      .setContentIntent(buildContentPendingIntent(alarmId))
+      .setOngoing(false)
+      .setDeleteIntent(dismissPendingIntent)
+      .setAutoCancel(false)
+      .addAction(0, "Stop", stopPendingIntent)
+      .build();
+  }
+
+  /** Plain and silent: nothing on it may stop the service, since an athan could be playing by then. */
+  private Notification buildFinishedReminderNotification(int alarmId, String title, String body) {
+    return new NotificationCompat.Builder(this, CHANNEL_ID)
+      .setSmallIcon(getApplicationInfo().icon)
+      .setContentTitle(title)
+      .setContentText(body)
+      .setCategory(NotificationCompat.CATEGORY_REMINDER)
+      .setContentIntent(buildContentPendingIntent(alarmId))
+      .setAutoCancel(true)
+      // Only a group summary may alert and there is none, so this makes no sound or heads-up.
+      .setGroup(FINISHED_REMINDER_TAG)
+      .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+      .build();
+  }
+
+  @Nullable
+  private PendingIntent buildContentPendingIntent(int alarmId) {
+    Intent launchIntent = getPackageManager().getLaunchIntentForPackage(getPackageName());
+    if (launchIntent == null) {
+      return null;
+    }
+
+    return PendingIntent.getActivity(
+      this,
+      alarmId,
+      launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+    );
+  }
+
+  private void ensureNotificationChannel() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      return;
+    }
+
+    NotificationManager notificationManager = getSystemService(NotificationManager.class);
+    if (notificationManager == null) {
+      return;
+    }
+
+    NotificationChannel channel = new NotificationChannel(
+      CHANNEL_ID,
+      CHANNEL_NAME,
+      NotificationManager.IMPORTANCE_HIGH
+    );
+
+    channel.setDescription("Foreground playback for Athan alerts");
+    channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+    channel.setSound(null, null);
+    notificationManager.deleteNotificationChannel(OLD_CHANNEL_ID);
+    notificationManager.createNotificationChannel(channel);
+  }
+}

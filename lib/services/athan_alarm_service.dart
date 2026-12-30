@@ -1,9 +1,50 @@
 import "dart:io";
 
+import "package:flutter/foundation.dart";
 import "package:flutter/services.dart";
 
+// Which alert a user picked sound belongs to. The names are sent as is over the native channel.
+enum CustomAudioSlot { athan, reminder }
+
+class CustomAudioSelection {
+  final String path;
+  final String name;
+
+  const CustomAudioSelection({required this.path, required this.name});
+}
+
 class AthanAlarmService {
+  // Audio preference value meaning "play the file the user picked".
+  static const String customAudio = "custom";
+  // Audio preference value and native sound name meaning "play the phone's default notification sound".
+  static const String systemNotificationAudio = "system_notification";
+  static const String defaultAthanAudio = "athan_default";
+
+  // Handled by the plugin in packages/athan_alarm, so it also works in background tasks.
   static const MethodChannel _channel = MethodChannel("com.kelownamasjid.kelowna_islamic_center/athan_alarm");
+  // Handled by MainActivity, so it only works while the app is open.
+  static const MethodChannel _customAudioChannel = MethodChannel("com.kelownamasjid.kelowna_islamic_center/custom_audio");
+
+  // Turns the athan audio preference into a real raw resource name plus an optional custom file.
+  // The resource name is never "custom", so it is always safe to use for resource lookups and as the fallback sound.
+  static ({String soundResName, String? soundFilePath}) resolveAthanSound({
+    required String audio,
+    required String customPath,
+  }) {
+    if (audio != customAudio) {
+      return (soundResName: audio, soundFilePath: null);
+    }
+
+    return (soundResName: defaultAthanAudio, soundFilePath: customPath.isEmpty ? null : customPath);
+  }
+
+  // The custom file for the pre-athan reminder, or null when the system notification sound should be used.
+  static String? resolveReminderSoundFile({
+    required String audio,
+    required String customPath,
+  }) {
+    return (audio == customAudio && customPath.isNotEmpty) ? customPath : null;
+  }
 
   static Future<bool> isAvailable() async {
     if (!Platform.isAndroid) {
@@ -26,6 +67,7 @@ class AthanAlarmService {
     required String title,
     required String body,
     required String soundResName,
+    String? soundFilePath,
   }) async {
     if (!Platform.isAndroid) {
       return;
@@ -37,6 +79,7 @@ class AthanAlarmService {
       "title": title,
       "body": body,
       "soundResName": soundResName,
+      "soundFilePath": soundFilePath,
     });
   }
 
@@ -56,25 +99,30 @@ class AthanAlarmService {
     await _channel.invokeMethod<void>("cancelAthanAlarms", {"ids": ids});
   }
 
-  static Future<bool> hasScheduledAthanAlarm() async {
+  // Waits until neither the app nor a background task is rescheduling alerts, then keeps the other one out until released.
+  // Returns false if there is no lock to take, e.g. on iOS.
+  static Future<bool> acquireRescheduleLock() async {
     if (!Platform.isAndroid) {
       return false;
     }
 
     try {
-      bool? hasAny = await _channel.invokeMethod<bool>("hasScheduledAthanAlarm");
-      return hasAny ?? false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException {
+      return await _channel.invokeMethod<bool>("acquireRescheduleLock") ?? false;
+    } catch (error) {
+      debugPrint("Rescheduling alerts without a lock: $error");
       return false;
     }
+  }
+
+  static Future<void> releaseRescheduleLock() async {
+    await _channel.invokeMethod<void>("releaseRescheduleLock");
   }
 
   static Future<void> triggerTestAthanNow({
     required String title,
     required String body,
     required String soundResName,
+    String? soundFilePath,
   }) async {
     if (!Platform.isAndroid) {
       return;
@@ -84,6 +132,23 @@ class AthanAlarmService {
       "title": title,
       "body": body,
       "soundResName": soundResName,
+      "soundFilePath": soundFilePath,
     });
+  }
+
+  // Opens the system audio picker and copies the chosen file into the app's private storage.
+  // Returns null if the user cancelled. Throws a PlatformException with the code
+  // "busy", "unsupported_file", "too_large" or "copy_failed" if the file can't be used.
+  static Future<CustomAudioSelection?> pickCustomAudio(CustomAudioSlot slot) async {
+    if (!Platform.isAndroid) {
+      return null;
+    }
+
+    Map<String, dynamic>? picked = await _customAudioChannel.invokeMapMethod<String, dynamic>("pickCustomAudio", {"slot": slot.name});
+    if (picked == null) {
+      return null;
+    }
+
+    return CustomAudioSelection(path: picked["path"] as String, name: picked["name"] as String);
   }
 }

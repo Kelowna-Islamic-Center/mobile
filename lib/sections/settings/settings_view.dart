@@ -2,7 +2,9 @@ import "dart:async";
 import "dart:io";
 
 import "package:firebase_auth/firebase_auth.dart";
+import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
+import "package:flutter/services.dart";
 import "package:intl/intl.dart";
 import "package:permission_handler/permission_handler.dart";
 import "package:url_launcher/url_launcher_string.dart";
@@ -13,8 +15,11 @@ import "package:kelowna_islamic_center/sections/settings/admin/auth_guard.dart";
 import "package:kelowna_islamic_center/theme/theme.dart";
 import "package:kelowna_islamic_center/theme/theme_mode_provider.dart";
 import "package:kelowna_islamic_center/locales/locale_provider.dart";
+import "package:kelowna_islamic_center/sections/settings/alert_sound_tile.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_controller.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
 import "package:kelowna_islamic_center/config.dart";
+import "package:kelowna_islamic_center/services/athan_alarm_service.dart";
 import "package:kelowna_islamic_center/services/prayer_alert_scheduler_service.dart";
 
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
@@ -28,10 +33,14 @@ class SettingsView extends StatefulWidget {
 
 class _SettingsWidgetState extends State<SettingsView> {
   
+  // The sound file pick in progress, if any. Static because switching tabs recreates this page while a file is still copying.
+  static ({CustomAudioSlot slot, Future<bool> result})? _activePick;
+
   late SettingsController controller;
 
   Map<String, dynamic> settings = Config.defaultSettings;
   final List<int> iqamahTimeValues = [5, 10, 15, 20, 30, 45];
+  final List<int> reminderTimeValues = [5, 10, 15, 20, 30, 45, 60];
   bool isNotificationsDisabled = false;
 
   String _localizedAthanAudioName(AppLocalizations l10n, String audioResName) {
@@ -55,14 +64,32 @@ class _SettingsWidgetState extends State<SettingsView> {
     }
   }
 
+  List<DropdownMenuItem<int>> _minutesItems(AppLocalizations l10n, List<int> values) {
+    String locale = l10n.localeName;
+    String localeWithCountry = (locale == "ar") ? "${locale}_EG" : locale;
+
+    return values.map<DropdownMenuItem<int>>((int value) {
+      return DropdownMenuItem<int>(
+        value: value,
+        child: Text(
+          l10n.minutes(
+            NumberFormat("###", localeWithCountry).format(value))),
+      );
+    }).toList();
+  }
+
   @override
   void initState() {
     controller = SettingsController(onSettingsChanged: (newSettings) {
-      setState(() => settings = Map.from(newSettings));
+      // Can arrive after the page is closed, e.g. when a picked file finishes copying
+      if (mounted) {
+        setState(() => settings = Map.from(newSettings));
+      }
     });
 
     controller.init();
     _verifyNotificationPermissionStatus();
+    _followActivePick();
     super.initState();
   }
 
@@ -74,6 +101,10 @@ class _SettingsWidgetState extends State<SettingsView> {
 
   Future<void> _verifyNotificationPermissionStatus() async {
     PermissionStatus status = await Permission.notification.status;
+    if (!mounted) {
+      return;
+    }
+
     setState(() {
       isNotificationsDisabled = !status.isGranted;
     });
@@ -93,10 +124,56 @@ class _SettingsWidgetState extends State<SettingsView> {
     );
   }
 
+  Future<void> _pickSound(CustomAudioSlot slot) async {
+    if (_activePick != null) {
+      return;
+    }
+
+    Future<bool> result = controller.pickCustomSound(slot).whenComplete(() => _activePick = null);
+    setState(() => _activePick = (slot: slot, result: result));
+    await _followActivePick();
+  }
+
+  // Waits for the current pick, which may have been started before this page was reopened
+  Future<void> _followActivePick() async {
+    Future<bool>? result = _activePick?.result;
+    if (result == null) {
+      return;
+    }
+
+    try {
+      bool picked = await result;
+      if (picked && mounted) {
+        // The new sound may have been saved by the controller of an earlier page
+        await controller.init();
+      }
+    } on PlatformException catch (error) {
+      if (mounted && error.code != "busy") {
+        _showSoundFileError(error.code);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {});
+      }
+    }
+  }
+
+  void _showSoundFileError(String code) {
+    AppLocalizations l10n = AppLocalizations.of(context)!;
+    String message = switch (code) {
+      "unsupported_file" => l10n.soundFileUnsupported,
+      "too_large" => l10n.soundFileTooLarge,
+      _ => l10n.soundFileCopyFailed,
+    };
+
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) {
     AppLocalizations l10n = AppLocalizations.of(context)!;
+    bool reminderEnabled = settings["preAthanReminderAlert"] ?? false;
+    int reminderMinutes = settings["preAthanReminderTime"] ?? 10;
 
     return Scaffold(
           body: SingleChildScrollView(
@@ -159,6 +236,9 @@ class _SettingsWidgetState extends State<SettingsView> {
                     onChanged: (value) {
                       Provider.of<LocaleProvider>(context, listen: false).setLocale(value);
                     })),
+
+            // The wall clock is not available on iOS yet
+            if (defaultTargetPlatform == TargetPlatform.android) WallClockSettingsRows(settings: settings, onChanged: controller.updateValue),
 
             // Calculation Method
             ListTile(
@@ -243,17 +323,7 @@ class _SettingsWidgetState extends State<SettingsView> {
                 subtitle: Text(l10n.howManyMinutesBefore),
                 trailing: DropdownButton<int>(
                     value: settings["iqamahTimeAlertTime"],
-                    items:
-                      iqamahTimeValues.map<DropdownMenuItem<int>>((int value) {
-                        String locale = l10n.localeName;
-                        String localeWithCountry = (locale == "ar") ? "${locale}_EG" : locale;
-                        return DropdownMenuItem<int>(
-                          value: value,
-                          child: Text(
-                            l10n.minutes(
-                              NumberFormat("###", localeWithCountry).format(value))),
-                        );
-                      }).toList(),
+                    items: _minutesItems(l10n, iqamahTimeValues),
                     onChanged: (settings["iqamahTimeAlert"])
                         ? (value) {
                             controller.updateValue("iqamahTimeAlertTime", value);
@@ -288,38 +358,25 @@ class _SettingsWidgetState extends State<SettingsView> {
                 title: Text(l10n.athanReminder),
                 subtitle: Text(l10n.athanReminderDescription)),
 
-            ListTile(
+            AlertSoundTile(
+              slot: CustomAudioSlot.athan,
+              icon: const Icon(Icons.library_music_rounded),
+              title: l10n.athanAudioSelection,
+              description: l10n.athanAudioSelectionDescription,
               enabled: settings["athanTimeAlert"] ?? false,
-              leading: const Icon(Icons.library_music_rounded),
-              title: Text(l10n.athanAudioSelection),
-              subtitle: Text(l10n.athanAudioSelectionDescription),
-              trailing: Builder(
-                builder: (context) {
-                  List<String> options = Config.androidAthanAudioOptions;
-                  String selected = settings["athanAudio"] ?? "athan_default";
-
-                  if (!options.contains(selected)) {
-                    selected = "athan_default";
-                  }
-
-                  return DropdownButton<String>(
-                    value: selected,
-                    items: options
-                        .map((value) => DropdownMenuItem<String>(
-                              value: value,
-                              child: Text(_localizedAthanAudioName(l10n, value)),
-                            ))
-                        .toList(),
-                    onChanged: (settings["athanTimeAlert"] ?? false)
-                        ? (value) {
-                            if (value != null) {
-                              controller.updateValue("athanAudio", value);
-                            }
-                          }
-                        : null,
-                  );
-                },
-              ),
+              builtInSounds: {
+                AthanAlarmService.defaultAthanAudio: _localizedAthanAudioName(l10n, AthanAlarmService.defaultAthanAudio),
+                for (String audio in Config.androidAthanAudioOptions) audio: _localizedAthanAudioName(l10n, audio),
+              },
+              selectedSound: settings["athanAudio"],
+              customFilePath: settings["athanCustomAudioPath"] ?? "",
+              customFileName: settings["athanCustomAudioName"] ?? "",
+              allowCustomFile: Platform.isAndroid,
+              pickingSlot: _activePick?.slot,
+              onSoundSelected: (String value) {
+                controller.updateValue("athanAudio", value);
+              },
+              onChooseFile: () => _pickSound(CustomAudioSlot.athan),
             ),
 
             ListTile(
@@ -333,6 +390,73 @@ class _SettingsWidgetState extends State<SettingsView> {
                 );
               },
             ),
+
+            /* Pre-Athan Reminder Settings */
+            // Not available on iOS yet
+            if (defaultTargetPlatform == TargetPlatform.android) ...[
+              SwitchListTile(
+                  value: reminderEnabled,
+                  onChanged: (bool newValue) async {
+                    bool applied = await controller.updateValue("preAthanReminderAlert", newValue);
+                    if (!applied && context.mounted) {
+                      _showExactAlarmDeniedMessage();
+                    }
+                  },
+                  secondary: const Icon(Icons.notifications_active_rounded),
+                  title: Text(l10n.preAthanReminder),
+                  subtitle: Text(l10n.preAthanReminderDescription)),
+
+              ListTile(
+                  enabled: reminderEnabled,
+                  leading: const SizedBox(),
+                  // Wraps the dropdown below the label when large text doesn't fit on one line
+                  subtitle: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(l10n.preAthanReminderMinutes),
+                      DropdownButton<int>(
+                          value: reminderTimeValues.contains(reminderMinutes) ? reminderMinutes : 10,
+                          items: _minutesItems(l10n, reminderTimeValues),
+                          onChanged: reminderEnabled
+                              ? (value) {
+                                  controller.updateValue("preAthanReminderTime", value);
+                                }
+                              : null),
+                    ],
+                  )),
+
+              AlertSoundTile(
+                slot: CustomAudioSlot.reminder,
+                icon: const Icon(Icons.music_note_rounded),
+                title: l10n.preAthanReminderSound,
+                enabled: reminderEnabled,
+                builtInSounds: {
+                  AthanAlarmService.systemNotificationAudio: l10n.phoneNotificationSound,
+                },
+                selectedSound: settings["preAthanReminderAudio"],
+                customFilePath: settings["preAthanReminderCustomAudioPath"] ?? "",
+                customFileName: settings["preAthanReminderCustomAudioName"] ?? "",
+                allowCustomFile: true,
+                pickingSlot: _activePick?.slot,
+                onSoundSelected: (String value) {
+                  controller.updateValue("preAthanReminderAudio", value);
+                },
+                onChooseFile: () => _pickSound(CustomAudioSlot.reminder),
+              ),
+
+              ListTile(
+                leading: const Icon(Icons.play_circle_fill_rounded),
+                title: Text(l10n.preAthanReminderPreviewTitle),
+                subtitle: Text(l10n.preAthanReminderPreviewDescription),
+                onTap: () async {
+                  await PrayerAlertSchedulerService.triggerPreAthanReminderPreview(
+                    title: l10n.preAthanReminder,
+                    body: l10n.preAthanReminderDescription,
+                  );
+                },
+              ),
+            ],
 
             // Info Section
             ListTile(
@@ -418,3 +542,127 @@ class _SettingsWidgetState extends State<SettingsView> {
             
     ])));
 }}
+
+// Everything about the wall clock, disabled until it is chosen as the landscape design
+class WallClockSettingsRows extends StatelessWidget {
+  final Map<String, dynamic> settings;
+  final void Function(String key, dynamic value) onChanged;
+
+  const WallClockSettingsRows({super.key, required this.settings, required this.onChanged});
+
+  // Settings row with a dropdown that wraps below the title when large text doesn't fit on one line
+  Widget _buildDropdownTile({
+    required String settingKey,
+    required IconData icon,
+    required String title,
+    required Map<String, String> options,
+    bool enabled = true,
+  }) {
+    String? selected = settings[settingKey];
+
+    return ListTile(
+        enabled: enabled,
+        leading: Icon(icon),
+        // As high as the rows with a trailing dropdown
+        minVerticalPadding: 4,
+        title: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          children: [
+            Text(title),
+            // As wide as its longest option, but never wider than the row
+            IntrinsicWidth(
+              child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: options.containsKey(selected) ? selected : WallClockSettings.defaults[settingKey],
+                  items: [
+                    for (MapEntry<String, String> option in options.entries)
+                      DropdownMenuItem<String>(
+                        value: option.key,
+                        child: Text(option.value, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: enabled
+                      ? (value) {
+                          onChanged(settingKey, value);
+                        }
+                      : null),
+            ),
+          ],
+        ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    AppLocalizations l10n = AppLocalizations.of(context)!;
+    bool isWallClock = settings[WallClockSettings.designKey] == WallClockSettings.wallClockDesign;
+
+    return Column(children: [
+      _buildDropdownTile(
+        settingKey: WallClockSettings.designKey,
+        icon: Icons.stay_current_landscape_rounded,
+        title: l10n.landscapeDesign,
+        options: {
+          WallClockSettings.standardDesign: l10n.landscapeDesignStandard,
+          WallClockSettings.wallClockDesign: l10n.landscapeDesignWallClock,
+        },
+      ),
+
+      _buildDropdownTile(
+        settingKey: WallClockSettings.backgroundKey,
+        icon: Icons.wallpaper_rounded,
+        title: l10n.wallClockBackground,
+        enabled: isWallClock,
+        options: {
+          WallClockBackground.black.name: l10n.wallClockBackgroundBlack,
+          WallClockBackground.image.name: l10n.wallClockBackgroundImage,
+        },
+      ),
+
+      _buildDropdownTile(
+        settingKey: WallClockSettings.sizeKey,
+        icon: Icons.format_size_rounded,
+        title: l10n.wallClockSize,
+        enabled: isWallClock,
+        options: {
+          WallClockSize.small.name: l10n.wallClockSizeSmall,
+          WallClockSize.medium.name: l10n.wallClockSizeMedium,
+          WallClockSize.large.name: l10n.wallClockSizeLarge,
+        },
+      ),
+
+      _buildDropdownTile(
+        settingKey: WallClockSettings.timeFormatKey,
+        icon: Icons.schedule_rounded,
+        title: l10n.wallClockTimeFormat,
+        enabled: isWallClock,
+        options: {
+          WallClockTimeFormat.phone.name: l10n.wallClockTimeFormatPhone,
+          WallClockTimeFormat.h24.name: l10n.wallClockTimeFormat24,
+          WallClockTimeFormat.h12.name: l10n.wallClockTimeFormat12,
+        },
+      ),
+
+      SwitchListTile(
+          value: settings[WallClockSettings.showSecondsKey] ?? true,
+          onChanged: isWallClock
+              ? (bool newValue) {
+                  onChanged(WallClockSettings.showSecondsKey, newValue);
+                }
+              : null,
+          secondary: const Icon(Icons.timer_outlined),
+          title: Text(l10n.wallClockShowSeconds)),
+
+      SwitchListTile(
+          value: settings[WallClockSettings.showDateKey] ?? true,
+          onChanged: isWallClock
+              ? (bool newValue) {
+                  onChanged(WallClockSettings.showDateKey, newValue);
+                }
+              : null,
+          secondary: const Icon(Icons.calendar_today_rounded),
+          title: Text(l10n.wallClockShowDate)),
+    ]);
+  }
+}

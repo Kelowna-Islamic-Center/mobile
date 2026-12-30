@@ -1,6 +1,7 @@
 import "package:disable_battery_optimization/disable_battery_optimization.dart";
 import "package:flutter/material.dart";
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
+import "package:kelowna_islamic_center/sections/intro/intro_page_layout.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
 class BatteryOptimizationScreenPage extends StatefulWidget {
@@ -59,78 +60,37 @@ class _BatteryOptimizationScreenPageState
   Widget build(BuildContext context) {
     AppLocalizations l10n = AppLocalizations.of(context)!;
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(
-          child: ShaderMask(
-        shaderCallback: (rect) {
-          return const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.black, Colors.transparent],
-          ).createShader(Rect.fromLTRB(0, 0, rect.width, rect.height));
-        },
-        blendMode: BlendMode.dstIn,
-        child: Container(
-          decoration: const BoxDecoration(
-              image: DecorationImage(
-            image: AssetImage("assets/images/welcome_back.jpg"),
-            fit: BoxFit.cover,
-          )),
+    return IntroPageLayout(
+      button: FilledButton(
+        onPressed: _isSubmitting ? null : _handleContinue,
+        child: Text(l10n.continueSetup),
+      ),
+      children: [
+        const SizedBox(height: 30),
+        Text(
+          l10n.introBatteryOptimizationTitle,
+          style: const TextStyle(
+              fontWeight: FontWeight.bold, fontSize: 30),
         ),
-      )),
-      Container(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Image(
-                      image: AssetImage("assets/images/ic_launcher.png"),
-                      width: 45,
-                    ),
-                    const SizedBox(width: 15),
-                    Text(
-                      l10n.kelownaIslamicCenter,
-                      style: const TextStyle(fontSize: 18),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 30),
-                Text(
-                  l10n.introBatteryOptimizationTitle,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 30),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.introBatteryOptimizationDescription,
-                  style: const TextStyle(fontSize: 16),
-                ),
-                const SizedBox(height: 24),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.introBatteryOptimizationToggleLabel),
-                  subtitle: Text(l10n.introBatteryOptimizationToggleDescription),
-                  value: _disableOptimization,
-                  onChanged: (value) {
-                    setState(() {
-                      _disableOptimization = value;
-                    });
-                  },
-                ),
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton(
-                    onPressed: _isSubmitting ? null : _handleContinue,
-                    child: Text(l10n.continueSetup),
-                  ),
-                ),
-              ],
-            ),
-          )),
-    ]);
+        const SizedBox(height: 12),
+        Text(
+          l10n.introBatteryOptimizationDescription,
+          style: const TextStyle(fontSize: 16),
+        ),
+        const SizedBox(height: 24),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.introBatteryOptimizationToggleLabel),
+          subtitle: Text(l10n.introBatteryOptimizationToggleDescription),
+          value: _disableOptimization,
+          onChanged: (value) {
+            setState(() {
+              _disableOptimization = value;
+            });
+          },
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
   }
 }

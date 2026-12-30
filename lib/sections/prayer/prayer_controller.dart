@@ -1,138 +1,79 @@
 import "dart:async";
 import "dart:convert";
-import "package:http/http.dart" as http;
-import "package:intl/intl.dart";
+import "package:flutter/foundation.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
-import "package:kelowna_islamic_center/config.dart";
+import "package:kelowna_islamic_center/services/api_fetch_service.dart";
 import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
+import "package:kelowna_islamic_center/services/prayer_alert_scheduler_service.dart";
 import "package:kelowna_islamic_center/structs/prayer_item.dart";
 
 class PrayerController {
 
-  // Get Updated prayer times from server and firestore
-  static Future<Map<String, dynamic>> fetchPrayerTimes() async {
-
+  // Get saved prayer times, updated from the server first if necessary. The result has:
+  // "data" and "dataForNextDay": the prayers of today and tomorrow, or as close as possible when offline
+  // "timeStampDiff": days since the last update, 0 if there is nothing to update and -1 if unknown
+  // "daysOld": days between today and the day that "data" is for
+  static Future<Map<String, dynamic>> fetchPrayerTimes({DateTime Function() now = KelownaTimezone.now}) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    http.Response apiResponse;
-    http.Response apiResponseForNextDay;
+    await prefs.reload(); // A background task may have updated them
 
-    int daysBetween(DateTime from, DateTime to) {
-      from = DateTime.utc(from.year, from.month, from.day);
-      to = DateTime.utc(to.year, to.month, to.day);
-      return (to.difference(from).inHours / 24).round();
+    Map<String, dynamic> localData = await _loadLocalData(prefs, now());
+    if (localData["timeStampDiff"] != 0) {
+      await ApiFetchService.updatePrayerTimes(now: now);
+      // Also after a failure, another request may have been successful or the day may have changed
+      localData = await _loadLocalData(prefs, now());
+    }
+    return localData;
+  }
+
+  static Future<Map<String, dynamic>> _loadLocalData(SharedPreferences prefs, DateTime now) async {
+    List<PrayerItem> items = await _readItems(prefs, "prayerTimes");
+    List<PrayerItem> nextDayItems = await _readItems(prefs, "prayerTimesNextDay");
+    String? timeStamp = prefs.getString("prayerTimeStamp");
+    DateTime? savedDay = DateTime.tryParse(timeStamp ?? "");
+
+    if (items.isEmpty || nextDayItems.isEmpty) {
+      List<PrayerItem> noInternetList = [
+        for (String id in const ["fajr", "shurooq", "Duhr", "Asr", "Maghrib", "Isha", "Jumuah"])
+          PrayerItem(id: id, startTime: "No Internet", iqamahTime: "No Internet")
+      ];
+      return {
+        "timeStampDiff": -1,
+        "daysOld": 0,
+        "data": noInternetList,
+        "dataForNextDay": noInternetList
+      };
     }
 
-    Future<Map<String, dynamic>> loadLocalData() async {
-      String? timeStamp = prefs.getString("prayerTimeStamp");
-      List<dynamic>? rawJSON = prefs.getStringList("prayerTimes");
-      List<dynamic>? rawJSONForNextDay = prefs.getStringList("prayerTimesNextDay");
+    int timeStampDiff = savedDay == null ? -1 : _daysBetween(savedDay, now);
+    // Offline on a later day, the times saved for the day after are the closest. The alerts use the same ones.
+    ({List<PrayerItem> today, List<PrayerItem> nextDay}) days = PrayerAlertSchedulerService.resolveCachedDays(
+        todayItems: items, nextDayItems: nextDayItems, timeStamp: timeStamp, now: now);
 
-      // If server has never been contacted, just set timeStamp to today
-      timeStamp ??= DateFormat("yyyy-MM-dd").format(KelownaTimezone.now());
+    // Times of another calculation method have to be replaced as well
+    bool isOtherMethod = (prefs.getString("prayerCalculationMethodStamp") ?? "hanafi") != ApiFetchService.getCalculationMethod(prefs);
 
-      // If local data for today or tomorrow is empty and device offline
-      if (rawJSON == null || rawJSONForNextDay == null) {
-        List<PrayerItem> noInternetList = <PrayerItem>[
-          PrayerItem(
-              id: "fajr",
-              startTime: "No Internet",
-              iqamahTime: "No Internet"),
-          PrayerItem(
-              id: "shurooq",
-              startTime: "No Internet",
-              iqamahTime: "No Internet"),
-          PrayerItem(
-              id: "Duhr",
-              startTime: "No Internet",
-              iqamahTime: "No Internet"),
-          PrayerItem(
-              id: "Asr", 
-              startTime: "No Internet", 
-              iqamahTime: "No Internet"),
-          PrayerItem(
-              id: "Maghrib",
-              startTime: "No Internet",
-              iqamahTime: "No Internet"),
-          PrayerItem(
-              id: "Isha",
-              startTime: "No Internet",
-              iqamahTime: "No Internet"),
-          PrayerItem(
-              id: "Jumuah",
-              startTime: "No Internet",
-              iqamahTime: "No Internet")
-        ];
+    return {
+      "timeStampDiff": timeStampDiff == 0 && isOtherMethod ? -1 : timeStampDiff,
+      "daysOld": timeStampDiff > 0 ? timeStampDiff - 1 : 0,
+      "data": days.today,
+      "dataForNextDay": days.nextDay
+    };
+  }
 
-        return {
-          "timeStampDiff": -1,
-          "data": noInternetList,
-          "dataForNextDay": noInternetList
-        };
-      } else {
-        // If local data contains cached data
-        List<dynamic> parsedList = [];
-        for (int i = 0; i < rawJSON.length; i++) {
-          parsedList.add(jsonDecode(rawJSON[i]));
-        }
+  static int _daysBetween(DateTime from, DateTime to) =>
+      DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
 
-        // If local data for next day contains cached data
-        List<dynamic> parsedListForNextDay = [];
-        for (int i = 0; i < rawJSONForNextDay.length; i++) {
-          parsedListForNextDay.add(jsonDecode(rawJSONForNextDay[i]));
-        }
-
-        return {
-          "timeStampDiff": daysBetween(DateFormat("yyyy-MM-dd").parse(timeStamp), KelownaTimezone.now()),
-          "data": await PrayerItem.listFromFetchedJson(parsedList),
-          "dataForNextDay": await PrayerItem.listFromFetchedJson(parsedListForNextDay)
-        };
-      }
-    }
-
-    var localData = await loadLocalData();
-
-    // Athan calculation method that was used in cached local data (used to ensure that new times are calculated on method change)
-    String? methodStamp = prefs.getString("prayerCalculationMethodStamp");
-    String? currentCalculationMethod = prefs.getString("calculationMethod");
-
-    // Server request
+  // Empty if nothing usable is saved, so that the times are requested again
+  static Future<List<PrayerItem>> _readItems(SharedPreferences prefs, String key) async {
     try {
-      // Update local data only if times are outdated or the athan calculation method has been changed
-      if ((localData["timeStampDiff"] > 0 || localData["timeStampDiff"] == -1) || methodStamp != currentCalculationMethod) {
-        apiResponse = await http
-            .get(Uri.parse((currentCalculationMethod == "hanbali") ? "${Config.apiLink}?method=hanbali" : Config.apiLink))
-            .timeout(const Duration(seconds: 20)); // API Request for today
-        apiResponseForNextDay = await http
-            .get(Uri.parse((currentCalculationMethod == "hanbali") ? "${Config.apiLinkForNextDay}&method=hanbali" : Config.apiLinkForNextDay))
-            .timeout(const Duration(seconds: 20)); // API Request for tomorrow
-
-        String timeStamp = DateFormat("yyyy-MM-dd").format(KelownaTimezone.now());
-
-        List<String> timesList = PrayerItem.toJsonStringFromList(
-            await PrayerItem.listFromFetchedJson(
-              jsonDecode(apiResponse.body)));
-
-        List<String> timesNextDayList = PrayerItem.toJsonStringFromList(
-            await PrayerItem.listFromFetchedJson(
-                jsonDecode(apiResponseForNextDay.body)));
-
-        // Set local data to server data
-        if (apiResponse.statusCode == 200) {
-          if (currentCalculationMethod != null) {
-            await prefs.setString("prayerCalculationMethodStamp", currentCalculationMethod); // Cache calculation method for stamp
-          }
-          await prefs.setString("prayerTimeStamp", timeStamp); // Cache server date
-          await prefs.setStringList("prayerTimes", timesList); // Cache server data
-          await prefs.setStringList("prayerTimesNextDay", timesNextDayList); // Cache server data
-        }
-
-        return await loadLocalData(); // Reload localData after update
-      } else {
-        return localData;
-      }
-    } catch (e) {
-      return localData;
+      return await PrayerItem.listFromFetchedJson([
+        for (String item in prefs.getStringList(key) ?? const []) jsonDecode(item)
+      ]);
+    } catch (error) {
+      debugPrint("Reading the saved prayer times failed: $error");
+      return [];
     }
   }
 

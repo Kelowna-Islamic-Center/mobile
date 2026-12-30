@@ -22,6 +22,13 @@ class Config {
     "iqamahTimeAlertTime": 15,
     "athanTimeAlert": true,
     "athanAudio": "athan_default",
+    "athanCustomAudioPath": "",
+    "athanCustomAudioName": "",
+    "preAthanReminderAlert": false,
+    "preAthanReminderTime": 10,
+    "preAthanReminderAudio": "system_notification",
+    "preAthanReminderCustomAudioPath": "",
+    "preAthanReminderCustomAudioName": "",
     "announcementAlert": true,
   };
 
@@ -53,6 +60,13 @@ class Config {
     "iqamah_alert_channel",
     "Iqamah Alerts",
     description: "Receive notification reminders a set amount of minutes before Iqamah happens at the Masjid.",
+    importance: Importance.high,
+  );
+
+  static const AndroidNotificationChannel preAthanAlertChannel = AndroidNotificationChannel(
+    "pre_athan_alert_channel",
+    "Pre-Athan Reminders",
+    description: "Receive notification reminders a set amount of minutes before Athan.",
     importance: Importance.high,
   );
 

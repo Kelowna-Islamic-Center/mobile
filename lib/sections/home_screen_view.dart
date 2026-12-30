@@ -1,10 +1,17 @@
+import "dart:async";
+
 import "package:firebase_messaging/firebase_messaging.dart";
+import "package:flutter/foundation.dart";
 import "package:intl/date_symbol_data_local.dart";
 import "package:flutter/material.dart";
+import "package:shared_preferences/shared_preferences.dart";
 
 import "package:kelowna_islamic_center/sections/announcements/announcements_view.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_view.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_view.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_view.dart";
+import "package:kelowna_islamic_center/services/wall_display_service.dart";
 
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
 
@@ -17,12 +24,27 @@ class HomeScreenView extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreenView> {
   int currentIndex = 0;
-  
+  SharedPreferences? prefs;
+
+  // Size of the screen when the wall clock appeared, null while it isn't showing
+  Size? wallClockStartSize;
+  // Last size of the standard screen. Keeps its layout while it is hidden, because switching the layout of PrayerView
+  // out of sight breaks Flutter's semantics.
+  Size? standardScreenSize;
+
   @override
   void initState() {
     super.initState();
     initializeDateFormatting();
     setupNotificationInteractions();
+    _loadPreferences();
+  }
+
+  Future<void> _loadPreferences() async {
+    SharedPreferences loadedPrefs = await SharedPreferences.getInstance();
+    if (mounted) {
+      setState(() => prefs = loadedPrefs);
+    }
   }
 
   // Notification click handler
@@ -38,7 +60,7 @@ class _HomeScreenState extends State<HomeScreenView> {
   }
 
   void _navigateToAnnouncements(RemoteMessage message) {
-    if (message.data["notificationType"] == "announcements") {
+    if (mounted && message.data["notificationType"] == "announcements") {
       setState(() => currentIndex = 1);
     }
   }
@@ -50,8 +72,62 @@ class _HomeScreenState extends State<HomeScreenView> {
     SettingsView(),
   ];
 
+  // The wall clock settings if it should show now, otherwise null.
+  // They are read on every build, so a change in the settings tab applies when returning to the prayer times.
+  WallClockSettings? _wallClockFor(Size size) {
+    SharedPreferences? prefs = this.prefs;
+    Size? startSize = wallClockStartSize;
+
+    // The wall clock is not available on iOS yet
+    if (prefs != null && currentIndex == 0 && defaultTargetPlatform == TargetPlatform.android) {
+      WallClockSettings settings = WallClockSettings.fromPrefs(prefs);
+      // Same rule as the side by side layout of PrayerView
+      bool isLandscape = size.width >= 560 && size.width > size.height;
+      // Hiding the phone's bars can make an almost square window taller than wide. Without this it would switch back and forth forever.
+      bool onlyBarsHidden = startSize != null && size.width == startSize.width && size.height <= startSize.height + 100;
+
+      if (settings.isEnabled && (isLandscape || onlyBarsHidden)) {
+        wallClockStartSize = (startSize?.width == size.width) ? startSize : size;
+        return settings;
+      }
+    }
+
+    wallClockStartSize = null;
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      WallClockSettings? wallClock = _wallClockFor(constraints.biggest);
+      if (wallClock == null) {
+        standardScreenSize = constraints.biggest;
+      }
+      Size standardSize = standardScreenSize ?? constraints.biggest;
+
+      return Stack(fit: StackFit.expand, children: [
+        // Stays in the tree behind the wall clock, so that rotating back finds it as it was left
+        Visibility(
+          visible: wallClock == null,
+          maintainState: true,
+          child: OverflowBox(
+            minWidth: standardSize.width,
+            maxWidth: standardSize.width,
+            minHeight: standardSize.height,
+            maxHeight: standardSize.height,
+            child: _buildStandardScreen(),
+          ),
+        ),
+        if (wallClock != null)
+          WallClockScreen(
+            settings: wallClock,
+            onTabSelected: (index) => setState(() => currentIndex = index),
+          ),
+      ]);
+    });
+  }
+
+  Widget _buildStandardScreen() {
     return Scaffold(
       body: SafeArea(child: sections[currentIndex]),
       bottomNavigationBar: BottomNavigationBar(
@@ -73,6 +149,170 @@ class _HomeScreenState extends State<HomeScreenView> {
             ),
         ]
       ),
+    );
+  }
+}
+
+// The wall clock without the phone's bars. A tap shows a menu to get to the other tabs.
+class WallClockScreen extends StatefulWidget {
+  final WallClockSettings settings;
+  final ValueChanged<int> onTabSelected;
+
+  const WallClockScreen({super.key, required this.settings, required this.onTabSelected});
+
+  @override
+  State<WallClockScreen> createState() => _WallClockScreenState();
+}
+
+class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingObserver {
+  bool isMenuVisible = false;
+  Timer? menuTimer;
+
+  bool isCurrentRoute = false;
+  bool isFullScreen = false;
+  bool isScreenKeptOn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Called again when another page opens on top or closes
+    isCurrentRoute = ModalRoute.isCurrentOf(context) ?? true;
+    _updateDisplay();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && isFullScreen) {
+      // The bars may have come back while the app was in the background
+      WallDisplayService.setFullScreen(true);
+    }
+    _updateDisplay();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    menuTimer?.cancel();
+    isCurrentRoute = false;
+    _updateDisplay();
+    super.dispose();
+  }
+
+  void _updateDisplay() {
+    // Inactive still counts, e.g. when the other app of a split screen is being used
+    bool isAppVisible = switch (WidgetsBinding.instance.lifecycleState) {
+      null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+      _ => false,
+    };
+
+    if (isFullScreen != isCurrentRoute) {
+      isFullScreen = isCurrentRoute;
+      WallDisplayService.setFullScreen(isFullScreen);
+    }
+
+    if (isScreenKeptOn != (isCurrentRoute && isAppVisible)) {
+      isScreenKeptOn = !isScreenKeptOn;
+      WallDisplayService.setKeepScreenOn(isScreenKeptOn);
+    }
+  }
+
+  void _setMenuVisible(bool isVisible) {
+    menuTimer?.cancel();
+    setState(() => isMenuVisible = isVisible);
+
+    // With a screen reader it takes longer to reach the menu, so it stays until it's closed
+    if (isVisible && !MediaQuery.accessibleNavigationOf(context)) {
+      menuTimer = Timer(const Duration(seconds: 4), () => _setMenuVisible(false));
+    }
+  }
+
+  void _toggleMenu() => _setMenuVisible(!isMenuVisible);
+
+  Widget _buildMenu(AppLocalizations l10n) {
+    List<String> labels = [l10n.prayerTimes, l10n.announcements, l10n.settings];
+    double width = MediaQuery.sizeOf(context).width;
+
+    return Material(
+      color: const Color(0xFF141A15),
+      child: SafeArea(
+        top: false,
+        child: Row(children: [
+          for (int index = 0; index < labels.length; index++)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: index == 0,
+                child: InkWell(
+                  onTap: () => (index == 0) ? _setMenuVisible(false) : widget.onTabSelected(index),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: width * 0.015),
+                    child: Center(
+                      heightFactor: 1,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(labels[index],
+                            style: TextStyle(
+                                fontSize: (width * 0.017).clamp(14, 32),
+                                fontWeight: index == 0 ? FontWeight.bold : FontWeight.normal,
+                                color: index == 0 ? const Color(0xFF7DDC94) : const Color(0xFFB9C0B8))),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    AppLocalizations l10n = AppLocalizations.of(context)!;
+
+    return Material(
+      color: Colors.black,
+      child: Stack(fit: StackFit.expand, children: [
+        Semantics(
+          container: true,
+          // Keeps the prayer times readable one by one
+          explicitChildNodes: true,
+          button: true,
+          label: isMenuVisible ? l10n.wallClockHideMenu : l10n.wallClockShowMenu,
+          onTap: _toggleMenu,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: _toggleMenu,
+            child: WallClockView(settings: widget.settings),
+          ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: ExcludeFocus(
+            excluding: !isMenuVisible,
+            child: ExcludeSemantics(
+              excluding: !isMenuVisible,
+              child: IgnorePointer(
+                ignoring: !isMenuVisible,
+                child: AnimatedSlide(
+                  offset: Offset(0, isMenuVisible ? 0 : 1.05),
+                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 250),
+                  curve: Curves.ease,
+                  child: _buildMenu(l10n),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }

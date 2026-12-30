@@ -3,6 +3,7 @@ import "dart:io";
 import "package:cloud_firestore/cloud_firestore.dart";
 import "package:firebase_core/firebase_core.dart";
 import "package:firebase_messaging/firebase_messaging.dart";
+import "package:flutter/foundation.dart";
 import "package:flutter_local_notifications/flutter_local_notifications.dart";
 import "package:shared_preferences/shared_preferences.dart";
 import "package:shared_preferences_android/shared_preferences_android.dart";
@@ -13,6 +14,8 @@ import "package:kelowna_islamic_center/structs/announcement.dart";
 
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
 
+// The annotations keep release builds from removing the background handler, since only native code calls it
+@pragma("vm:entry-point")
 class CloudMessagingService {
 
   static Future<void> init() async {
@@ -46,6 +49,7 @@ class CloudMessagingService {
   }
 
 
+  @pragma("vm:entry-point")
   static Future<void> backgroundMessageHandler(RemoteMessage message) async {
     String? notificationType = message.data["notificationType"];
     // Update cached announcements data to data from Firestore when a new announcement is received
@@ -65,7 +69,7 @@ class CloudMessagingService {
 
   static void foregroundMessageHandler(RemoteMessage message) async {
     
-    if (Platform.isAndroid) {
+    if (defaultTargetPlatform == TargetPlatform.android && await _shouldShow(message)) {
 
       RemoteNotification? notification = message.notification;
       AndroidNotification? android = message.notification?.android;
@@ -100,6 +104,18 @@ class CloudMessagingService {
     }
 
     await backgroundMessageHandler(message);
+  }
+
+  // Announcements also arrive through the language topics, which stay subscribed when the user turns announcements off
+  static Future<bool> _shouldShow(RemoteMessage message) async {
+    bool isAnnouncement = message.data["notificationType"] == "announcements"
+        || message.notification?.android?.channelId == Config.announcementsChannel.id;
+    if (!isAnnouncement) {
+      return true;
+    }
+
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    return prefs.getBool("announcementAlert") ?? true;
   }
 
   static Future<void> subscribeToTopic(String topic) {

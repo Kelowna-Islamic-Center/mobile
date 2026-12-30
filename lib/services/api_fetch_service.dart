@@ -1,5 +1,7 @@
+import "dart:async";
 import "dart:convert";
 import "dart:io";
+import "package:flutter/foundation.dart";
 import "package:intl/intl.dart";
 import "package:shared_preferences/shared_preferences.dart";
 import "package:http/http.dart" as http;
@@ -26,52 +28,94 @@ class ApiFetchService {
     );
   }
 
+  // Requests that are running in this isolate, by date and calculation method
+  static final Map<String, Future<bool?>> _runningRequests = {};
+
   // Set local time data to updated prayer times from firebase functions api
   static Future<void> updateSharedPreferencesTimes() async {
 
     // Init SharedPreferences
     if (Platform.isAndroid) SharedPreferencesAndroid.registerWith();
     if (Platform.isIOS) SharedPreferencesFoundation.registerWith();
-    SharedPreferences prefs = await SharedPreferences.getInstance();
 
-    String? currentCalculationMethod = prefs.getString("calculationMethod");
-
-    http.Response apiResponse;
-    http.Response apiResponseForNextDay;
-
-    // Server request
-    try {
-      apiResponse = await http.get(
-        Uri.parse((currentCalculationMethod == "hanbali") ? "${Config.apiLink}?method=hanbali" : Config.apiLink)
-      ).timeout(const Duration(seconds: 30)); // BCMA API Request
-      apiResponseForNextDay = await http.get(
-        Uri.parse((currentCalculationMethod == "hanbali") ? "${Config.apiLinkForNextDay}&method=hanbali" : Config.apiLinkForNextDay)
-      ).timeout(const Duration(seconds: 30));
-
-      String timeStamp = DateFormat("yyyy-MM-dd").format(KelownaTimezone.now());
-
-      List<String> timesList = PrayerItem.toJsonStringFromList(
-        await PrayerItem.listFromFetchedJson(
-          jsonDecode(apiResponse.body)
-        )
-      );
-
-      List<String> timesNextDayList = PrayerItem.toJsonStringFromList(
-        await PrayerItem.listFromFetchedJson(
-          jsonDecode(apiResponseForNextDay.body)
-        )
-      );
-
-      // Set local data to server data
-      if (apiResponse.statusCode == 200) {
-        await prefs.setString("prayerTimeStamp", timeStamp); // Cache server date
-        await prefs.setStringList("prayerTimes", timesList); // Cache server data for today's times
-        await prefs.setStringList("prayerTimesNextDay", timesNextDayList); // Cache server data for tomorrow's times
-        await PrayerAlertSchedulerService.reconcileSchedules(
-            force: true); // Reschdule prayer alerts if the server data has changed
-      }
-    } catch(e) {
-      return;
+    if (await updatePrayerTimes(timeout: const Duration(seconds: 30))) {
+      // Waits for the reschedule that was started, a background task may end after this
+      await PrayerAlertSchedulerService.reconcileSchedules();
     }
+  }
+
+  // The only place that requests prayer times and saves them. Returns whether that worked, errors are only logged.
+  static Future<bool> updatePrayerTimes({
+    Duration timeout = const Duration(seconds: 20), // For each of the two requests
+    DateTime Function() now = KelownaTimezone.now,
+  }) async {
+    try {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+
+      // Tries once more if the day or the calculation method changed during the request
+      for (int i = 0; i < 2; i++) {
+        await prefs.reload(); // The app or a background task may have changed them
+        String date = _formatDate(now());
+        String method = getCalculationMethod(prefs);
+        String key = "$date $method";
+
+        bool? isSaved = await (_runningRequests[key] ??=
+            _requestAndSave(prefs, date: date, method: method, timeout: timeout, now: now)
+                .whenComplete(() { _runningRequests.remove(key); }));
+        if (isSaved != null) {
+          return isSaved;
+        }
+      }
+    } catch (e) {
+      debugPrint("Fetching prayer times failed: $e");
+    }
+    return false;
+  }
+
+  static String getCalculationMethod(SharedPreferences prefs) => prefs.getString("calculationMethod") ?? "hanafi";
+
+  static String _formatDate(DateTime time) => DateFormat("yyyy-MM-dd").format(time);
+
+  // Returns null without saving if the times are no longer for the current day and calculation method
+  static Future<bool?> _requestAndSave(
+    SharedPreferences prefs, {
+    required String date,
+    required String method,
+    required Duration timeout,
+    required DateTime Function() now,
+  }) async {
+    bool isHanbali = method == "hanbali";
+    List<String> times = await _request(isHanbali ? "${Config.apiLink}?method=hanbali" : Config.apiLink, timeout);
+    List<String> timesNextDay = await _request(
+        isHanbali ? "${Config.apiLinkForNextDay}&method=hanbali" : Config.apiLinkForNextDay, timeout);
+
+    await prefs.reload();
+    if (_formatDate(now()) != date || getCalculationMethod(prefs) != method) {
+      return null;
+    }
+
+    // The date comes last, so that an interrupted save doesn't look up to date
+    await prefs.setStringList("prayerTimes", times);
+    await prefs.setStringList("prayerTimesNextDay", timesNextDay);
+    await prefs.setString("prayerCalculationMethodStamp", method);
+    await prefs.setString("prayerTimeStamp", date);
+
+    // Reschedule prayer alerts with the new times, this logs its own errors
+    unawaited(PrayerAlertSchedulerService.reconcileSchedules(force: true));
+    return true;
+  }
+
+  // Prayer times of one day in the form they are saved in, throws if the answer is not usable
+  static Future<List<String>> _request(String link, Duration timeout) async {
+    http.Response response = await http.get(Uri.parse(link)).timeout(timeout);
+    if (response.statusCode != 200) {
+      throw http.ClientException("Status code ${response.statusCode}");
+    }
+
+    List<PrayerItem> items = await PrayerItem.listFromFetchedJson(jsonDecode(response.body));
+    if (!items.any((item) => item.startTime.contains(RegExp(r"\d:\d\d")))) {
+      throw const FormatException("No prayer times in the answer");
+    }
+    return PrayerItem.toJsonStringFromList(items);
   }
 }
