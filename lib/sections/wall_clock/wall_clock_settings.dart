@@ -26,6 +26,7 @@ class WallClockSettings {
   static const String timeFormatKey = "wallClockTimeFormat";
   static const String showSecondsKey = "wallClockShowSeconds";
   static const String showDateKey = "wallClockShowDate";
+  static const String showIqamahKey = "wallClockShowIqamah";
 
   static const String standardDesign = "standard";
   static const String wallClockDesign = "wall_clock";
@@ -39,6 +40,7 @@ class WallClockSettings {
     timeFormatKey: "phone",
     showSecondsKey: true,
     showDateKey: true,
+    showIqamahKey: true,
   };
 
   final bool isEnabled;
@@ -49,6 +51,7 @@ class WallClockSettings {
   final WallClockTimeFormat timeFormat;
   final bool showSeconds;
   final bool showDate;
+  final bool showIqamah;
 
   const WallClockSettings({
     this.isEnabled = false,
@@ -58,6 +61,7 @@ class WallClockSettings {
     this.timeFormat = WallClockTimeFormat.phone,
     this.showSeconds = true,
     this.showDate = true,
+    this.showIqamah = true,
   });
 
   factory WallClockSettings.fromPrefs(SharedPreferences prefs) => WallClockSettings(
@@ -68,5 +72,6 @@ class WallClockSettings {
         timeFormat: WallClockTimeFormat.values.asNameMap()[prefs.getString(timeFormatKey)] ?? WallClockTimeFormat.phone,
         showSeconds: prefs.getBool(showSecondsKey) ?? true,
         showDate: prefs.getBool(showDateKey) ?? true,
+        showIqamah: prefs.getBool(showIqamahKey) ?? true,
       );
 }

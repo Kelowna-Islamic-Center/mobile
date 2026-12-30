@@ -722,6 +722,16 @@ class WallClockSettingsRows extends StatelessWidget {
               : null,
           secondary: const Icon(Icons.calendar_today_rounded),
           title: Text(l10n.wallClockShowDate)),
+
+      SwitchListTile(
+          value: settings[WallClockSettings.showIqamahKey] ?? true,
+          onChanged: isWallClock
+              ? (bool newValue) {
+                  onChanged(WallClockSettings.showIqamahKey, newValue);
+                }
+              : null,
+          secondary: const Icon(Icons.record_voice_over_rounded),
+          title: Text(l10n.wallClockShowIqamah)),
     ]);
   }
 }

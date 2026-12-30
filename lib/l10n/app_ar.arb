@@ -252,6 +252,7 @@
     "wallClockTimeFormat12": "12 ساعة",
     "wallClockShowSeconds": "إظهار الثواني",
     "wallClockShowDate": "إظهار التاريخ واليوم",
+    "wallClockShowIqamah": "إظهار أوقات الإقامة",
     "wallClockShowMenu": "إظهار القائمة",
     "wallClockHideMenu": "إخفاء القائمة"
 }

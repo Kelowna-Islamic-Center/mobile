@@ -287,6 +287,7 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
                   is24Hour: is24Hour,
                   daysOld: _daysOld,
                   unit: unit,
+                  showIqamah: widget.settings.showIqamah,
                   onAlertChanged: widget.onAlertChanged)),
           Expanded(
               child: Center(

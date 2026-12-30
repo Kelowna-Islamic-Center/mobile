@@ -390,7 +390,7 @@ void main() {
     List<bool> rowsEnabled(WidgetTester tester) => [
           for (String title in ["Wall clock background", "Clock size", "Time format"])
             tester.widget<ListTile>(find.widgetWithText(ListTile, title)).enabled,
-          for (String title in ["Show seconds", "Show date and weekday"])
+          for (String title in ["Show seconds", "Show date and weekday", "Show iqamah times"])
             tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title)).onChanged != null,
         ];
 

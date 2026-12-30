@@ -26,6 +26,7 @@ class WallClockPrayerTimes extends StatelessWidget {
   final bool is24Hour;
   final int daysOld;
   final double unit;
+  final bool showIqamah;
   // Shows the icons to turn the athan and the reminder of each prayer on or off, if set. Called after a change.
   final VoidCallback? onAlertChanged;
 
@@ -36,6 +37,7 @@ class WallClockPrayerTimes extends StatelessWidget {
     required this.is24Hour,
     required this.daysOld,
     required this.unit,
+    this.showIqamah = true,
     this.onAlertChanged,
   });
 
@@ -135,18 +137,18 @@ class WallClockPrayerTimes extends StatelessWidget {
       child: Row(spacing: unit * 0.5, children: [
         _buildCell(name, flex: 5),
         _buildCell(athan, flex: 4, textDirection: timeDirection),
-        _buildCell(iqamah, flex: 4, textDirection: timeDirection),
+        if (showIqamah) _buildCell(iqamah, flex: 4, textDirection: timeDirection),
       ]));
 
   // The icons go below the times, or in their place where the row is too low for a second line
   Widget _addAlertIcons(String id, String name, Widget row) => LayoutBuilder(builder: (context, constraints) {
         double iconSize = max(22, unit * 1.9);
-        bool hasSecondLine = constraints.maxHeight >= unit * 2.4 + 40;
+        bool hasSecondLine = constraints.maxHeight >= unit * 3 + 40;
         Widget icons = PrayerAlertIcons(
           prayerId: id,
           color: DefaultTextStyle.of(context).style.color,
           iconSize: iconSize,
-          height: min(hasSecondLine ? constraints.maxHeight - unit * 2.4 : constraints.maxHeight, max(48, iconSize + 16)),
+          height: min(hasSecondLine ? constraints.maxHeight - unit * 3 : constraints.maxHeight, max(48, iconSize + 16)),
           onChanged: onAlertChanged,
         );
 
@@ -193,7 +195,8 @@ class WallClockPrayerTimes extends StatelessWidget {
 
     return DefaultTextStyle.merge(
         style: TextStyle(
-            fontSize: unit * 1.8,
+            // Without the iqamah there is room for larger text
+            fontSize: unit * (showIqamah ? 1.8 : 2.3),
             height: 1.1,
             fontFeatures: const [FontFeature.tabularFigures()]),
         child: Padding(

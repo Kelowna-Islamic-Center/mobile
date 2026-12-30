@@ -252,6 +252,7 @@
     "wallClockTimeFormat12": "12-hour",
     "wallClockShowSeconds": "Show seconds",
     "wallClockShowDate": "Show date and weekday",
+    "wallClockShowIqamah": "Show iqamah times",
     "wallClockShowMenu": "Show menu",
     "wallClockHideMenu": "Hide menu"
 }

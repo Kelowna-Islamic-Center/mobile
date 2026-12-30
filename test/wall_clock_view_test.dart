@@ -318,6 +318,28 @@ void main() {
         closeTo((412 - 9.15 * 4.4) * 34.3 / 44.2, 0.01));
   });
 
+  testWidgets("the iqamah times can be hidden, which leaves room for larger text", (tester) async {
+    for (Size size in const [Size(1480, 924), Size(740, 360), Size(640, 300)]) {
+      for (Locale locale in AppLocalizations.supportedLocales) {
+        String iqamah = locale.languageCode == "ar" ? "الإقامة" : "Iqamah";
+        Finder fajr = find.text(locale.languageCode == "ar" ? "الفجر" : "Fajr");
+        await pumpClock(tester, start: DateTime(2026, 12, 29, 21, 16), size: size, locale: locale);
+        expect(find.text(iqamah), findsOneWidget);
+        double height = tester.getSize(fajr).height;
+
+        await pumpClock(tester,
+            start: DateTime(2026, 12, 29, 21, 16),
+            size: size,
+            locale: locale,
+            settings: const WallClockSettings(timeFormat: WallClockTimeFormat.h24, showIqamah: false),
+            fetch: () async => result(daysOld: 3));
+        expect(find.text(iqamah), findsNothing);
+        expect(tester.getSize(fajr).height, greaterThan(height * 1.2));
+        expect(tester.takeException(), isNull, reason: "$size $locale");
+      }
+    }
+  });
+
   testWidgets("the time is one label and the extras can be hidden", (tester) async {
     SemanticsHandle handle = tester.ensureSemantics();
     DateTime start = DateTime(2026, 12, 29, 21, 16, 46);
