@@ -37,6 +37,10 @@ public final class AthanAlarmScheduler {
   // Alarms set by app versions up to 5.0.2, which stored only their ids. Never added to any more.
   private static final String KEY_LEGACY_IDS = "scheduled_athan_ids";
 
+  static final String FLUTTER_PREFS = "FlutterSharedPreferences";
+  // pausedUntilKey in alert_pause_service.dart
+  private static final String KEY_PAUSED_UNTIL = "flutter.alertsPausedUntil";
+
   private AthanAlarmScheduler() {}
 
   public static void scheduleAthanAlarm(
@@ -114,6 +118,14 @@ public final class AthanAlarmScheduler {
     for (int id : ids) {
       cancelAthanAlarm(context, id);
     }
+  }
+
+  /**
+   * Whether the user paused the alerts. The scheduler in Dart already leaves out the ones in a pause. This is for those that
+   * go off before it has run, or that restoreAlarms brings back.
+   */
+  static boolean isPaused(Context context) {
+    return System.currentTimeMillis() < context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE).getLong(KEY_PAUSED_UNTIL, 0);
   }
 
   public static void markFired(Context context, int id) {

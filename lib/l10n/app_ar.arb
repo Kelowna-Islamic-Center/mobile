@@ -157,6 +157,27 @@
     "soundFileTooLarge": "هذا الملف كبير جدًا. اختر ملفًا لا يتجاوز حجمه 50 ميغابايت.",
     "soundFileCopyFailed": "تعذّرت إضافة هذا الملف. حاول مرة أخرى.",
 
+    "sameForAll": "نفسه للجميع",
+    "differentForEachPrayer": "مختلف لكل صلاة",
+
+    "jumuahReminder": "تذكير الجمعة",
+    "jumuahReminderNotificationDescription": "{minutes, plural, =1{تبقّت دقيقة واحدة} =2{تبقّت دقيقتان} few{تبقّت {minutes} دقائق} other{تبقّت {minutes} دقيقة}} على صلاة {prayer}.",
+    "@jumuahReminderNotificationDescription": {"placeholders": {"prayer": {"type": "String"}, "minutes": {"type": "int"}}},
+    "jumuahReminderNote": "يوم الجمعة يحلّ تذكير الجمعة محل التذكير قبل الظهر.",
+
+    "pauseAlerts": "إيقاف التنبيهات مؤقتًا",
+    "pauseAlertsDescription": "يوقف الأذان وجميع التذكيرات مؤقتًا، ثم تعود تلقائيًا.",
+    "pauseOneHour": "ساعة واحدة",
+    "pauseUntilTomorrow": "حتى الغد",
+    "pauseThreeDays": "3 أيام",
+    "pauseOneWeek": "أسبوع",
+    "resumeAlerts": "استئناف الآن",
+    "alertsPausedUntil": "التنبيهات متوقفة حتى {time}",
+    "@alertsPausedUntil": {"placeholders": {"time": {"type": "String"}}},
+    "alertsPausedUntilDay": "التنبيهات متوقفة حتى {day}، {time}",
+    "@alertsPausedUntilDay": {"placeholders": {"day": {"type": "String"}, "time": {"type": "String"}}},
+    "alertsPausedUntilMidnight": "التنبيهات متوقفة حتى منتصف الليل",
+
     "minutes": "دقائق {minutes}",
     "iqamaahReminder": "تذكير الإقامة",
     "iqamaahReminderDescription": "عرض إشعار قبل دقائق من موعد الإقامة في المسجد",

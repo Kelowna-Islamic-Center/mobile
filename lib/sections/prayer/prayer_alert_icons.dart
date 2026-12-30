@@ -116,17 +116,20 @@ class _PrayerAlertIconsState extends State<PrayerAlertIcons> {
     AppLocalizations l10n = AppLocalizations.of(context)!;
     SharedPreferences? prefs = this.prefs;
     bool hasAthan = PrayerAlertSchedulerService.athanPrayerIds.contains(widget.prayerId);
+    // Jumuah has only a reminder
+    bool hasReminder = this.hasReminder && PrayerAlertSchedulerService.reminderPrayerIds.contains(widget.prayerId);
 
     // The other rows keep the space free, so that all times line up
     return SizedBox(
-      width: widget._iconWidth * (hasReminder ? 2 : 1),
+      width: widget._iconWidth * (this.hasReminder ? 2 : 1),
       height: widget.height,
-      child: (prefs == null || !hasAthan) ? null : Row(children: [
-        _buildIcon(prefs,
-            alertKey: "athanTimeAlert",
-            iconOn: Icons.volume_up_rounded,
-            iconOff: Icons.volume_off_rounded,
-            label: l10n.athan),
+      child: prefs == null ? null : Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        if (hasAthan)
+          _buildIcon(prefs,
+              alertKey: "athanTimeAlert",
+              iconOn: Icons.volume_up_rounded,
+              iconOff: Icons.volume_off_rounded,
+              label: l10n.athan),
         if (hasReminder)
           _buildIcon(prefs,
               alertKey: "preAthanReminderAlert",

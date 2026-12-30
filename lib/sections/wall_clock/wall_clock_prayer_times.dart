@@ -226,7 +226,7 @@ class WallClockPrayerTimes extends StatelessWidget {
             onTapHint: onTap != null ? l10n.wallClockChange : null,
             child: _buildRow(name, _formatTime(times[id]?.athan), _formatTime(times[id]?.iqamah),
                 timeDirection: TextDirection.ltr)));
-    if (onAlertChanged != null && PrayerAlertSchedulerService.athanPrayerIds.contains(id)) {
+    if (onAlertChanged != null && PrayerAlertSchedulerService.reminderPrayerIds.contains(id)) {
       row = _addAlertIcons(id, name, row);
     }
 

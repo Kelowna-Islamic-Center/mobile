@@ -5,9 +5,11 @@ import "package:flutter/material.dart";
 import "package:flutter_timezone/flutter_timezone.dart";
 import "package:intl/intl.dart";
 
+import "package:kelowna_islamic_center/sections/alert_pause.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_list.dart";
 import "package:kelowna_islamic_center/theme/theme.dart";
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
+import "package:kelowna_islamic_center/services/alert_pause_service.dart";
 import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
@@ -187,6 +189,7 @@ class _PrayerWidgetState extends State<PrayerView> {
       ),
       transform: Matrix4.translationValues(0, -15, 0),
       child: Column(children: [
+        const AlertPauseNotice(),
         Padding(
             padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
             child: buildDaySelector(l10n)),
@@ -226,6 +229,7 @@ class _PrayerWidgetState extends State<PrayerView> {
                           primary: false,
                           child: Column(children: [
                             buildTimeArea(isCompact: true),
+                            const AlertPauseNotice(),
                             buildDaySelector(l10n, isCompact: true),
                             if (isKelownaTimezone == false)
                               buildTimezoneWarning(l10n, isCompact: true),
@@ -262,7 +266,7 @@ class _PrayerWidgetState extends State<PrayerView> {
 
                     // Height below which the fixed controls would leave too little of the list
                     double textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-                    double minStackedHeight = (isKelownaTimezone == false ? 560 : 480) * textScale;
+                    double minStackedHeight = ((isKelownaTimezone == false ? 560 : 480) + (AlertPauseService.isPaused ? 100 : 0)) * textScale;
 
                     return constraints.maxHeight < minStackedHeight
                         ? buildScrollingLayout(l10n, constraints.maxHeight)

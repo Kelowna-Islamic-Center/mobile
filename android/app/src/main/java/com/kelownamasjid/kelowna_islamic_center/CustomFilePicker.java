@@ -22,6 +22,7 @@ import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 import io.flutter.plugin.common.MethodChannel;
 
@@ -37,6 +38,8 @@ final class CustomFilePicker {
   private static final long MAX_BYTES = 50L * 1024 * 1024;
   private static final String TEMP_SUFFIX = ".tmp";
   private static final String SLOT_BACKGROUND = "background";
+  // CustomAudioSlot in athan_alarm_service.dart. Each has a file of its own, so replacing one never touches another.
+  private static final Pattern AUDIO_SLOTS = Pattern.compile("athan(Fajr|Duhr|Asr|Maghrib|Isha)?|reminder");
 
   private final Activity activity;
   private final Context appContext;
@@ -58,7 +61,7 @@ final class CustomFilePicker {
   }
 
   void pickAudio(String slot, MethodChannel.Result result) {
-    if (!"athan".equals(slot) && !"reminder".equals(slot)) {
+    if (slot == null || !AUDIO_SLOTS.matcher(slot).matches()) {
       result.error("bad_args", "Unknown custom audio slot", null);
       return;
     }

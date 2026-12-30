@@ -6,6 +6,7 @@ import "package:flutter/services.dart";
 import "package:flutter_local_notifications/flutter_local_notifications.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:kelowna_islamic_center/config.dart";
+import "package:kelowna_islamic_center/services/alert_pause_service.dart";
 import "package:kelowna_islamic_center/services/cloud_messaging_service.dart";
 import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
 import "package:kelowna_islamic_center/services/prayer_alert_scheduler_service.dart";
@@ -27,13 +28,25 @@ void main() {
   tz.TZDateTime time(int hour, int minute, [int second = 0]) =>
       tz.TZDateTime(KelownaTimezone.location, 2035, 12, 11, hour, minute, second);
 
-  void setPreferences([Map<String, Object> preferences = const {}]) {
+  const List<(String, String, String)> fewPrayers = [
+    ("fajr", "6:00 AM", "6:30 AM"),
+    ("shurooq", "7:45 AM", "7:45 AM"),
+    ("isha", "6:00 PM", "6:30 PM"),
+  ];
+  // Written like the server does
+  const List<(String, String, String)> allPrayers = [
+    ("fajr", "6:00 AM", "6:30 AM"),
+    ("shurooq", "7:45 AM", "7:45 AM"),
+    ("Duhr", "12:05 PM", "12:45 PM"),
+    ("Asr", "2:00 PM", "2:30 PM"),
+    ("Maghrib", "4:00 PM", "4:05 PM"),
+    ("Isha", "5:00 PM", "6:30 PM"),
+    ("Jumuah", "1:30 PM", "1:45 PM"),
+  ];
+
+  void setPreferences([Map<String, Object> preferences = const {}, List<(String, String, String)> prayers = fewPrayers]) {
     List<String> times = [
-      for ((String, String, String) prayer in [
-        ("fajr", "6:00 AM", "6:30 AM"),
-        ("shurooq", "7:45 AM", "7:45 AM"),
-        ("isha", "6:00 PM", "6:30 PM"),
-      ])
+      for ((String, String, String) prayer in prayers)
         jsonEncode({"id": prayer.$1, "start": prayer.$2, "iqamah": prayer.$3}),
     ];
     SharedPreferences.setMockInitialValues({
@@ -204,6 +217,228 @@ void main() {
     // Neither set again nor removed from the screen, and the others are back
     expect(cancelled, allOf(isNot(contains(fajr)), hasLength(3)));
     expect(timesOf("athan"), hasLength(3));
+  });
+
+  // Kelowna times of one kind of alert as "day hour:minute", sorted
+  List<String> localTimesOf(String kind) => [
+        for (String utc in timesOf(kind)) tz.TZDateTime.from(DateTime.parse("${utc}Z"), KelownaTimezone.location)
+      ].map((time) => "${time.day} ${time.hour}:${time.minute.toString().padLeft(2, "0")}").toList()..sort();
+
+  Future<void> setAll(Map<String, Object> changes) async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    for (MapEntry<String, Object> change in changes.entries) {
+      await switch (change.value) {
+        int value => prefs.setInt(change.key, value),
+        bool value => prefs.setBool(change.key, value),
+        Object value => prefs.setString(change.key, value as String),
+      };
+    }
+  }
+
+  // 2035-12-11 is a Tuesday
+  tz.TZDateTime on(int day, int hour, [int minute = 0, int second = 0]) =>
+      tz.TZDateTime(KelownaTimezone.location, 2035, 12, day, hour, minute, second);
+
+  group("Reminder times", () {
+    void setAlerts(int day, [Map<String, Object> preferences = const {}]) => setPreferences({
+          "preAthanReminderAlert": true,
+          "prayerTimeStamp": "2035-12-$day",
+          ...preferences,
+        }, allPrayers);
+
+    test("the one time of an existing user counts for all, with Jumuah on Fridays", () async {
+      now = on(13, 5);
+      setAlerts(13, {"preAthanReminderTime": 20});
+      await reconcile();
+      expect(localTimesOf("pre_athan"), [
+        "13 11:45", "13 13:40", "13 15:40", "13 16:40", "13 5:40", // Thursday
+        "14 13:10", "14 13:40", "14 15:40", "14 16:40", "14 5:40", // Friday, 13:10 for Jumuah and nothing before Duhr
+      ]);
+      // The athan stays the one of Duhr
+      expect(localTimesOf("athan"), allOf(hasLength(10), contains("14 12:05"), isNot(contains("14 13:30"))));
+
+      Map<dynamic, dynamic> jumuah = pending.values.firstWhere((request) => request["scheduledDateTime"] == "2035-12-14T20:10:00");
+      expect(jumuah["title"], startsWith("Jumuah Reminder: Jumuah"));
+      expect(jumuah["body"], startsWith("20 minutes left before Jumuah"));
+
+      // And back to Duhr on Saturday
+      now = on(15, 0, 1);
+      setAlerts(15);
+      await reconcile();
+      expect(localTimesOf("pre_athan"), allOf(hasLength(10), contains("15 11:55"), isNot(contains("15 13:20"))));
+    });
+
+    test("Jumuah starts as Duhr is, and has its own switch after that", () async {
+      now = on(14, 5);
+      setAlerts(14, {"preAthanReminderAlert_duhr": false});
+      await reconcile();
+      expect(localTimesOf("pre_athan"), isNot(anyElement(startsWith("14 13:20"))));
+
+      await setAll({"preAthanReminderAlert_jumuah": true});
+      await PrayerAlertSchedulerService.reconcileSchedules();
+      expect(localTimesOf("pre_athan"), contains("14 13:20"));
+      expect(localTimesOf("pre_athan"), isNot(contains("15 11:55")));
+    });
+
+    test("each prayer can have its own, also picked up by a run that isn't forced", () async {
+      now = on(14, 5);
+      setAlerts(14);
+      await reconcile();
+      await setAll({"preAthanReminderTime_fajr": 45, "preAthanReminderTime_jumuah": 60, "preAthanReminderTime_isha": 0});
+      await PrayerAlertSchedulerService.reconcileSchedules();
+      expect(localTimesOf("pre_athan"), containsAll(["14 5:15", "14 12:30", "14 13:50", "14 16:50", "15 11:55"]));
+      expect(localTimesOf("pre_athan"), hasLength(10));
+
+      // One whose time has passed is left out, even before the athan
+      now = on(14, 5, 15);
+      await reconcile();
+      expect(localTimesOf("pre_athan"), isNot(contains("14 5:15")));
+      expect(localTimesOf("athan"), contains("14 6:00"));
+    });
+
+    test("an athan in the same minute goes first, but only if it is on", () async {
+      now = on(14, 5);
+      setAlerts(14, {"preAthanReminderTime_isha": 60});
+      await reconcile();
+      expect(localTimesOf("pre_athan"), isNot(contains("14 16:00")));
+      expect(localTimesOf("athan"), contains("14 16:00"));
+
+      await setAll({"athanTimeAlert_maghrib": false});
+      await PrayerAlertSchedulerService.reconcileSchedules();
+      expect(localTimesOf("pre_athan"), contains("14 16:00"));
+      expect(localTimesOf("athan"), isNot(contains("14 16:00")));
+    });
+  });
+
+  group("Pause", () {
+    tearDown(() => AlertPauseService.pausedUntil.value = null);
+
+    void setAlerts() => setPreferences({"preAthanReminderAlert": true}, allPrayers);
+    Future<void> pauseUntil(tz.TZDateTime end) async {
+      await setAll({AlertPauseService.pausedUntilKey: end.millisecondsSinceEpoch});
+      await PrayerAlertSchedulerService.reconcileSchedules();
+    }
+
+    test("ends an hour, at midnight in Kelowna, 3 or 7 days later", () {
+      tz.TZDateTime lastEvening = tz.TZDateTime(KelownaTimezone.location, 2035, 12, 31, 23, 30);
+      expect([for (AlertPause pause in AlertPause.values) pause.endFrom(lastEvening)], [
+        tz.TZDateTime(KelownaTimezone.location, 2036, 1, 1, 0, 30),
+        tz.TZDateTime(KelownaTimezone.location, 2036, 1, 1),
+        tz.TZDateTime(KelownaTimezone.location, 2036, 1, 3, 23, 30),
+        tz.TZDateTime(KelownaTimezone.location, 2036, 1, 7, 23, 30),
+      ]);
+      expect(AlertPause.untilTomorrow.endFrom(on(12, 0)), on(13, 0));
+    });
+
+    test("leaves out what is before its end, and has the rest waiting already", () async {
+      setAlerts();
+      now = on(11, 11);
+      await reconcile();
+      expect(pending, hasLength(27));
+
+      // Exactly at the time of the reminder before Asr
+      await pauseUntil(on(11, 13, 50));
+      expect(localTimesOf("athan").where((time) => time.startsWith("11")), ["11 14:00", "11 16:00", "11 17:00"]);
+      expect(localTimesOf("pre_athan").where((time) => time.startsWith("11")), ["11 13:50", "11 15:50", "11 16:50"]);
+      expect(localTimesOf("iqamah").where((time) => time.startsWith("11")), ["11 14:15", "11 15:50", "11 18:15"]);
+
+      // A minute later only the reminder is left out as well, though its athan isn't
+      await pauseUntil(on(11, 13, 51));
+      expect(localTimesOf("pre_athan"), isNot(contains("11 13:50")));
+      expect(localTimesOf("athan"), contains("11 14:00"));
+
+      await pauseUntil(on(12, 0));
+      expect([...localTimesOf("athan"), ...localTimesOf("pre_athan"), ...localTimesOf("iqamah")], everyElement(startsWith("12 ")));
+      expect(pending, hasLength(15));
+    });
+
+    test("over several days ends by itself, and doesn't change the choices", () async {
+      setAlerts();
+      await setAll({"athanTimeAlert_asr": false});
+      await pauseUntil(on(14, 12));
+      expect(pending, isEmpty);
+      now = on(12, 5);
+      await PrayerAlertSchedulerService.reconcileSchedules();
+      expect(pending, isEmpty);
+
+      // The background task on the day before the end
+      now = on(13, 5);
+      await PrayerAlertSchedulerService.reconcileSchedules();
+      expect(localTimesOf("athan"), ["14 12:05", "14 16:00", "14 17:00"]);
+      expect(localTimesOf("pre_athan"), contains("14 13:20"));
+
+      // Nothing to do at the end itself
+      Map<int, Object?> waiting = {...pending};
+      now = on(13, 23, 59);
+      await PrayerAlertSchedulerService.reconcileSchedules();
+      expect(pending, waiting);
+    });
+
+    test("comes back at once with resume", () async {
+      setAlerts();
+      await AlertPauseService.pause(AlertPause.oneWeek);
+      await PrayerAlertSchedulerService.reconcileSchedules();
+      expect(AlertPauseService.pausedUntil.value, on(18, 5));
+      expect(pending, isEmpty);
+
+      await AlertPauseService.resume();
+      await PrayerAlertSchedulerService.reconcileSchedules();
+      expect(AlertPauseService.pausedUntil.value, isNull);
+      expect(pending, hasLength(30));
+    });
+
+    test("also stops an alert that is about to go off", () async {
+      setAlerts();
+      await reconcile();
+      now = on(11, 5, 59, 59);
+      await pauseUntil(on(11, 7));
+      expect(localTimesOf("athan"), isNot(contains("11 6:00")));
+    });
+
+    test("works on iOS", () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      IOSFlutterLocalNotificationsPlugin.registerWith();
+      setAlerts();
+      await pauseUntil(on(12, 0));
+      expect(localTimesOf("athan"), hasLength(5));
+      expect(localTimesOf("pre_athan"), isEmpty);
+    });
+  });
+
+  group("Athan sound", () {
+    Map<String, String> soundsByTime() => {
+          for (Map<dynamic, dynamic> request in pending.values)
+            if (request["payload"].startsWith("prayer_alert_v2:athan:"))
+              request["scheduledDateTime"]: request["platformSpecifics"]["sound"]
+        };
+
+    test("each prayer can have its own, and one that is waiting changes", () async {
+      setPreferences({"athanAudio": "athan_makkah"});
+      await reconcile();
+      expect(soundsByTime().values.toSet(), {"athan_makkah"});
+
+      await setAll({"athanAudio_isha": "athan_medina", "athanAudio_fajr": ""});
+      await PrayerAlertSchedulerService.reconcileSchedules();
+      expect(soundsByTime(), {
+        "2035-12-11T13:00:00": "athan_makkah", "2035-12-12T01:00:00": "athan_medina",
+        "2035-12-12T13:00:00": "athan_makkah", "2035-12-13T01:00:00": "athan_medina",
+      });
+    });
+
+    test("an own file belongs to one prayer", () async {
+      setPreferences({
+        "athanAudio": "custom", "athanCustomAudioPath": "/files/athan",
+        "athanAudio_asr": "custom", "athanCustomAudioPath_asr": "/files/athanAsr",
+        "athanAudio_isha": "athan_medina", "athanCustomAudioPath_isha": "/files/athanIsha",
+      });
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      expect(PrayerAlertSchedulerService.readAthanSound(prefs).soundFilePath, "/files/athan");
+      expect(PrayerAlertSchedulerService.readAthanSound(prefs, "fajr").soundFilePath, "/files/athan");
+      // The default takes over if the file is gone
+      expect(PrayerAlertSchedulerService.readAthanSound(prefs, "asr"), (soundResName: "athan_default", soundFilePath: "/files/athanAsr"));
+      expect(PrayerAlertSchedulerService.readAthanSound(prefs, "isha"), (soundResName: "athan_medina", soundFilePath: null));
+    });
   });
 
   testWidgets("announcements are only shown while they are switched on", (tester) async {

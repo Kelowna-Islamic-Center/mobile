@@ -3,8 +3,15 @@ import "dart:io";
 import "package:flutter/foundation.dart";
 import "package:flutter/services.dart";
 
-// Which alert a user picked sound belongs to. The names are sent as is over the native channel.
-enum CustomAudioSlot { athan, reminder }
+// Which alert a user picked sound belongs to: all athans, the athan of one prayer, or the reminder.
+// The names are sent as is over the native channel, which keeps one file for each.
+enum CustomAudioSlot {
+  athan, athanFajr("fajr"), athanDuhr("duhr"), athanAsr("asr"), athanMaghrib("maghrib"), athanIsha("isha"), reminder;
+
+  final String? prayerId;
+
+  const CustomAudioSlot([this.prayerId]);
+}
 
 class CustomAudioSelection {
   final String path;
@@ -180,7 +187,7 @@ class AthanAlarmService {
   // Returns null if the user cancelled. Throws a PlatformException with the code
   // "busy", "unsupported_file", "too_large" or "copy_failed" if the file can't be used.
   static Future<CustomAudioSelection?> pickCustomAudio(CustomAudioSlot slot) async {
-    if (!Platform.isAndroid) {
+    if (defaultTargetPlatform != TargetPlatform.android) {
       return null;
     }
 

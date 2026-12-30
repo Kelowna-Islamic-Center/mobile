@@ -22,6 +22,8 @@ class AlertSoundTile extends StatelessWidget {
   final CustomAudioSlot? pickingSlot;
   final ValueChanged<String> onSoundSelected;
   final VoidCallback onChooseFile;
+  // Shows a button to play the sound, if set
+  final VoidCallback? onPreview;
 
   const AlertSoundTile({
     super.key,
@@ -38,6 +40,7 @@ class AlertSoundTile extends StatelessWidget {
     required this.pickingSlot,
     required this.onSoundSelected,
     required this.onChooseFile,
+    this.onPreview,
   });
 
   @override
@@ -53,6 +56,12 @@ class AlertSoundTile extends StatelessWidget {
       enabled: enabled,
       leading: icon,
       title: Text(title),
+      trailing: onPreview == null
+          ? null
+          : IconButton(
+              tooltip: l10n.athanNotificationPreviewTitle,
+              onPressed: enabled ? onPreview : null,
+              icon: const Icon(Icons.play_circle_fill_rounded)),
       // The dropdown is below the title instead of trailing, so long file names get the full width
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

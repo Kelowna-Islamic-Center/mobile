@@ -6,6 +6,7 @@ import "package:flutter/material.dart";
 import "package:intl/intl.dart" show DateFormat;
 
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
+import "package:kelowna_islamic_center/sections/alert_pause.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_controller.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/flip_card.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/moon_phase.dart";
@@ -326,7 +327,9 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
                   onSkyTap: widget.onSkyTap,
                   onAlertChanged: widget.onAlertChanged)),
           Expanded(
-              child: Center(
+              child: WallClockPauseNotice(
+                  unit: unit,
+                  is24Hour: is24Hour,
                   child: _buildClock(now,
                       is24Hour: is24Hour,
                       unit: unit,

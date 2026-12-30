@@ -10,6 +10,7 @@ import "package:permission_handler/permission_handler.dart";
 import "package:url_launcher/url_launcher_string.dart";
 import "package:provider/provider.dart";
 
+import "package:kelowna_islamic_center/sections/alert_pause.dart";
 import "package:kelowna_islamic_center/sections/settings/admin/admin_page.dart";
 import "package:kelowna_islamic_center/sections/settings/admin/auth_guard.dart";
 import "package:kelowna_islamic_center/theme/theme.dart";
@@ -70,6 +71,87 @@ class _SettingsWidgetState extends State<SettingsView> {
     String locale = l10n.localeName;
     NumberFormat format = NumberFormat("###", locale == "ar" ? "${locale}_EG" : locale);
     return {for (int value in values) value: l10n.minutes(format.format(value))};
+  }
+
+  // Name in the app's language only, English names are "Fajr - الفجر"
+  static String _getShortPrayerName(AppLocalizations l10n, String prayerId) =>
+      PrayerAlertSchedulerService.localizedPrayerName(l10n, prayerId).split(" - ").first;
+
+  // Opens to show a row for each prayer. Says which ones have an own choice.
+  Widget _buildPrayerRows(AppLocalizations l10n, {
+    required String id,
+    required Map<String, String> ownChoices,
+    required List<Widget> children,
+  }) => ExpansionTile(
+      key: PageStorageKey<String>("settings_$id"),
+      shape: const Border(),
+      collapsedShape: const Border(),
+      leading: const SizedBox(),
+      title: Text(l10n.differentForEachPrayer),
+      subtitle: Text(ownChoices.isEmpty
+          ? l10n.sameForAll
+          : ownChoices.entries.map((choice) => "${_getShortPrayerName(l10n, choice.key)}: ${choice.value}").join("\n")),
+      children: children);
+
+  Widget _buildReminderTimes(AppLocalizations l10n, {required bool enabled}) {
+    Map<int, String> options = _minutesOptions(l10n, reminderTimeValues);
+    int minutesOf(String prayerId) => settings[PrayerAlertSchedulerService.prayerAlertKey("preAthanReminderTime", prayerId)] ?? 0;
+    const List<String> prayerIds = PrayerAlertSchedulerService.reminderPrayerIds;
+
+    return _buildPrayerRows(l10n,
+        id: "reminderTimes",
+        ownChoices: {for (String prayerId in prayerIds) if (options[minutesOf(prayerId)] case String choice) prayerId: choice},
+        children: [
+          for (String prayerId in prayerIds)
+            SettingsDropdownTile<int>(
+              title: _getShortPrayerName(l10n, prayerId),
+              enabled: enabled && (settings[PrayerAlertSchedulerService.prayerAlertKey("preAthanReminderAlert", prayerId)] ?? true),
+              selected: options.containsKey(minutesOf(prayerId)) ? minutesOf(prayerId) : 0,
+              options: {0: l10n.sameForAll, ...options},
+              onChanged: (value) => controller.updateValue(
+                  PrayerAlertSchedulerService.prayerAlertKey("preAthanReminderTime", prayerId), value),
+            ),
+        ]);
+  }
+
+  Widget _buildAthanSounds(AppLocalizations l10n, Map<String, String> builtInSounds) {
+    List<CustomAudioSlot> slots = [
+      for (CustomAudioSlot slot in CustomAudioSlot.values)
+        if (slot.prayerId != null) slot,
+    ];
+    String valueOf(String key, CustomAudioSlot slot) => settings[PrayerAlertSchedulerService.prayerAlertKey(key, slot.prayerId!)] ?? "";
+    String? ownSoundOf(CustomAudioSlot slot) => valueOf("athanAudio", slot) == AthanAlarmService.customAudio
+        ? valueOf("athanCustomAudioName", slot)
+        : builtInSounds[valueOf("athanAudio", slot)];
+
+    return _buildPrayerRows(l10n,
+        id: "athanSounds",
+        ownChoices: {for (CustomAudioSlot slot in slots) if (ownSoundOf(slot) case String choice) slot.prayerId!: choice},
+        children: [
+          for (CustomAudioSlot slot in slots)
+            AlertSoundTile(
+              slot: slot,
+              icon: const SizedBox(),
+              title: _getShortPrayerName(l10n, slot.prayerId!),
+              enabled: (settings["athanTimeAlert"] ?? false) &&
+                  (settings[PrayerAlertSchedulerService.prayerAlertKey("athanTimeAlert", slot.prayerId!)] ?? true),
+              builtInSounds: {"": l10n.sameForAll, ...builtInSounds},
+              selectedSound: valueOf("athanAudio", slot),
+              customFilePath: valueOf("athanCustomAudioPath", slot),
+              customFileName: valueOf("athanCustomAudioName", slot),
+              allowCustomFile: defaultTargetPlatform == TargetPlatform.android,
+              pickingSlot: _activePick?.slot,
+              onSoundSelected: (String value) {
+                controller.updateValue(PrayerAlertSchedulerService.prayerAlertKey("athanAudio", slot.prayerId!), value);
+              },
+              onChooseFile: () => _pickSound(slot),
+              onPreview: () => PrayerAlertSchedulerService.triggerAthanNotificationPreview(
+                prayerId: slot.prayerId,
+                title: l10n.athanReminder,
+                body: l10n.athanReminderDescription,
+              ),
+            ),
+        ]);
   }
 
   // Which of the phone's volumes an alert uses
@@ -195,6 +277,9 @@ class _SettingsWidgetState extends State<SettingsView> {
     AppLocalizations l10n = AppLocalizations.of(context)!;
     bool reminderEnabled = settings["preAthanReminderAlert"] ?? false;
     int reminderMinutes = settings["preAthanReminderTime"] ?? 10;
+    Map<String, String> athanSounds = {
+      for (String audio in {AthanAlarmService.defaultAthanAudio, ...Config.androidAthanAudioOptions}) audio: _localizedAthanAudioName(l10n, audio),
+    };
 
     return Scaffold(
           body: SingleChildScrollView(
@@ -282,6 +367,16 @@ class _SettingsWidgetState extends State<SettingsView> {
               ],
             ),
 
+            // For the athan, the reminders and the iqamah below
+            Card(
+              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              child: ListTile(
+                leading: const Icon(Icons.notifications_paused_rounded),
+                title: Text(l10n.pauseAlerts, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                subtitle: const AlertPauseChoices(),
+              ),
+            ),
+
             SettingsSection(
               id: "athan",
               icon: Icons.volume_up_rounded,
@@ -308,20 +403,19 @@ class _SettingsWidgetState extends State<SettingsView> {
                   title: l10n.athanAudioSelection,
                   description: l10n.athanAudioSelectionDescription,
                   enabled: settings["athanTimeAlert"] ?? false,
-                  builtInSounds: {
-                    AthanAlarmService.defaultAthanAudio: _localizedAthanAudioName(l10n, AthanAlarmService.defaultAthanAudio),
-                    for (String audio in Config.androidAthanAudioOptions) audio: _localizedAthanAudioName(l10n, audio),
-                  },
+                  builtInSounds: athanSounds,
                   selectedSound: settings["athanAudio"],
                   customFilePath: settings["athanCustomAudioPath"] ?? "",
                   customFileName: settings["athanCustomAudioName"] ?? "",
-                  allowCustomFile: Platform.isAndroid,
+                  allowCustomFile: defaultTargetPlatform == TargetPlatform.android,
                   pickingSlot: _activePick?.slot,
                   onSoundSelected: (String value) {
                     controller.updateValue("athanAudio", value);
                   },
                   onChooseFile: () => _pickSound(CustomAudioSlot.athan),
                 ),
+
+                _buildAthanSounds(l10n, athanSounds),
 
                 if (defaultTargetPlatform == TargetPlatform.android)
                   _buildVolumeTile(l10n, settingKey: "athanVolume", enabled: settings["athanTimeAlert"] ?? false),
@@ -368,6 +462,8 @@ class _SettingsWidgetState extends State<SettingsView> {
                   options: _minutesOptions(l10n, reminderTimeValues),
                   onChanged: (value) => controller.updateValue("preAthanReminderTime", value),
                 ),
+
+                _buildReminderTimes(l10n, enabled: reminderEnabled),
 
                 AlertSoundTile(
                   slot: CustomAudioSlot.reminder,

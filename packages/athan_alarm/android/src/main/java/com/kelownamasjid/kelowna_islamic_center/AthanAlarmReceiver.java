@@ -16,6 +16,10 @@ public class AthanAlarmReceiver extends BroadcastReceiver {
 
     AthanAlarmScheduler.markFired(context, id);
 
+    if (AthanAlarmScheduler.isPaused(context)) {
+      return;
+    }
+
     AthanAlarmScheduler.startAthanAudioNow(
       context,
       id,

@@ -6,6 +6,7 @@ import "package:intl/date_symbol_data_local.dart";
 import "package:flutter/material.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
+import "package:kelowna_islamic_center/sections/alert_pause.dart";
 import "package:kelowna_islamic_center/sections/announcements/announcements_view.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_view.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_view.dart";
@@ -155,7 +156,7 @@ class _HomeScreenState extends State<HomeScreenView> {
   }
 }
 
-enum _WallClockPanelType { clock, nextPrayer, prayerTimes, sky }
+enum _WallClockPanelType { clock, nextPrayer, prayerTimes, sky, pause }
 
 // The wall clock without the phone's bars. A tap on the clock, the moon, the next prayer
 // or the title above the times shows the choices for it.
@@ -282,6 +283,7 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
           _WallClockPanelType.nextPrayer => l10n.wallClockAccent,
           _WallClockPanelType.prayerTimes => l10n.prayerTimes,
           _WallClockPanelType.sky => l10n.wallClockSky,
+          _WallClockPanelType.pause => l10n.pauseAlerts,
         },
         onClose: () => _setPanel(null),
         child: switch (type) {
@@ -299,13 +301,16 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
                   })),
           _WallClockPanelType.prayerTimes => WallClockPrayerTimesChoices(settings: widget.settings, onChanged: _changeSetting),
           _WallClockPanelType.sky => WallClockSkyChoices(settings: widget.settings, onChanged: _changeSetting),
+          _WallClockPanelType.pause => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: AlertPauseChoices(onChanged: () => _setPanel(null))),
         },
       );
 
   void _toggleMenu() => _setMenuVisible(!isMenuVisible);
 
   Widget _buildMenu(AppLocalizations l10n) {
-    List<String> labels = [l10n.prayerTimes, l10n.announcements, l10n.settings];
+    // The tabs, and the pause
+    List<String> labels = [l10n.prayerTimes, l10n.announcements, l10n.settings, l10n.pauseAlerts];
     double width = MediaQuery.sizeOf(context).width;
 
     return Material(
@@ -319,7 +324,11 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
                 button: true,
                 selected: index == 0,
                 child: InkWell(
-                  onTap: () => (index == 0) ? _setMenuVisible(false) : widget.onTabSelected(index),
+                  onTap: () => switch (index) {
+                    0 => _setMenuVisible(false),
+                    3 => _setPanel(_WallClockPanelType.pause),
+                    _ => widget.onTabSelected(index),
+                  },
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 48),
                     padding: EdgeInsets.symmetric(horizontal: 8, vertical: width * 0.015),

@@ -24,9 +24,17 @@ class SettingsController {
     "preAthanReminderCustomAudioName": "",
     "preAthanReminderVolume": AthanAlarmService.alarmVolume,
     for (String alertKey in ["athanTimeAlert", "preAthanReminderAlert"])
-      for (String prayerId in PrayerAlertSchedulerService.athanPrayerIds)
+      for (String prayerId in PrayerAlertSchedulerService.prayerIdsOf(alertKey))
         PrayerAlertSchedulerService.prayerAlertKey(alertKey, prayerId): true,
+    // Own choices for one prayer, 0 and "" mean the same as for all
+    for (String prayerId in PrayerAlertSchedulerService.reminderPrayerIds)
+      PrayerAlertSchedulerService.prayerAlertKey("preAthanReminderTime", prayerId): 0,
+    for (String prayerId in PrayerAlertSchedulerService.athanPrayerIds)
+      for (String key in ["athanAudio", "athanCustomAudioPath", "athanCustomAudioName"])
+        PrayerAlertSchedulerService.prayerAlertKey(key, prayerId): "",
   };
+  static final String _jumuahReminderKey = PrayerAlertSchedulerService.prayerAlertKey("preAthanReminderAlert", "jumuah");
+
 
   final Map<String, dynamic> settings = {};
   final Function(Map<String, dynamic>) onSettingsChanged;
@@ -44,7 +52,9 @@ class SettingsController {
 
     for (MapEntry<String, dynamic> entry in {..._alertDefaults, ...WallClockSettings.defaults, ...Config.defaultSettings}.entries) {
       String key = entry.key;
-      dynamic defaultValue = entry.value;
+      dynamic defaultValue = key == _jumuahReminderKey
+          ? PrayerAlertSchedulerService.isPrayerSelected(prefs, "preAthanReminderAlert", "jumuah")
+          : entry.value;
       dynamic value;
 
       if (defaultValue is int) {
@@ -116,11 +126,16 @@ class SettingsController {
 
       if (!PrayerAlertSchedulerService.isAlertOn(prefs, alertKey)) {
         // The whole alert was off. Only this prayer should start, so the others are turned off one by one.
-        for (String otherId in PrayerAlertSchedulerService.athanPrayerIds) {
+        for (String otherId in PrayerAlertSchedulerService.prayerIdsOf(alertKey)) {
           await prefs.setBool(PrayerAlertSchedulerService.prayerAlertKey(alertKey, otherId), false);
         }
         await prefs.setBool(alertKey, true);
       }
+    }
+
+    if (alertKey == "preAthanReminderAlert" && prayerId == "duhr") {
+      // Without a choice of its own yet, the reminder before Jumuah would follow this one
+      await prefs.setBool(_jumuahReminderKey, PrayerAlertSchedulerService.isPrayerSelected(prefs, alertKey, "jumuah"));
     }
 
     await prefs.setBool(PrayerAlertSchedulerService.prayerAlertKey(alertKey, prayerId), value);
@@ -136,14 +151,14 @@ class SettingsController {
       return false;
     }
 
-    String keyPrefix = switch (slot) {
-      CustomAudioSlot.athan => "athan",
-      CustomAudioSlot.reminder => "preAthanReminder",
-    };
+    String keyPrefix = slot == CustomAudioSlot.reminder ? "preAthanReminder" : "athan";
+    String key(String name) => slot.prayerId == null
+        ? "$keyPrefix$name"
+        : PrayerAlertSchedulerService.prayerAlertKey("$keyPrefix$name", slot.prayerId!);
 
-    await _persistValue("${keyPrefix}CustomAudioPath", selection.path);
-    await _persistValue("${keyPrefix}CustomAudioName", selection.name);
-    await _persistValue("${keyPrefix}Audio", AthanAlarmService.customAudio);
+    await _persistValue(key("CustomAudioPath"), selection.path);
+    await _persistValue(key("CustomAudioName"), selection.name);
+    await _persistValue(key("Audio"), AthanAlarmService.customAudio);
 
     // Forced because the path stays the same when a new file is picked for the same alert
     unawaited(PrayerAlertSchedulerService.reconcileSchedules(force: true));

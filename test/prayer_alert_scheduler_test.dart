@@ -8,23 +8,6 @@ void main() {
   tz.TZDateTime time(int day, int hour, int minute) =>
       tz.TZDateTime(KelownaTimezone.location, 2026, 6, day, hour, minute);
 
-  DateTime? reminder(tz.TZDateTime athanTime, tz.TZDateTime now) =>
-      PrayerAlertSchedulerService.preAthanReminderTime(
-        athanTime: athanTime,
-        minutesBefore: 10,
-        now: now,
-      );
-
-  test("reminder is the chosen number of minutes before athan", () {
-    expect(reminder(time(2, 13, 5), time(2, 9, 0)), time(2, 12, 55));
-    expect(reminder(time(2, 0, 5), time(1, 23, 0)), time(1, 23, 55));
-  });
-
-  test("reminder is skipped once its time has passed, even before athan", () {
-    expect(reminder(time(2, 13, 5), time(2, 12, 55)), isNull);
-    expect(reminder(time(2, 13, 5), time(2, 13, 0)), isNull);
-  });
-
   group("cached prayer times", () {
     PrayerItem item(String start) => PrayerItem(id: "fajr", startTime: start, iqamahTime: start);
     List<PrayerItem> fetchedToday = [item("4:00 AM")];

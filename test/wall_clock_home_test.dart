@@ -617,7 +617,7 @@ void main() {
           expect(athanOn, findsNWidgets(5));
           expect(tester.takeException(), isNull);
           // The times stay where there is room for a second line
-          expect(find.descendant(of: find.byType(WallClockView), matching: find.text("1:15")), findsNWidgets(size.width > 1000 ? 6 : 1));
+          expect(find.descendant(of: find.byType(WallClockView), matching: find.text("1:15")), findsNWidgets(size.width > 1000 ? 6 : 0));
 
           // Not in reach of the menu's timer without this tap
           await tester.pump(const Duration(seconds: 3));

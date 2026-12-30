@@ -157,6 +157,27 @@
     "soundFileTooLarge": "This file is too large. Choose one that is 50 MB or smaller.",
     "soundFileCopyFailed": "Couldn't add this file. Please try again.",
 
+    "sameForAll": "Same for all",
+    "differentForEachPrayer": "Different for each prayer",
+
+    "jumuahReminder": "Jumuah Reminder",
+    "jumuahReminderNotificationDescription": "{minutes, plural, =1{1 minute} other{{minutes} minutes}} left before {prayer}.",
+    "@jumuahReminderNotificationDescription": {"placeholders": {"prayer": {"type": "String"}, "minutes": {"type": "int"}}},
+    "jumuahReminderNote": "On Fridays, the Jumuah reminder replaces the one before Duhr.",
+
+    "pauseAlerts": "Pause alerts",
+    "pauseAlertsDescription": "Pauses the athan and all reminders. They come back by themselves.",
+    "pauseOneHour": "1 hour",
+    "pauseUntilTomorrow": "Until tomorrow",
+    "pauseThreeDays": "3 days",
+    "pauseOneWeek": "1 week",
+    "resumeAlerts": "Resume now",
+    "alertsPausedUntil": "Alerts paused until {time}",
+    "@alertsPausedUntil": {"placeholders": {"time": {"type": "String"}}},
+    "alertsPausedUntilDay": "Alerts paused until {day}, {time}",
+    "@alertsPausedUntilDay": {"placeholders": {"day": {"type": "String"}, "time": {"type": "String"}}},
+    "alertsPausedUntilMidnight": "Alerts paused until midnight",
+
     "minutes": "{minutes} minutes",
     "iqamaahReminder": "Iqamah Reminder",
     "iqamaahReminderDescription": "Show a notification a few minutes before Iqamaah time at Masjid",

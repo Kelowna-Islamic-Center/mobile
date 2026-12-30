@@ -22,9 +22,12 @@ This is the `athan-reminders-and-flip-clock` branch of a personal fork. It isn't
 
 **Athan alerts and reminders**
 
-- A reminder a chosen number of minutes before the athan
+- A reminder a chosen number of minutes before the athan, the same for all prayers or different for each
+- A reminder before Jumuah. On Fridays it replaces the one before Duhr.
+- A pause for an hour, until tomorrow, 3 days or a week, in the settings and in the menu of the wall clock. The main screen and the wall clock show until when. The alerts come back by themselves.
 - Athan and reminder can be turned on or off for each prayer, in the settings or with the icons beside the prayer times
-- An own audio file for the athan and for the reminder
+- One athan sound for all prayers, or a different one for each
+- An own audio file for each athan and for the reminder
 - Alarm or notification volume for each. The alarm volume also works while the device is muted.
 - A stop button in the app while a sound plays
 
@@ -51,7 +54,7 @@ Most of it can be changed with a tap on the wall clock itself. The same options 
 | *Athan* above the prayer times | Shows the choices for the prayer times: left or right of the clock, text color, transparency, iqamah times, moon and Hijri date on or off |
 | The next prayer | Shows the colors for it |
 | The moon or the Hijri date | Shows the choices for them: above or below the prayer times, size up to extra large, on or off |
-| Anywhere else | Shows the menu, and the icons to turn the athan and the reminder of each prayer on or off |
+| Anywhere else | Shows the menu, also to pause the alerts, and the icons to turn the athan and the reminder of each prayer on or off |
 
 ![The choices for the clock, with other colors and an extra large moon](docs/screenshots/wall-clock-choices.jpg)
 
@@ -60,6 +63,7 @@ The other screens support landscape as well.
 ### Where to find it
 
 - `lib/services/prayer_alert_scheduler_service.dart` – Decides which alerts are due and schedules them
+- `lib/services/alert_pause_service.dart` – The pause
 - `lib/services/athan_alarm_service.dart` – Connection to the native alarms
 - `packages/athan_alarm/` – Native Android alarms and sound playback, also after a restart
 - `lib/services/kelowna_timezone.dart` – Kelowna's time. It stays at UTC-7 all year since March 2026, which older time zone data doesn't know.

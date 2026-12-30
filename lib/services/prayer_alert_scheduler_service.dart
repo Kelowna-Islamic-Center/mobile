@@ -8,6 +8,7 @@ import "package:intl/date_symbol_data_local.dart";
 import "package:intl/intl.dart";
 import "package:kelowna_islamic_center/config.dart";
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
+import "package:kelowna_islamic_center/services/alert_pause_service.dart";
 import "package:kelowna_islamic_center/services/athan_alarm_service.dart";
 import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
 import "package:kelowna_islamic_center/structs/prayer_item.dart";
@@ -25,29 +26,54 @@ class PrayerAlertSchedulerService {
   // Contains the date, so alerts are also rescheduled once a day. Missing after a failed run, so the next run tries again.
   static const String scheduleFingerprintKey = "scheduledPrayerAlertFingerprintV2";
 
-  // Prayers whose athan and reminder can be turned off one by one. On Fridays duhr stands for Jumuah.
+  // Prayers whose athan can be turned off one by one. On Fridays duhr stands for Jumuah.
   static const List<String> athanPrayerIds = ["fajr", "duhr", "asr", "maghrib", "isha"];
+  // The same for the reminder. On Fridays the one of Jumuah takes the place of the one before Duhr.
+  static const List<String> reminderPrayerIds = [...athanPrayerIds, "jumuah"];
+
+  static List<String> prayerIdsOf(String alertKey) => alertKey == "preAthanReminderAlert" ? reminderPrayerIds : athanPrayerIds;
 
   static final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
 
   static bool _isInitialized = false;
 
-  @visibleForTesting
+  // Replaced in tests
   static tz.TZDateTime Function() currentTime = KelownaTimezone.now;
 
-  // Preference that turns an alert ("athanTimeAlert" or "preAthanReminderAlert") off for one prayer. On if it isn't set.
+  // Preference of one prayer. For an alert ("athanTimeAlert" or "preAthanReminderAlert") it turns that off, and the alert is on if it isn't set.
+  // For "preAthanReminderTime" and "athanAudio" it holds an own choice, 0 or "" means the same as for all.
   static String prayerAlertKey(String alertKey, String prayerId) => "${alertKey}_$prayerId";
 
-  static Set<String> _readPrayersOff(SharedPreferences prefs, String alertKey) => {
-    for (String prayerId in athanPrayerIds)
-      if (!(prefs.getBool(prayerAlertKey(alertKey, prayerId)) ?? true)) prayerId,
-  };
+  // The choice for this prayer, whether or not the alert as a whole is on
+  static bool isPrayerSelected(SharedPreferences prefs, String alertKey, String prayerId) =>
+      prefs.getBool(prayerAlertKey(alertKey, prayerId)) ??
+      // Before Jumuah had its own reminder, the one before Duhr counted on Fridays
+      (prayerId == "jumuah" ? isPrayerSelected(prefs, alertKey, "duhr") : true);
 
   static bool isAlertOn(SharedPreferences prefs, String alertKey) => prefs.getBool(alertKey) ?? (alertKey == "athanTimeAlert");
 
   // Whether the alert will go off for this prayer
   static bool isPrayerAlertOn(SharedPreferences prefs, String alertKey, String prayerId) =>
-      isAlertOn(prefs, alertKey) && (prefs.getBool(prayerAlertKey(alertKey, prayerId)) ?? true);
+      isAlertOn(prefs, alertKey) && isPrayerSelected(prefs, alertKey, prayerId);
+
+  static int readReminderMinutes(SharedPreferences prefs, String prayerId) {
+    int minutes = prefs.getInt(prayerAlertKey("preAthanReminderTime", prayerId)) ?? 0;
+    return minutes > 0 ? minutes : prefs.getInt("preAthanReminderTime") ?? 10;
+  }
+
+  // The sound of this prayer's athan, or the one for all without a prayer
+  static ({String soundResName, String? soundFilePath}) readAthanSound(SharedPreferences prefs, [String? prayerId]) {
+    String key(String name) => prayerId == null ? name : prayerAlertKey(name, prayerId);
+    String? audio = prefs.getString(key("athanAudio"));
+    if (prayerId != null && (audio == null || audio.isEmpty)) {
+      return readAthanSound(prefs);
+    }
+
+    return AthanAlarmService.resolveAthanSound(
+      audio: audio ?? AthanAlarmService.defaultAthanAudio,
+      customPath: prefs.getString(key("athanCustomAudioPath")) ?? "",
+    );
+  }
 
   // Same as Platform.isAndroid, but can be changed in tests
   static bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
@@ -104,20 +130,20 @@ class PrayerAlertSchedulerService {
     bool exactAlarmsAllowed = await _canScheduleExactAlarms();
     bool useNativeAlarms = exactAlarmsAllowed && await AthanAlarmService.isAvailable();
 
-    bool athanEnabled = isAlertOn(prefs, "athanTimeAlert");
     bool iqamahEnabled = prefs.getBool("iqamahTimeAlert") ?? true;
     int iqamahOffsetMinutes = prefs.getInt("iqamahTimeAlertTime") ?? 15;
-    Set<String> athanPrayersOff = _readPrayersOff(prefs, "athanTimeAlert");
-    Set<String> reminderPrayersOff = _readPrayersOff(prefs, "preAthanReminderAlert");
-
-    String athanAudio = prefs.getString("athanAudio") ?? AthanAlarmService.defaultAthanAudio;
-    String athanCustomAudioPath = prefs.getString("athanCustomAudioPath") ?? "";
-    String athanCustomAudioName = prefs.getString("athanCustomAudioName") ?? "";
+    // Only the prayers whose athan is on
+    Map<String, ({String soundResName, String? soundFilePath})> athanSounds = {
+      for (String prayerId in athanPrayerIds)
+        if (isPrayerAlertOn(prefs, "athanTimeAlert", prayerId)) prayerId: readAthanSound(prefs, prayerId),
+    };
     String athanVolume = prefs.getString("athanVolume") ?? AthanAlarmService.alarmVolume;
 
-    // Not available on iOS yet
-    bool reminderEnabled = _isAndroid && isAlertOn(prefs, "preAthanReminderAlert");
-    int reminderOffsetMinutes = prefs.getInt("preAthanReminderTime") ?? 10;
+    // Only the prayers whose reminder is on. Not available on iOS yet.
+    Map<String, int> reminderMinutes = {
+      for (String prayerId in reminderPrayerIds)
+        if (_isAndroid && isPrayerAlertOn(prefs, "preAthanReminderAlert", prayerId)) prayerId: readReminderMinutes(prefs, prayerId),
+    };
     String reminderAudio = prefs.getString("preAthanReminderAudio") ?? AthanAlarmService.systemNotificationAudio;
     String reminderCustomAudioPath = prefs.getString("preAthanReminderCustomAudioPath") ?? "";
     String reminderCustomAudioName = prefs.getString("preAthanReminderCustomAudioName") ?? "";
@@ -126,6 +152,8 @@ class PrayerAlertSchedulerService {
       audio: reminderAudio,
       customPath: reminderCustomAudioPath,
     );
+
+    DateTime? pausedUntil = AlertPauseService.readEnd(prefs);
 
     // Also decides which alerts are still ahead
     tz.TZDateTime now = currentTime();
@@ -155,18 +183,13 @@ class PrayerAlertSchedulerService {
       date: now,
       exactAlarmsAllowed: exactAlarmsAllowed,
       localeCode: localeCode,
-      athanEnabled: athanEnabled,
-      athanPrayersOff: athanPrayersOff,
-      reminderPrayersOff: reminderPrayersOff,
+      pausedUntil: pausedUntil,
+      athanSounds: athanSounds,
+      reminderMinutes: reminderMinutes,
       iqamahEnabled: iqamahEnabled,
       iqamahOffsetMinutes: iqamahOffsetMinutes,
-      athanAudio: athanAudio,
-      athanCustomAudioPath: athanCustomAudioPath,
-      athanCustomAudioName: athanCustomAudioName,
       athanVolume: athanVolume,
       reminderVolume: reminderVolume,
-      reminderEnabled: reminderEnabled,
-      reminderOffsetMinutes: reminderOffsetMinutes,
       reminderAudio: reminderAudio,
       reminderCustomAudioPath: reminderCustomAudioPath,
       reminderCustomAudioName: reminderCustomAudioName,
@@ -185,8 +208,9 @@ class PrayerAlertSchedulerService {
       now: now,
       todayItems: todayItems,
       nextDayItems: nextDayItems,
+      pausedUntil: pausedUntil,
       iqamahOffsetMinutes: iqamahOffsetMinutes,
-      reminderOffsetMinutes: reminderOffsetMinutes,
+      reminderMinutes: reminderMinutes,
     ) : null;
     if (dueTime != null) {
       await Future<void>.delayed(dueTime.difference(now) + const Duration(seconds: 2));
@@ -205,17 +229,13 @@ class PrayerAlertSchedulerService {
       now: now,
       date: now,
       prayerItems: todayItems,
-      athanEnabled: athanEnabled,
-      athanPrayersOff: athanPrayersOff,
-      reminderPrayersOff: reminderPrayersOff,
+      pausedUntil: pausedUntil,
+      athanSounds: athanSounds,
+      reminderMinutes: reminderMinutes,
       iqamahEnabled: iqamahEnabled,
       iqamahOffsetMinutes: iqamahOffsetMinutes,
-      athanAudio: athanAudio,
-      athanCustomAudioPath: athanCustomAudioPath,
       athanVolume: athanVolume,
       reminderVolume: reminderVolume,
-      reminderEnabled: reminderEnabled,
-      reminderOffsetMinutes: reminderOffsetMinutes,
       reminderSoundFilePath: reminderSoundFilePath,
       exactAlarmsAllowed: exactAlarmsAllowed,
       useNativeAlarms: useNativeAlarms,
@@ -233,17 +253,13 @@ class PrayerAlertSchedulerService {
           now.day + 1,
         ),
         prayerItems: nextDayItems,
-        athanEnabled: athanEnabled,
-        athanPrayersOff: athanPrayersOff,
-        reminderPrayersOff: reminderPrayersOff,
+        pausedUntil: pausedUntil,
+        athanSounds: athanSounds,
+        reminderMinutes: reminderMinutes,
         iqamahEnabled: iqamahEnabled,
         iqamahOffsetMinutes: iqamahOffsetMinutes,
-        athanAudio: athanAudio,
-        athanCustomAudioPath: athanCustomAudioPath,
         athanVolume: athanVolume,
         reminderVolume: reminderVolume,
-        reminderEnabled: reminderEnabled,
-        reminderOffsetMinutes: reminderOffsetMinutes,
         reminderSoundFilePath: reminderSoundFilePath,
         exactAlarmsAllowed: exactAlarmsAllowed,
         useNativeAlarms: useNativeAlarms,
@@ -257,13 +273,15 @@ class PrayerAlertSchedulerService {
     }
   }
 
-  // Time of an alert within the next 10 seconds, or null. More than enough for a run to finish. Alerts that are off count as well, to keep this simple.
+  // Time of an alert within the next 10 seconds, or null. More than enough for a run to finish. An athan or iqamah that is off counts as
+  // well, to keep this simple. One in a pause doesn't, it must not go off.
   static DateTime? _findAlertDueSoon({
     required tz.TZDateTime now,
     required List<PrayerItem> todayItems,
     required List<PrayerItem> nextDayItems,
+    required DateTime? pausedUntil,
     required int iqamahOffsetMinutes,
-    required int reminderOffsetMinutes,
+    required Map<String, int> reminderMinutes,
   }) {
     DateTime tomorrow = tz.TZDateTime(KelownaTimezone.location, now.year, now.month, now.day + 1);
     DateTime limit = now.add(const Duration(seconds: 10));
@@ -274,12 +292,12 @@ class PrayerAlertSchedulerService {
         DateTime? iqamahTime = _parsePrayerTimeForDate(item.iqamahTime, day.$1);
         List<DateTime?> alertTimes = [
           athanTime,
-          athanTime?.subtract(Duration(minutes: reminderOffsetMinutes)),
+          athanTime?.subtract(Duration(minutes: reminderMinutes[item.id.toLowerCase()] ?? 0)),
           iqamahTime?.subtract(Duration(minutes: iqamahOffsetMinutes)),
         ];
 
         for (DateTime? time in alertTimes) {
-          if (time != null && time.isAfter(now) && !time.isAfter(limit)) {
+          if (time != null && _isAhead(time, now: now, pausedUntil: pausedUntil) && !time.isAfter(limit)) {
             return time;
           }
         }
@@ -288,6 +306,10 @@ class PrayerAlertSchedulerService {
 
     return null;
   }
+
+  // Whether an alert at this time is still to come. One at the very end of a pause goes off.
+  static bool _isAhead(DateTime time, {required DateTime now, required DateTime? pausedUntil}) =>
+      time.isAfter(now) && (pausedUntil == null || !time.isBefore(pausedUntil));
 
   // Cached prayer times to use for today and tomorrow. If they were fetched on an earlier day, what was tomorrow then is the closest
   // to both: it is exactly right for the day after the fetch, and a day later prayer times have only moved by a minute or two.
@@ -331,17 +353,13 @@ class PrayerAlertSchedulerService {
     required DateTime now,
     required DateTime date,
     required List<PrayerItem> prayerItems,
-    required bool athanEnabled,
-    required Set<String> athanPrayersOff,
-    required Set<String> reminderPrayersOff,
+    required DateTime? pausedUntil,
+    required Map<String, ({String soundResName, String? soundFilePath})> athanSounds,
+    required Map<String, int> reminderMinutes,
     required bool iqamahEnabled,
     required int iqamahOffsetMinutes,
-    required String athanAudio,
-    required String athanCustomAudioPath,
     required String athanVolume,
     required String reminderVolume,
-    required bool reminderEnabled,
-    required int reminderOffsetMinutes,
     required String? reminderSoundFilePath,
     required bool exactAlarmsAllowed,
     required bool useNativeAlarms,
@@ -352,21 +370,24 @@ class PrayerAlertSchedulerService {
     List<int> managedIds = <int>[];
     bool isComplete = true;
     AndroidScheduleMode scheduleMode = exactAlarmsAllowed ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle;
-    ({String soundResName, String? soundFilePath}) athanSound = AthanAlarmService.resolveAthanSound(
-      audio: athanAudio,
-      customPath: athanCustomAudioPath,
-    );
+    bool isFriday = date.weekday == DateTime.friday;
+    List<DateTime> athanTimes = [
+      for (PrayerItem item in prayerItems)
+        if (athanSounds.containsKey(item.id.toLowerCase()))
+          if (_parsePrayerTimeForDate(item.startTime, date) case DateTime time) time,
+    ];
 
     for (PrayerItem prayerItem in prayerItems) {
       if (prayerItem.id.toLowerCase() == "shurooq") {
         continue;
       }
 
-      // Skip Jumuah athan, duhr athan replaces it on Fridays.
-      if (athanEnabled && prayerItem.id.toLowerCase() != "jumuah" && !athanPrayersOff.contains(prayerItem.id.toLowerCase())) {
+      // There is none for Jumuah, duhr athan replaces it on Fridays.
+      ({String soundResName, String? soundFilePath})? athanSound = athanSounds[prayerItem.id.toLowerCase()];
+      if (athanSound != null) {
         DateTime? athanTime = _parsePrayerTimeForDate(prayerItem.startTime, date);
 
-        if (athanTime != null && athanTime.isAfter(now)) {
+        if (athanTime != null && _isAhead(athanTime, now: now, pausedUntil: pausedUntil)) {
           await initializeDateFormatting();
 
           int athanId = _notificationId(date: date, prayerId: prayerItem.id, kind: "athan");
@@ -410,25 +431,25 @@ class PrayerAlertSchedulerService {
       }
 
       // Pre-athan reminder, independent of the athan alert. Must stay above the iqamah block since that one can skip to the next prayer.
-      if (reminderEnabled && prayerItem.id.toLowerCase() != "jumuah" && !reminderPrayersOff.contains(prayerItem.id.toLowerCase())) {
-        DateTime? athanTime = _parsePrayerTimeForDate(prayerItem.startTime, date);
-        DateTime? reminderTime = (athanTime == null) ? null : preAthanReminderTime(
-          athanTime: athanTime,
-          minutesBefore: reminderOffsetMinutes,
-          now: now,
-        );
+      // On Fridays there is one before Jumuah instead of Duhr.
+      bool isJumuah = prayerItem.id.toLowerCase() == "jumuah";
+      int? minutesBefore = reminderMinutes[prayerItem.id.toLowerCase()];
+      if (minutesBefore != null && (isFriday ? prayerItem.id.toLowerCase() != "duhr" : !isJumuah)) {
+        DateTime? reminderTime = _parsePrayerTimeForDate(prayerItem.startTime, date)?.subtract(Duration(minutes: minutesBefore));
 
-        if (reminderTime != null) {
+        // Only one can sound at a time, so an athan in the same minute goes first
+        if (reminderTime != null
+            && _isAhead(reminderTime, now: now, pausedUntil: pausedUntil)
+            && !athanTimes.any(reminderTime.isAtSameMomentAs)) {
           int reminderId = _notificationId(date: date, prayerId: prayerItem.id, kind: "pre_athan");
 
           isComplete &= await _tryScheduleAlert("pre_athan", () => _schedulePreAthanReminder(
             reminderId: reminderId,
             reminderTime: reminderTime,
-            title: "${l10n.preAthanReminder}: ${localizedPrayerName(l10n, prayerItem.id)}",
-            body: l10n.preAthanReminderNotificationDescription(
-              localizedPrayerName(l10n, prayerItem.id),
-              reminderOffsetMinutes,
-            ),
+            title: "${isJumuah ? l10n.jumuahReminder : l10n.preAthanReminder}: ${localizedPrayerName(l10n, prayerItem.id)}",
+            body: isJumuah
+                ? l10n.jumuahReminderNotificationDescription(localizedPrayerName(l10n, prayerItem.id), minutesBefore)
+                : l10n.preAthanReminderNotificationDescription(localizedPrayerName(l10n, prayerItem.id), minutesBefore),
             soundFilePath: reminderSoundFilePath,
             volume: reminderVolume,
             useNativeAlarm: useNativeAlarms,
@@ -441,12 +462,12 @@ class PrayerAlertSchedulerService {
 
       if (iqamahEnabled) {
         // Skip Jumuah iqamah scheduling on non-Friday days.
-        if (prayerItem.id.toLowerCase() == "jumuah" && date.weekday != DateTime.friday) {
+        if (isJumuah && !isFriday) {
           continue;
         }
 
         // Skip Duhr iqamah scheduling on Fridays.
-        if (prayerItem.id.toLowerCase() == "duhr" && date.weekday == DateTime.friday) {
+        if (prayerItem.id.toLowerCase() == "duhr" && isFriday) {
           continue;
         }
 
@@ -455,7 +476,7 @@ class PrayerAlertSchedulerService {
         if (iqamahTime != null) {
           DateTime reminderTime = iqamahTime.subtract(Duration(minutes: iqamahOffsetMinutes));
 
-          if (reminderTime.isAfter(now)) {
+          if (_isAhead(reminderTime, now: now, pausedUntil: pausedUntil)) {
             int iqamahId = _notificationId(date: date, prayerId: prayerItem.id, kind: "iqamah");
 
             isComplete &= await _tryScheduleAlert("iqamah", () => _notifications.zonedSchedule(
@@ -538,17 +559,6 @@ class PrayerAlertSchedulerService {
 
   static bool _isManagedRequest(PendingNotificationRequest request) {
     return request.payload?.startsWith("prayer_alert_v2:") ?? false;
-  }
-
-  // Time of the pre-athan reminder, or null if that time has already passed.
-  @visibleForTesting
-  static DateTime? preAthanReminderTime({
-    required DateTime athanTime,
-    required int minutesBefore,
-    required DateTime now,
-  }) {
-    DateTime reminderTime = athanTime.subtract(Duration(minutes: minutesBefore));
-    return reminderTime.isAfter(now) ? reminderTime : null;
   }
 
   // Schedules a native alarm that plays its sound itself. Returns false if that fails, so the caller can use a plain notification.
@@ -754,18 +764,13 @@ class PrayerAlertSchedulerService {
     required DateTime date,
     required bool exactAlarmsAllowed,
     required String localeCode,
-    required bool athanEnabled,
-    required Set<String> athanPrayersOff,
-    required Set<String> reminderPrayersOff,
+    required DateTime? pausedUntil,
+    required Map<String, ({String soundResName, String? soundFilePath})> athanSounds,
+    required Map<String, int> reminderMinutes,
     required bool iqamahEnabled,
     required int iqamahOffsetMinutes,
-    required String athanAudio,
-    required String athanCustomAudioPath,
     required String athanVolume,
     required String reminderVolume,
-    required String athanCustomAudioName,
-    required bool reminderEnabled,
-    required int reminderOffsetMinutes,
     required String reminderAudio,
     required String reminderCustomAudioPath,
     required String reminderCustomAudioName,
@@ -776,23 +781,18 @@ class PrayerAlertSchedulerService {
 
     return [
       // Raise this when alerts are scheduled in a different way, so an app update replaces the ones that are already waiting
-      "v2",
+      "v3",
       KelownaTimezone.id,
       "${date.year}-${date.month}-${date.day}",
       exactAlarmsAllowed,
       localeCode,
-      athanEnabled,
-      athanPrayersOff.join(","),
-      reminderPrayersOff.join(","),
+      pausedUntil?.millisecondsSinceEpoch,
+      athanSounds,
+      reminderMinutes,
       iqamahEnabled,
       iqamahOffsetMinutes,
-      athanAudio,
-      athanCustomAudioPath,
-      athanCustomAudioName,
       athanVolume,
       reminderVolume,
-      reminderEnabled,
-      reminderOffsetMinutes,
       reminderAudio,
       reminderCustomAudioPath,
       reminderCustomAudioName,
@@ -825,16 +825,15 @@ class PrayerAlertSchedulerService {
   }
 
   // Runs a user-facing preview: native Athan alarm on Android, notification fallback on iOS.
+  // Plays the sound of one prayer, or the one for all without a prayer.
   static Future<void> triggerAthanNotificationPreview({
+    String? prayerId,
     required String title,
     required String body,
   }) async {
     await _initNotifications();
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    ({String soundResName, String? soundFilePath}) athanSound = AthanAlarmService.resolveAthanSound(
-      audio: prefs.getString("athanAudio") ?? AthanAlarmService.defaultAthanAudio,
-      customPath: prefs.getString("athanCustomAudioPath") ?? "",
-    );
+    ({String soundResName, String? soundFilePath}) athanSound = readAthanSound(prefs, prayerId);
 
     String volume = prefs.getString("athanVolume") ?? AthanAlarmService.alarmVolume;
 

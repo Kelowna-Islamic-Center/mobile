@@ -13,12 +13,11 @@ import android.content.SharedPreferences;
  * on its next run, in the app or in the background.
  */
 public class PrayerAlertReconcileReceiver extends BroadcastReceiver {
-  private static final String FLUTTER_PREFS = "FlutterSharedPreferences";
   private static final String DIRTY_KEY = "flutter.prayerAlertNativeDirty";
 
   @Override
   public void onReceive(Context context, Intent intent) {
-    SharedPreferences prefs = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE);
+    SharedPreferences prefs = context.getSharedPreferences(AthanAlarmScheduler.FLUTTER_PREFS, Context.MODE_PRIVATE);
     prefs.edit().putBoolean(DIRTY_KEY, true).apply();
 
     String action = intent.getAction();

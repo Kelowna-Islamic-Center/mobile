@@ -24,8 +24,9 @@ class AlertPrayersTile extends StatelessWidget {
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 4),
         child: Wrap(spacing: 8, children: [
-          for (String prayerId in PrayerAlertSchedulerService.athanPrayerIds)
+          for (String prayerId in PrayerAlertSchedulerService.prayerIdsOf(alertKey))
             _buildChip(l10n, prayerId, enabled),
+          if (alertKey == "preAthanReminderAlert") Text(l10n.jumuahReminderNote),
         ]),
       ),
     );
