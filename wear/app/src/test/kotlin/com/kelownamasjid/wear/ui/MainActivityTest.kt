@@ -274,7 +274,7 @@ class MainActivityTest {
         compose.onNodeWithText("Try again").assertHeightIsAtLeast(48.dp).performClick()
         wait { app.appData.prayerTimes.days.value.isNotEmpty() }
         compose.waitForIdle()
-        assertNext("Fajr in 14 hours and 6 minutes, at 4:01 AM")
+        assertNext("Asr in 3 hours and 5 minutes, at 5:00 PM")
     }
 
     @Test

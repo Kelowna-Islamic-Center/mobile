@@ -105,7 +105,8 @@ class GlanceUpdatesTest {
         app.data.settings.update { it.copy(language = Language.ARABIC) }
         assertEquals(all, requests())
 
-        server.answer = { 200 to """[{"id":"fajr","start":"04:00 AM"},{"id":"asr","start":"03:30 PM"}]""" }
+        // Both days have the same times, so the second update brings nothing new
+        server.answer = { 200 to server.athanTimes(fajr = "04:00 AM") }
         app.useData(AppData(app, server.api()) { now })
         runBlocking { app.data.prayerTimes.update() }
         assertEquals(all, requests())

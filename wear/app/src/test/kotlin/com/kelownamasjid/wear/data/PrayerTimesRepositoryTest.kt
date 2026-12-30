@@ -96,12 +96,33 @@ class PrayerTimesRepositoryTest {
         repository.update()
         now += Duration.ofDays(1)
         // Only the second request fails, today's times alone must not be saved either
-        server.answer = { if ("day=tomorrow" in it) 500 to "" else 200 to """[{"id":"fajr","start":"03:00 AM"}]""" }
+        server.answer = { if ("day=tomorrow" in it) 500 to "" else 200 to server.athanTimes(fajr = "03:00 AM") }
         assertFalse(repository.update())
         assertFalse(repository.updateIfNeeded())
         assertEquals(fajr(JUNE_2), repository.fajrTimes())
         assertEquals(fajr(JUNE_2), repository().fajrTimes())
         assertEquals(1, changes)
+    }
+
+    @Test
+    fun `an answer without one of the athans doesn't replace a complete saved day`() = runBlocking {
+        val repository = repository()
+        repository.update()
+        val saved = repository.days.value
+        now += Duration.ofDays(1)
+        server.answer = { query ->
+            val (status, text) = server.usualAnswer(query)
+            status to if ("day=tomorrow" in query) text else text.replace("\"fajr\"", "\"other\"")
+        }
+        assertFalse(repository.updateIfNeeded())
+        assertEquals(saved, repository.days.value)
+        assertEquals(saved, repository().days.value)
+        assertEquals(1, changes)
+        assertTrue("tries again later", repository.needsUpdate())
+
+        server.answer = server::usualAnswer
+        assertTrue(repository.updateIfNeeded())
+        assertFalse(repository.needsUpdate())
     }
 
     @Test

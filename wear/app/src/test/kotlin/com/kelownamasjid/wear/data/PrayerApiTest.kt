@@ -1,5 +1,6 @@
 package com.kelownamasjid.wear.data
 
+import com.kelownamasjid.wear.time.ATHAN_PRAYERS
 import com.kelownamasjid.wear.time.PrayerId
 import java.io.IOException
 import java.time.LocalTime
@@ -51,10 +52,32 @@ class PrayerApiTest {
     @Test
     fun `leaves out entries that can't be used`() {
         server.answer = {
-            200 to """[null, 5, {}, {"id":"witr","start":"09:00 PM"}, {"id":"duhr"}, {"id":"asr","start":null},
-                {"id":"isha","start":"No Internet"}, {"id":"Fajr","start":"04:00 AM"}, {"id":"fajr","start":"05:00 AM"}]"""
+            200 to """[null, 5, {}, {"id":"witr","start":"09:00 PM"}, {"id":"shurooq"}, {"id":"jumuah","start":null},
+                {"id":"fajr","start":"No Internet"}, {"id":"Fajr","start":"04:00 AM"}, {"id":"fajr","start":"05:00 AM"},
+                {"id":"duhr","start":"01:00 PM"}, {"id":"asr","start":"05:00 PM"}, {"id":"maghrib","start":"09:00 PM"},
+                {"id":"isha","start":"11:00 PM"}]"""
         }
-        assertEquals(mapOf(PrayerId.FAJR to LocalTime.of(4, 0)), today())
+        assertEquals(
+            mapOf(
+                PrayerId.FAJR to LocalTime.of(4, 0),
+                PrayerId.DUHR to LocalTime.of(13, 0),
+                PrayerId.ASR to LocalTime.of(17, 0),
+                PrayerId.MAGHRIB to LocalTime.of(21, 0),
+                PrayerId.ISHA to LocalTime.of(23, 0),
+            ),
+            today(),
+        )
+    }
+
+    @Test
+    fun `refuses answers without a usable time for every athan`() {
+        for (prayer in ATHAN_PRAYERS) {
+            val entry = "\"id\":\"${prayer.apiId}\",\"start\":\""
+            for (broken in listOf(REAL_ANSWER.replace(entry, "\"id\":\"other\",\"start\":\""), REAL_ANSWER.replace(entry, entry + "No "))) {
+                server.answer = { 200 to broken }
+                assertThrows(broken, IOException::class.java) { today() }
+            }
+        }
     }
 
     @Test

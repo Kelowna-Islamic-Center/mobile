@@ -1,5 +1,6 @@
 package com.kelownamasjid.wear.data
 
+import com.kelownamasjid.wear.time.ATHAN_PRAYERS
 import com.kelownamasjid.wear.time.PrayerId
 import com.kelownamasjid.wear.time.parsePrayerTime
 import java.io.IOException
@@ -13,7 +14,10 @@ class PrayerApi(
     private val baseUrl: String = "https://prayertimesfetch-ilgk6gl75q-uc.a.run.app",
     private val timeoutMillis: Int = 20_000,
 ) {
-    /** Blocks. Throws an [IOException] if there is no usable answer. */
+    /**
+     * Blocks. Throws an [IOException] if there is no usable answer, also if the time of an athan is missing:
+     * saved over a complete day, that athan would be silent. Shurooq and Jumuah can be missing.
+     */
     fun today(method: CalculationMethod): Map<PrayerId, LocalTime> = request(method, day = null)
 
     /** Like [today], for the day after. */
@@ -50,7 +54,8 @@ class PrayerApi(
             val start = parsePrayerTime(item.optString("start")) ?: continue
             times.putIfAbsent(id, start)
         }
-        if (times.isEmpty()) throw IOException("No prayer times in the answer")
+        val missing = ATHAN_PRAYERS - times.keys
+        if (missing.isNotEmpty()) throw IOException("The answer has no usable time for $missing")
         return times
     }
 }
