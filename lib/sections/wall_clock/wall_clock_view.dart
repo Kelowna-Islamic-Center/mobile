@@ -5,6 +5,7 @@ import "dart:math";
 import "package:flutter/material.dart";
 import "package:intl/intl.dart" show DateFormat;
 
+import "package:kelowna_islamic_center/l10n/app_localizations.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_controller.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/flip_card.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/moon_phase.dart";
@@ -18,6 +19,13 @@ class WallClockView extends StatefulWidget {
   final WallClockSettings settings;
   // Shows the alert icons of each prayer, if set. Called after a change.
   final VoidCallback? onAlertChanged;
+  // Taps on the parts of the clock, all others go on to the screen behind
+  final VoidCallback? onClockTap;
+  // Also with an icon that comes with the menu
+  final VoidCallback? onClockOptions;
+  final VoidCallback? onTitleTap;
+  final VoidCallback? onNextPrayerTap;
+  final VoidCallback? onSkyTap;
 
   // Replaced in tests
   final DateTime Function() now;
@@ -27,6 +35,11 @@ class WallClockView extends StatefulWidget {
     super.key,
     required this.settings,
     this.onAlertChanged,
+    this.onClockTap,
+    this.onClockOptions,
+    this.onTitleTap,
+    this.onNextPrayerTap,
+    this.onSkyTap,
     this.now = KelownaTimezone.now,
     this.fetchPrayerTimes = PrayerController.fetchPrayerTimes,
   });
@@ -184,7 +197,7 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
       style: TextStyle(
           fontSize: size,
           height: 1,
-          color: const Color(0xFFD0D0D0),
+          color: widget.settings.clockTextColor.color,
           fontWeight: fontWeight,
           fontFeatures: const [FontFeature.tabularFigures()]));
 
@@ -201,9 +214,8 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
       FlipCard(
           value: value,
           width: cardUnit * FlipCard.widthUnits,
-          color: widget.settings.background != WallClockBackground.black
-              ? const Color.fromRGBO(28, 28, 28, 0.82)
-              : const Color(0xFF232323),
+          color: widget.settings.cardColor.color.withValues(alpha: 1 - widget.settings.cardTransparency / 100),
+          textColor: widget.settings.clockTextColor.forDigits,
           isAnimated: _isFlipAllowed && !MediaQuery.disableAnimationsOf(context)),
       if (title != null)
         Positioned(
@@ -230,8 +242,17 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
         container: true,
         excludeSemantics: true,
         label: showDate ? "$time, $weekday, $date" : time,
-        // The hour is on the left in every language
-        child: Directionality(
+        button: widget.onClockTap != null ? true : null,
+        onTap: widget.onClockTap,
+        onTapHint: widget.onClockTap != null ? AppLocalizations.of(context)!.wallClockChange : null,
+        onLongPress: widget.onClockOptions,
+        onLongPressHint: widget.onClockOptions != null ? AppLocalizations.of(context)!.wallClockOptions : null,
+        child: GestureDetector(
+          behavior: widget.onClockTap != null ? HitTestBehavior.opaque : null,
+          onTap: widget.onClockTap,
+          onLongPress: widget.onClockOptions,
+          // The hour is on the left in every language
+          child: Directionality(
             textDirection: TextDirection.ltr,
             child: Row(mainAxisSize: MainAxisSize.min, spacing: cardUnit * 2, children: [
               _buildCard(
@@ -258,7 +279,7 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
                                   max(unit * 1.9, cardUnit * 2.7),
                                   fontWeight: FontWeight.w600)))
                       : null),
-            ])));
+            ]))));
   }
 
   Widget _buildContent(BuildContext context, BoxConstraints constraints) {
@@ -278,9 +299,14 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
     double fit = min((width * 0.75 - margin * 2) / (unit * (FlipCard.widthUnits * 2 + 2)),
         (height - margin * 2) / (unit * FlipCard.heightUnits));
 
+    bool isOnLeft = widget.settings.side.resolve(Directionality.of(context)) == WallClockSide.left;
+
     return Transform.translate(
         offset: _getShift(now, unit),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: Row(
+            textDirection: isOnLeft ? TextDirection.ltr : TextDirection.rtl,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           SizedBox(
               width: width * 0.25,
               child: WallClockPrayerTimes(
@@ -295,13 +321,38 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
                       ? WallClockSky.getHijriDate(now,
                           maghrib: _prayerTimes["maghrib"]?.athan, correction: widget.settings.hijriCorrection)
                       : null,
+                  moonSize: widget.settings.moonSize,
+                  isSkyAbove: widget.settings.skyPosition == WallClockSkyPosition.above,
+                  isOnLeft: isOnLeft,
+                  accent: widget.settings.accent,
+                  textColor: widget.settings.textColor,
+                  transparency: widget.settings.timesTransparency,
+                  onTitleTap: widget.onTitleTap,
+                  onNextPrayerTap: widget.onNextPrayerTap,
+                  onSkyTap: widget.onSkyTap,
                   onAlertChanged: widget.onAlertChanged)),
           Expanded(
-              child: Center(
-                  child: _buildClock(now,
-                      is24Hour: is24Hour,
-                      unit: unit,
-                      scale: fit * widget.settings.size.scale))),
+              child: Stack(children: [
+            Center(
+                child: _buildClock(now,
+                    is24Hour: is24Hour,
+                    unit: unit,
+                    scale: fit * widget.settings.size.scale)),
+            // In the corner of the screen
+            if (widget.onAlertChanged != null && widget.onClockOptions != null)
+              Positioned(
+                  top: 4,
+                  left: isOnLeft ? null : 4,
+                  right: isOnLeft ? 4 : null,
+                  child: Material(
+                      color: const Color(0xCC101A12),
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                          tooltip: AppLocalizations.of(context)!.wallClockOptions,
+                          onPressed: widget.onClockOptions,
+                          color: Colors.white,
+                          icon: const Icon(Icons.tune_rounded)))),
+          ])),
         ]));
   }
 

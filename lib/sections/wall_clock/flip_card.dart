@@ -11,6 +11,7 @@ class FlipCard extends StatefulWidget {
   final String value;
   final double width;
   final Color color;
+  final Color textColor;
 
   // Whether a new value flips into place or is simply shown
   final bool isAnimated;
@@ -20,6 +21,7 @@ class FlipCard extends StatefulWidget {
     required this.value,
     required this.width,
     required this.color,
+    required this.textColor,
     this.isAnimated = true,
   });
 
@@ -28,13 +30,16 @@ class FlipCard extends StatefulWidget {
 }
 
 class _FlipCardState extends State<FlipCard> with SingleTickerProviderStateMixin {
-  static const Color _flapColor = Color(0xFF2A2A2A);
-
   late final AnimationController _controller =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 600), value: 1);
   late String _oldValue = widget.value;
 
   double get _unit => widget.width / FlipCard.widthUnits;
+  // A little lighter than the card
+  Color get _flapColor => Color.lerp(widget.color.withValues(alpha: 1), Colors.white, 0.035)!.withValues(alpha: widget.color.a);
+  // Fades along with a very transparent card
+  Color get _lineColor => Colors.black.withValues(alpha: min(1, widget.color.a / 0.8));
+
   double get _height => _unit * FlipCard.heightUnits;
 
   @override
@@ -77,7 +82,7 @@ class _FlipCardState extends State<FlipCard> with SingleTickerProviderStateMixin
                         fontSize: fontSize,
                         fontWeight: FontWeight.normal,
                         height: 1,
-                        color: const Color(0xFFC9C9C9))))));
+                        color: widget.textColor)))));
   }
 
   Widget _buildHalf(String value, {required bool isTop, required Color color}) {
@@ -98,12 +103,23 @@ class _FlipCardState extends State<FlipCard> with SingleTickerProviderStateMixin
                     child: _buildDigits(value)))));
   }
 
+  double get _perspective => 1 / (_unit * 140);
+
+  static double _getAngle(double progress) => progress < 0.5
+      ? Curves.easeIn.transform(progress * 2) * pi / 2
+      : (Curves.easeOut.transform(progress * 2 - 1) - 1) * pi / 2;
+
+  // The part of a half that the moving half doesn't cover, as both would be visible on a transparent card
+  Widget _clipCovered(Widget half, double progress, {required bool isTop}) {
+    double angle = _getAngle(progress).abs();
+    double covered = _height / 2 * cos(angle) / (1 - _height / 2 * sin(angle) * _perspective);
+    return ClipRect(clipper: _FreePartClipper(covered, isTop: isTop), child: half);
+  }
+
   // The moving half, turned around the split line with its free edge towards the viewer
   Widget _buildFlap(double progress) {
     bool isTop = progress < 0.5;
-    double angle = isTop
-        ? Curves.easeIn.transform(progress * 2) * pi / 2
-        : (Curves.easeOut.transform(progress * 2 - 1) - 1) * pi / 2;
+    double angle = _getAngle(progress);
 
     return Align(
         alignment: isTop ? Alignment.topCenter : Alignment.bottomCenter,
@@ -111,7 +127,7 @@ class _FlipCardState extends State<FlipCard> with SingleTickerProviderStateMixin
             key: const ValueKey("flap"),
             alignment: isTop ? Alignment.bottomCenter : Alignment.topCenter,
             transform: Matrix4.identity()
-              ..setEntry(3, 2, 1 / (_unit * 140))
+              ..setEntry(3, 2, _perspective)
               ..rotateX(angle),
             child: _buildHalf(isTop ? _oldValue : widget.value, isTop: isTop, color: _flapColor)));
   }
@@ -123,18 +139,38 @@ class _FlipCardState extends State<FlipCard> with SingleTickerProviderStateMixin
       child: AnimatedBuilder(
           animation: _controller,
           builder: (context, child) {
-            bool isFlipping = _controller.value < 1;
+            double progress = _controller.value;
+            bool isFlipping = progress < 1;
+            Widget top = _buildHalf(widget.value, isTop: true, color: widget.color);
+            Widget bottom = _buildHalf(isFlipping ? _oldValue : widget.value, isTop: false, color: widget.color);
             return Stack(clipBehavior: Clip.none, children: [
               Align(
                   alignment: Alignment.topCenter,
-                  child: _buildHalf(widget.value, isTop: true, color: widget.color)),
+                  child: progress < 0.5 ? _clipCovered(top, progress, isTop: true) : top),
               Align(
                   alignment: Alignment.bottomCenter,
-                  child: _buildHalf(isFlipping ? _oldValue : widget.value, isTop: false, color: widget.color)),
-              if (isFlipping) _buildFlap(_controller.value),
+                  child: isFlipping && progress >= 0.5 ? _clipCovered(bottom, progress, isTop: false) : bottom),
+              if (isFlipping) _buildFlap(progress),
               Center(
                   child: Container(
-                      height: max(2, _unit * 0.45), color: Colors.black)),
+                      height: max(2, _unit * 0.45), color: _lineColor)),
             ]);
           }));
+}
+
+// Leaves out the given height at the split line
+class _FreePartClipper extends CustomClipper<Rect> {
+  final double covered;
+  final bool isTop;
+
+  const _FreePartClipper(this.covered, {required this.isTop});
+
+  @override
+  Rect getClip(Size size) {
+    double free = max(0, size.height - covered);
+    return Rect.fromLTWH(0, isTop ? 0 : size.height - free, size.width, free);
+  }
+
+  @override
+  bool shouldReclip(_FreePartClipper oldClipper) => covered != oldClipper.covered || isTop != oldClipper.isTop;
 }

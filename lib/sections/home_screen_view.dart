@@ -9,6 +9,7 @@ import "package:shared_preferences/shared_preferences.dart";
 import "package:kelowna_islamic_center/sections/announcements/announcements_view.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_view.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_view.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_panel.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_view.dart";
 import "package:kelowna_islamic_center/services/wall_display_service.dart";
@@ -122,6 +123,7 @@ class _HomeScreenState extends State<HomeScreenView> {
           WallClockScreen(
             settings: wallClock,
             onTabSelected: (index) => setState(() => currentIndex = index),
+            onSettingsChanged: () => setState(() {}),
           ),
       ]);
     });
@@ -153,12 +155,18 @@ class _HomeScreenState extends State<HomeScreenView> {
   }
 }
 
-// The wall clock without the phone's bars. A tap shows a menu to get to the other tabs.
+enum _WallClockPanelType { clock, nextPrayer, prayerTimes, sky }
+
+// The wall clock without the phone's bars. A tap on the clock changes its size, a long press shows more choices for it.
+// A tap on the moon, the next prayer or the title above the times shows the choices for it.
+// A tap anywhere else shows a menu to get to the other tabs.
 class WallClockScreen extends StatefulWidget {
   final WallClockSettings settings;
   final ValueChanged<int> onTabSelected;
+  // After a change was saved
+  final VoidCallback onSettingsChanged;
 
-  const WallClockScreen({super.key, required this.settings, required this.onTabSelected});
+  const WallClockScreen({super.key, required this.settings, required this.onTabSelected, required this.onSettingsChanged});
 
   @override
   State<WallClockScreen> createState() => _WallClockScreenState();
@@ -167,6 +175,8 @@ class WallClockScreen extends StatefulWidget {
 class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingObserver {
   bool isMenuVisible = false;
   Timer? menuTimer;
+  _WallClockPanelType? panel;
+  Timer? panelTimer;
 
   bool isCurrentRoute = false;
   bool isFullScreen = false;
@@ -199,6 +209,7 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     menuTimer?.cancel();
+    panelTimer?.cancel();
     isCurrentRoute = false;
     _updateDisplay();
     super.dispose();
@@ -231,6 +242,70 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
       menuTimer = Timer(const Duration(seconds: 4), () => _setMenuVisible(false));
     }
   }
+
+  // Opens a panel or closes it with null. It also closes by itself, so that it doesn't stay on the wall.
+  void _setPanel(_WallClockPanelType? type) {
+    panelTimer?.cancel();
+    if (type != null) {
+      _setMenuVisible(false);
+    }
+    setState(() => panel = type);
+
+    if (type != null && !MediaQuery.accessibleNavigationOf(context)) {
+      panelTimer = Timer(const Duration(seconds: 20), () => _setPanel(null));
+    }
+  }
+
+  // Saves a choice made on the wall clock itself, the same one as on the settings page
+  Future<void> _changeSetting(String key, dynamic value) async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    await switch (value) {
+      bool _ => prefs.setBool(key, value),
+      int _ => prefs.setInt(key, value),
+      _ => prefs.setString(key, value),
+    };
+    if (!mounted) {
+      return;
+    }
+
+    widget.onSettingsChanged();
+    if (panel != null) {
+      _setPanel(panel);
+    } else if (isMenuVisible) {
+      _setMenuVisible(true);
+    }
+  }
+
+  void _changeSize() {
+    List<WallClockSize> sizes = WallClockSize.values;
+    _changeSetting(WallClockSettings.sizeKey, sizes[(widget.settings.size.index + 1) % sizes.length].name);
+  }
+
+  Widget _buildPanel(AppLocalizations l10n, _WallClockPanelType type) => WallClockPanel(
+        title: switch (type) {
+          _WallClockPanelType.clock => l10n.wallClockHeading,
+          _WallClockPanelType.nextPrayer => l10n.wallClockAccent,
+          _WallClockPanelType.prayerTimes => l10n.prayerTimes,
+          _WallClockPanelType.sky => l10n.wallClockSky,
+        },
+        onClose: () => _setPanel(null),
+        child: switch (type) {
+          _WallClockPanelType.clock => WallClockClockChoices(settings: widget.settings, onChanged: _changeSetting),
+          _WallClockPanelType.nextPrayer => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: WallClockColorChoices<WallClockAccent>(
+                  selected: widget.settings.accent,
+                  options: {
+                    for (WallClockAccent accent in WallClockAccent.values) accent: accent.gradient,
+                  },
+                  onSelected: (accent) {
+                    _setPanel(null);
+                    _changeSetting(WallClockSettings.accentKey, accent.name);
+                  })),
+          _WallClockPanelType.prayerTimes => WallClockPrayerTimesChoices(settings: widget.settings, onChanged: _changeSetting),
+          _WallClockPanelType.sky => WallClockSkyChoices(settings: widget.settings, onChanged: _changeSetting),
+        },
+      );
 
   void _toggleMenu() => _setMenuVisible(!isMenuVisible);
 
@@ -295,6 +370,11 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
               settings: widget.settings,
               // The alert icons come and go with the menu, using one keeps both a little longer
               onAlertChanged: isMenuVisible ? () => _setMenuVisible(true) : null,
+              onClockTap: _changeSize,
+              onClockOptions: () => _setPanel(_WallClockPanelType.clock),
+              onSkyTap: () => _setPanel(_WallClockPanelType.sky),
+              onNextPrayerTap: () => _setPanel(_WallClockPanelType.nextPrayer),
+              onTitleTap: () => _setPanel(_WallClockPanelType.prayerTimes),
             ),
           ),
         ),
@@ -316,6 +396,7 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
             ),
           ),
         ),
+        if (panel != null) _buildPanel(l10n, panel!),
       ]),
     );
   }
