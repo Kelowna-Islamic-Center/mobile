@@ -61,6 +61,7 @@ Scroll down on the main screen, below today's times. Changes are saved at once. 
 
 - The watch fetches the times of today and tomorrow itself, over any internet connection it has.
 - It checks every 8 hours, and again when the calculation method (Hanafi or Hanbali) changes. It downloads only if something is missing. Android can delay this while the watch saves battery.
+- If an answer is missing the time of an athan, the app ignores it, keeps the saved times and tries again later.
 - It keeps the times of the last week. Without a connection for longer, it uses the latest times it has.
 - Times and settings can be read after a restart, before the watch is unlocked.
 
