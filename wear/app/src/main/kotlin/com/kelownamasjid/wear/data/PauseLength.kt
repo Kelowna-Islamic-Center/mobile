@@ -9,8 +9,10 @@ import java.time.temporal.ChronoUnit
 enum class PauseLength {
     HOUR, UNTIL_TOMORROW, THREE_DAYS, WEEK;
 
+    fun startingAt(now: Instant) = Pause(from = now, until = end(now))
+
     /** At a whole minute, so that the alerts come back exactly at the time that the screen shows. */
-    fun end(now: Instant): Instant {
+    private fun end(now: Instant): Instant {
         val start = now.truncatedTo(ChronoUnit.MINUTES)
         return when (this) {
             HOUR -> start + Duration.ofHours(1)

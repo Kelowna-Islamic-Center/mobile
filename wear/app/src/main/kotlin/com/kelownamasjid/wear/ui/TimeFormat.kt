@@ -39,9 +39,17 @@ fun Context.formatWeekdayAndDate(date: LocalDate): String =
 fun Context.formatDate(date: LocalDate): String =
     getString(R.string.day_and_month, date.dayOfMonth.toString(), date.month.getDisplayName(TextStyle.SHORT, locale))
 
-/** The end of a pause: the time if it is within a day, else the date. */
+/** The end of a pause: the time, and the date too if it isn't within a day. */
 fun Context.formatPauseEnd(end: Instant, now: Instant): String =
+    if (end <= now + Duration.ofDays(1)) formatTime(end) else formatDateAndTime(end)
+
+/** The same for one line of the main screen, where a date and a time don't fit. */
+fun Context.formatPauseEndBriefly(end: Instant, now: Instant): String =
     if (end <= now + Duration.ofDays(1)) formatTime(end) else formatDate(KelownaTime.date(end))
+
+/** Such as "30 Dec, 3:19 PM". A line never breaks before PM. */
+fun Context.formatDateAndTime(at: Instant): String =
+    getString(R.string.date_and_time, formatDate(KelownaTime.date(at)), formatTime(at).replace(' ', '\u00A0'))
 
 /** Such as "21 Rajab 1448". */
 fun Context.formatHijriDate(date: HijriDate): String =

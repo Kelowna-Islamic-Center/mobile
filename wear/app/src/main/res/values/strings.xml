@@ -124,6 +124,7 @@
     <string name="pause_alerts">Pause alerts</string>
     <string name="not_paused">Not paused</string>
     <string name="paused_until">Until %1$s</string>
+    <string name="date_and_time">%1$s, %2$s</string>
     <string name="resume_now">Resume now</string>
     <string name="pause_hour">1 hour</string>
     <string name="pause_until_tomorrow">Until tomorrow</string>

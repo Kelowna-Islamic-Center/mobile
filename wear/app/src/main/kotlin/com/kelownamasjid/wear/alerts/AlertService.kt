@@ -26,7 +26,7 @@ import org.json.JSONObject
 /** [minutesLeft] until the athan, for a reminder. Not always the minutes of the settings, because it may be late. */
 data class RunningAlert(val alert: Alert, val minutesLeft: Int)
 
-/** Vibrates or plays the sound of one alert. A newer alert replaces it. */
+/** Vibrates or plays the sound of one alert. A newer alert replaces it, but a reminder never replaces an athan. */
 class AlertService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val notifications by lazy { AlertNotifications(this) }
@@ -44,7 +44,16 @@ class AlertService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         val alert = intent?.getStringExtra(EXTRA_ALERT)?.let { Alert.fromJson(JSONObject(it)) }
-        if (alert == null) stopSelf(startId) else begin(alert)
+        val running = runningAlert.value
+        when {
+            alert == null -> stopSelf(startId)
+            alert.kind == AlertKind.REMINDER && running?.alert?.kind == AlertKind.ATHAN -> {
+                // Android expects this after every start. The same notification again changes nothing on the watch.
+                startInForeground(running, isPostedQuietly, isRepeated = true)
+                showQuietly(this, alert)
+            }
+            else -> begin(alert)
+        }
         return START_NOT_STICKY
     }
 
@@ -72,14 +81,19 @@ class AlertService : Service() {
     }
 
     /** [isQuiet] while the alert is on the screen anyway, because the watch would show the notification over Stop. */
-    @SuppressLint("InlinedApi") // ServiceCompat leaves out the type before Android 14
     private fun post(alert: RunningAlert, isQuiet: Boolean) {
         // A new number every time: Android alerts for a new notification, not for a changed one, and removes the old one
         notificationId = if (notificationId == FIRST_RUNNING_ID) FIRST_RUNNING_ID + 1 else FIRST_RUNNING_ID
         isPostedQuietly = isQuiet
+        startInForeground(alert, isQuiet, isRepeated = false)
+    }
+
+    @SuppressLint("InlinedApi") // ServiceCompat leaves out the type before Android 14
+    private fun startInForeground(alert: RunningAlert, isQuiet: Boolean, isRepeated: Boolean) {
         try {
             ServiceCompat.startForeground(
-                this, notificationId, notifications.running(alert, isQuiet), ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
+                this, notificationId, notifications.running(alert, isQuiet, isRepeated),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
             )
         } catch (e: IllegalStateException) {
             // Vibrates and plays anyway, as long as Android lets it
@@ -173,6 +187,12 @@ class AlertService : Service() {
                 AlertNotifications(context).showRefused(RunningAlert(alert, minutesLeft(alert, now)))
                 context.alerts.log.add(alert, AlertResult.NOTIFICATION, now)
             }
+        }
+
+        /** For a reminder that comes during an athan. */
+        fun showQuietly(context: Context, reminder: Alert) {
+            AlertNotifications(context).showFinishedReminder(reminder)
+            context.alerts.log.add(reminder, AlertResult.NOTIFICATION, context.appData.now())
         }
 
         /** Stops the running alert, if there is one. */

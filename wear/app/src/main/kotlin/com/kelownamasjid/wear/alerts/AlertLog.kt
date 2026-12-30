@@ -12,7 +12,10 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/** What an alert did. [NOTIFICATION]: Android refused to start it, so there was only a notification. */
+/**
+ * What an alert did. [NOTIFICATION]: there was only a notification, because Android refused to start it, or because a
+ * reminder doesn't interrupt an athan.
+ */
 enum class AlertResult { VIBRATED, PLAYED, NOTIFICATION, MISSED }
 
 /** [startedAt] is when the vibration or sound really started, null if the alert was missed. */

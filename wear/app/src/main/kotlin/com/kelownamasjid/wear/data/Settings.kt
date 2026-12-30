@@ -19,8 +19,11 @@ const val DEFAULT_MINUTES_BEFORE = 10
 
 val HIJRI_CORRECTIONS = listOf(-1, 0, 1)
 
-/** A week, and some time for a clock that is corrected meanwhile. */
-private val LONGEST_PAUSE = Duration.ofDays(8)
+/** How far the watch may set back its clock during a pause. */
+private val CLOCK_CORRECTION = Duration.ofMinutes(10)
+
+/** [from] is when it was chosen. The alerts whose time is before [until] are left out. */
+data class Pause(val from: Instant, val until: Instant)
 
 /**
  * [athans] and [reminders] are the prayers for which they are on, out of [ATHAN_PRAYERS] and [REMINDER_PRAYERS].
@@ -30,7 +33,7 @@ data class Settings(
     val athans: Set<PrayerId> = ATHAN_PRAYERS.toSet(),
     val reminders: Set<PrayerId> = emptySet(),
     val reminderMinutes: Map<PrayerId, Int> = REMINDER_PRAYERS.associateWith { DEFAULT_MINUTES_BEFORE },
-    val pausedUntil: Instant? = null,
+    val pause: Pause? = null,
     val alertType: AlertType = AlertType.VIBRATE,
     val calculationMethod: CalculationMethod = CalculationMethod.HANAFI,
     val iftarCountdown: IftarCountdown = IftarCountdown.RAMADAN,
@@ -49,8 +52,8 @@ data class Settings(
         }
 
     /**
-     * When the alerts come back, null if they aren't paused at [now]. An end that is too far away was set while the
-     * watch's clock was wrong, and must not keep the alerts silent.
+     * When the alerts come back, null if they aren't paused at [now]. A pause doesn't count before its start: that one
+     * was chosen while the watch's clock was ahead, and must not keep the alerts silent for days.
      */
-    fun pauseEnd(now: Instant): Instant? = pausedUntil?.takeIf { it > now && it <= now + LONGEST_PAUSE }
+    fun pauseEnd(now: Instant): Instant? = pause?.takeIf { now >= it.from - CLOCK_CORRECTION && now < it.until }?.until
 }

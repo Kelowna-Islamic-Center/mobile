@@ -1,6 +1,7 @@
 package com.kelownamasjid.wear.alerts
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
@@ -12,6 +13,7 @@ import com.kelownamasjid.wear.data.AlertType
 import com.kelownamasjid.wear.data.AppData
 import com.kelownamasjid.wear.data.PauseLength
 import com.kelownamasjid.wear.data.deviceProtectedPreferences
+import com.kelownamasjid.wear.time.KelownaTime
 import com.kelownamasjid.wear.time.PrayerId
 import com.kelownamasjid.wear.time.PrayerId.ASR
 import com.kelownamasjid.wear.time.PrayerId.DUHR
@@ -20,6 +22,7 @@ import com.kelownamasjid.wear.time.PrayerId.MAGHRIB
 import com.kelownamasjid.wear.ui.MainActivity
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalTime
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -285,11 +288,11 @@ class AlertSchedulerTest {
         assertEquals(at("15:19"), clockTimes().first())
     }
 
-    private fun pauseUntil(end: Instant?) = app.data.settings.update { it.copy(pausedUntil = end) }
+    private fun pause(length: PauseLength?) = app.data.settings.update { it.copy(pause = length?.startingAt(now)) }
 
     @Test
     fun `an hour's pause leaves out the athan, and the one after it comes without opening the app`() {
-        pauseUntil(PauseLength.HOUR.end(now))
+        pause(PauseLength.HOUR)
         assertEquals(at("17:05"), clockTimes().first())
         assertEquals("still wakes for the times", at("15:19"), alarmTimes().first())
         alarmArrives("15:19")
@@ -301,7 +304,7 @@ class AlertSchedulerTest {
 
     @Test
     fun `after a week's pause the alerts come back by themselves, also after a restart that isn't unlocked`() {
-        pauseUntil(PauseLength.WEEK.end(now))
+        pause(PauseLength.WEEK)
         assertTrue(clockTimes().isEmpty())
         shadowOf(app.getSystemService(UserManager::class.java)).setUserUnlocked(false)
         restart("2027-01-05T12:00")
@@ -320,9 +323,9 @@ class AlertSchedulerTest {
 
     @Test
     fun `Resume now brings back what is still to come, not what was left out`() {
-        pauseUntil(PauseLength.THREE_DAYS.end(now))
+        pause(PauseLength.THREE_DAYS)
         now = at("15:20")
-        pauseUntil(null)
+        pause(null)
         assertEquals(at("17:05"), clockTimes().first())
         alarmArrives("15:20:05")
         assertTrue(startedAlerts().isEmpty())
@@ -332,7 +335,7 @@ class AlertSchedulerTest {
     fun `a pause also leaves out an alert that is just due, but not a test`() {
         app.alerts.addTest(ASR, Duration.ofMinutes(20))
         now = at("15:19:01")
-        pauseUntil(PauseLength.HOUR.end(now))
+        pause(PauseLength.HOUR)
         alarmArrives("15:19:02")
         assertTrue(startedAlerts().isEmpty())
         alarmArrives("15:20")
@@ -341,13 +344,28 @@ class AlertSchedulerTest {
 
     @Test
     fun `a pause stays right when the clock changes`() {
-        pauseUntil(PauseLength.HOUR.end(now))
+        pause(PauseLength.HOUR)
         now = at("14:59:30")
         system(Intent.ACTION_TIME_CHANGED)
         assertEquals(at("17:05"), clockTimes().first())
         now = at("2026-12-20T12:00")
         system(Intent.ACTION_TIME_CHANGED)
-        assertEquals("set while the clock was wrong", at("2026-12-20T13:01"), clockTimes().first())
+        assertEquals("chosen while the clock was wrong", at("2026-12-20T13:01"), clockTimes().first())
+    }
+
+    @Test
+    fun `an hour's pause from a clock that was 20 days ahead silences no athan`() {
+        now = at("2027-01-19T14:30")
+        pause(PauseLength.HOUR)
+        now = at("14:30")
+        system(Intent.ACTION_TIME_CHANGED)
+        val missing = mutableListOf<Instant>()
+        while (now < at("2027-01-22T00:00")) {
+            now = alarmTimes().first()
+            app.deliver(Intent(app, AlarmReceiver::class.java))
+            if (startedAlerts().isEmpty() && KelownaTime.toLocal(now).toLocalTime() != LocalTime.of(13, 30)) missing += now
+        }
+        assertEquals(emptyList<Instant>(), missing)
     }
 
     /** As the version with one reminder time saved it. */
@@ -374,5 +392,20 @@ class AlertSchedulerTest {
         app.data.settings.update { it.withReminder(JUMUAH, 30) }
         alarmArrives("2027-01-01T13:01")
         assertEquals(Alert(AlertKind.ATHAN, DUHR, at("2027-01-01T13:01")), startedAlerts().single())
+        val shown = app.shownNotifications().getNotification(AlertNotifications.FINISHED_REMINDER_ID)
+        assertEquals("Jumuah", shown.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        val logged = app.alerts.log.entries.value.first()
+        assertEquals(JUMUAH to AlertResult.NOTIFICATION, logged.alert.prayer to logged.result)
+    }
+
+    @Test
+    fun `an athan that is a little late still comes before a newer reminder`() {
+        app.saveTimes(WINTER_TIMES + (JUMUAH to "13:32"))
+        now = at("2027-01-01T12:00")
+        app.useData(AppData(app) { now })
+        app.data.settings.update { it.withReminder(JUMUAH, 30) }
+        alarmArrives("2027-01-01T13:02:05")
+        assertEquals(DUHR, startedAlerts().single().prayer)
+        assertEquals(AlertResult.NOTIFICATION, app.alerts.log.entries.value.first().result)
     }
 }

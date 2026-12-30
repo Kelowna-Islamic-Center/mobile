@@ -32,6 +32,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -198,7 +199,7 @@ class AlertServiceTest {
     @Test
     fun `a pause doesn't stop an alert that runs`() {
         start(athan)
-        app.data.settings.update { it.copy(pausedUntil = now.plusSeconds(3600)) }
+        app.data.settings.update { it.copy(pause = pauseUntil(now.plusSeconds(3600))) }
         assertEquals(athan, AlertService.running.value?.alert)
         assertTrue(vibrator.isVibrating)
     }
@@ -298,6 +299,58 @@ class AlertServiceTest {
         assertTrue(vibrator.isVibrating)
     }
 
+    private val jumuah = Alert(AlertKind.REMINDER, PrayerId.JUMUAH, at("15:49"), at("15:21"))
+
+    @Test
+    fun `a reminder doesn't interrupt an athan, but shows quietly`() {
+        startWithSound(athan)
+        val running = AlertService.running.value
+        val id = service.lastForegroundNotificationId
+        val shown = notification()
+        pass(120)
+        now = at("15:21:01")
+        start(jumuah)
+
+        assertTrue(players.single().isReallyPlaying)
+        assertEquals("its screen and Stop stay", running, AlertService.running.value)
+        assertNotSame("Android expects one after every start", shown, notification())
+        assertEquals(shown.title() to shown.text(), notification().title() to notification().text())
+        assertTrue(notification().flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        assertEquals("the same one, so that the watch doesn't show it again", id, service.lastForegroundNotificationId)
+        val left = app.shownNotifications().getNotification(AlertNotifications.FINISHED_REMINDER_ID)
+        assertEquals("Jumuah" to "Prayer at 3:49 PM", left.title() to left.text())
+        val logged = app.alerts.log.entries.value.first()
+        assertEquals(jumuah to AlertResult.NOTIFICATION, logged.alert to logged.result)
+
+        pass(20)
+        assertFalse("the reminder's limits don't count", service.isStoppedBySelf)
+        pass(40)
+        assertNull(AlertService.running.value)
+        assertEquals("the last start, or Android keeps the service", startId, service.stopSelfId)
+    }
+
+    @Test
+    fun `an athan and a reminder that start together leave the athan`() {
+        AlertService.start(app, athan)
+        AlertService.start(app, jumuah)
+        repeat(2) { controller.get().onStartCommand(shadowOf(app as Application).nextStartedService, 0, ++startId) }
+        assertEquals(athan, AlertService.running.value?.alert)
+        assertTrue(vibrator.isVibrating)
+        AlertService.stop()
+        assertNull(AlertService.running.value)
+        assertTrue(service.isStoppedBySelf)
+    }
+
+    @Test
+    fun `right after Stop a reminder comes as usual`() {
+        start(athan)
+        AlertService.stop()
+        start(jumuah)
+        assertEquals(jumuah, AlertService.running.value?.alert)
+        assertTrue(vibrator.isVibrating)
+        assertEquals(AlertResult.VIBRATED, app.alerts.log.entries.value.first().result)
+    }
+
     @Test
     fun `Stop on the notification ends everything`() {
         for (alert in listOf(athan, reminder)) {
@@ -344,6 +397,7 @@ class AlertServiceTest {
         start(athan)
         assertEquals("العصر، 3:19 م" to "حان وقت الأذان", notification().title() to notification().text())
         assertEquals("إيقاف", notification().actions.single().title)
+        AlertService.stop()
         now = at("15:09")
         start(reminder)
         assertEquals("بعد 10 دقائق", notification().text())
