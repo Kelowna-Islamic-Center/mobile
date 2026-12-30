@@ -16,7 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: 3.50.4
+  # Newest version that accepts the Gradle, Android plugin and Kotlin versions this project uses
+  FLUTTER_VERSION: 3.44.9
 
 jobs:
   test:
