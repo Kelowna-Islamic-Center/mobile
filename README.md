@@ -54,7 +54,7 @@ The test build uses placeholder Firebase files (see `.github/`), so prayer times
 
 ### Galaxy Watch app
 
-A standalone Wear OS app, written in Kotlin. It is in development in the `wear/` folder. See [wear/README.md](wear/README.md) for what works so far, and how to build and install it.
+A standalone Wear OS app in the `wear/` folder, written in Kotlin. It doesn't need a phone. See [wear/README.md](wear/README.md) for what it does, and how to build and install it.
 
 - Next prayer with a countdown, and the times of the day
 - Athan and reminder on or off for each prayer, with vibration or sound
