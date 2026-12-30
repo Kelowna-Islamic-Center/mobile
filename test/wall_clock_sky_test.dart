@@ -69,7 +69,8 @@ void main() {
           now: () => DateTime(2024, 3, 20, 12),
           fetchPrayerTimes: () async => {
             "timeStampDiff": daysOld,
-            "daysOld": daysOld,
+            "day": DateTime(2024, 3, 20 - daysOld),
+            "isOtherMethod": false,
             "data": [
               for (String id in const ["fajr", "shurooq", "duhr", "asr", "maghrib", "isha", "jumuah"])
                 PrayerItem(id: id, startTime: "7:00 PM", iqamahTime: "7:10 PM")

@@ -3,6 +3,8 @@ import "dart:math";
 import "package:flutter/painting.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
+import "package:kelowna_islamic_center/sections/prayer/iftar_countdown.dart";
+
 // "image" is the picture that comes with the app, "custom" the user's own
 enum WallClockBackground { black, image, custom }
 
@@ -164,6 +166,7 @@ class WallClockSettings {
     showMoonKey: true,
     showHijriDateKey: true,
     hijriCorrectionKey: "0",
+    IftarCountdown.settingKey: "ramadan",
     skyPositionKey: "below",
     moonSizeKey: "large",
     sideKey: "start",
@@ -189,6 +192,8 @@ class WallClockSettings {
   final bool showHijriDate;
   // Days to add to the calculated Hijri date, which can differ from the one announced after a moon sighting
   final int hijriCorrection;
+  // This and the correction also apply to the standard design
+  final IftarCountdown iftarCountdown;
   final WallClockSkyPosition skyPosition;
   final WallClockMoonSize moonSize;
   final WallClockSide side;
@@ -212,6 +217,7 @@ class WallClockSettings {
     this.showMoon = true,
     this.showHijriDate = true,
     this.hijriCorrection = 0,
+    this.iftarCountdown = IftarCountdown.ramadan,
     this.skyPosition = WallClockSkyPosition.below,
     this.moonSize = WallClockMoonSize.large,
     this.side = WallClockSide.start,
@@ -241,6 +247,7 @@ class WallClockSettings {
         showMoon: prefs.getBool(showMoonKey) ?? true,
         showHijriDate: prefs.getBool(showHijriDateKey) ?? true,
         hijriCorrection: int.tryParse(prefs.getString(hijriCorrectionKey) ?? "") ?? 0,
+        iftarCountdown: IftarCountdown.fromPrefs(prefs),
         skyPosition: WallClockSkyPosition.values.asNameMap()[prefs.getString(skyPositionKey)] ?? WallClockSkyPosition.below,
         moonSize: WallClockMoonSize.values.asNameMap()[prefs.getString(moonSizeKey)] ?? WallClockMoonSize.large,
         side: WallClockSide.values.asNameMap()[prefs.getString(sideKey)] ?? WallClockSide.start,

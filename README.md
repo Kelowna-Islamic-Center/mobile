@@ -39,6 +39,12 @@ There are two parts. They began as two branches:
 
 ![The wall clock with the prayer times, the moon phase and the Hijri date](docs/screenshots/wall-clock.jpg)
 
+**Prayer times**
+
+- A warning when the times on the screen aren't those of today, for example "Times from Dec 28. Connect to the internet."
+- The time left until iftar, from Fajr to Maghrib. Choose *Off*, *Ramadan only* or *Always* in the settings under *General*.
+- Both are on the prayer screen and on the wall clock
+
 **Settings page**
 
 - Divided into sections that open and close: general, athan, reminder, iqamah and announcements, wall clock, information
@@ -49,7 +55,7 @@ There are two parts. They began as two branches:
 
 - A flip clock beside the prayer times. Choose it in the settings under *Wall clock (landscape)*, *Landscape design*.
 - A black background, the default picture or an own picture
-- The moon phase and the Hijri date. The date changes at Maghrib and can be corrected by a day.
+- The moon phase and the Hijri date. The date changes at Maghrib and can be corrected by a day, in the settings under *General*. The correction also moves Ramadan for the iftar countdown.
 - Options for the time format, seconds, date and iqamah times
 
 Most of it can be changed with a tap on the wall clock itself. The same options are in the settings under *Wall clock (landscape)*.
@@ -73,6 +79,7 @@ The other screens support landscape as well.
 - `packages/athan_alarm/` – Native Android alarms and sound playback, also after a restart
 - `lib/services/kelowna_timezone.dart` – Kelowna's time. It stays at UTC-7 all year since March 2026, which older time zone data doesn't know.
 - `lib/sections/wall_clock/` – The wall clock
+- `lib/sections/prayer/times_warning.dart` and `iftar_countdown.dart` – When the warning and the iftar countdown show
 
 #### Test build
 

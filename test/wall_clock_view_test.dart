@@ -1,11 +1,11 @@
 import "dart:async";
-import "dart:math";
 import "dart:ui" show Tristate;
 
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:intl/date_symbol_data_local.dart";
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
+import "package:kelowna_islamic_center/sections/prayer/iftar_countdown.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/flip_card.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_prayer_times.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
@@ -23,9 +23,14 @@ void main() {
     "Jumuah": ("1:03 PM", "1:15 PM"),
   };
 
-  Map<String, dynamic> result({int daysOld = 0, Map<String, (String, String)> times = sampleTimes}) => {
-        "timeStampDiff": daysOld,
-        "daysOld": max(0, daysOld),
+  // The time on the clock
+  DateTime Function() currentTime = () => DateTime(2026, 12, 29);
+
+  // Right at any time unless a day is given
+  Map<String, dynamic> result({DateTime? day, int timeStampDiff = 0, Map<String, (String, String)> times = sampleTimes}) => {
+        "timeStampDiff": timeStampDiff,
+        "day": day ?? DateUtils.dateOnly(currentTime()),
+        "isOtherMethod": false,
         "data": [
           for (MapEntry<String, (String, String)> entry in times.entries)
             PrayerItem(id: entry.key, startTime: entry.value.$1, iqamahTime: entry.value.$2)
@@ -48,6 +53,7 @@ void main() {
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
     DateTime testStart = tester.binding.clock.now();
+    currentTime = () => start.add(tester.binding.clock.now().difference(testStart));
 
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -57,7 +63,7 @@ void main() {
           data: media == null ? MediaQuery.of(context) : media(MediaQuery.of(context)), child: child!),
       home: WallClockView(
         settings: settings,
-        now: () => start.add(tester.binding.clock.now().difference(testStart)),
+        now: currentTime,
         fetchPrayerTimes: fetch ?? () async => result(),
       ),
     ));
@@ -191,10 +197,11 @@ void main() {
         fetches++;
         return isOnline
             ? result()
-            : result(daysOld: -1, times: {for (String id in sampleTimes.keys) id: ("No Internet", "No Internet")});
+            : result(timeStampDiff: -1, times: {for (String id in sampleTimes.keys) id: ("No Internet", "No Internet")});
       });
       expect(find.text("Fajr"), findsOneWidget);
       expect(find.text("–"), findsNWidgets(14));
+      expect(find.text("No prayer times. Connect to the internet."), findsOneWidget);
 
       isOnline = true;
       await tester.pump(const Duration(minutes: 14));
@@ -223,23 +230,23 @@ void main() {
       await tester.pump();
       expect(fetches, 2);
       expect(find.text("07:05"), findsOneWidget);
-      expect(find.textContaining("1 days old"), findsOneWidget);
+      expect(find.text("Times from Dec 29. Connect to the internet."), findsOneWidget);
 
       isOnline = true;
       await tester.pump(const Duration(minutes: 16));
       await tester.pump();
       expect(fetches, 3);
-      expect(find.textContaining("days old"), findsNothing);
+      expect(find.textContaining("Connect"), findsNothing);
     });
 
     testWidgets("the saved times for a new day are retried without a warning", (tester) async {
       int fetches = 0;
       await pumpClock(tester, start: DateTime(2026, 12, 29, 12), fetch: () async {
         fetches++;
-        return {...result(daysOld: 1), "daysOld": 0};
+        return result(timeStampDiff: 1);
       });
       expect(find.text("07:05"), findsOneWidget);
-      expect(find.textContaining("days old"), findsNothing);
+      expect(find.textContaining("Connect"), findsNothing);
       await tester.pump(const Duration(minutes: 15));
       expect(fetches, 2);
     });
@@ -273,7 +280,7 @@ void main() {
                 size: size,
                 locale: locale,
                 settings: WallClockSettings(size: clockSize, timeFormat: WallClockTimeFormat.h12),
-                fetch: () async => result(daysOld: 3),
+                fetch: () async => result(day: DateTime(2026, 12, 26)),
                 media: (data) => data.copyWith(padding: padding, textScaler: const TextScaler.linear(2)));
             expect(tester.takeException(), isNull, reason: reason);
 
@@ -304,6 +311,66 @@ void main() {
     }
   });
 
+  testWidgets("the iftar countdown and the warning fit with every choice", (tester) async {
+    for (Size size in const [Size(740, 360), Size(1480, 924), Size(640, 300), Size(900, 220)]) {
+      for (Locale locale in AppLocalizations.supportedLocales) {
+        AppLocalizations l10n = await AppLocalizations.delegate.load(locale);
+        for (WallClockSize clockSize in WallClockSize.values) {
+          for (WallClockMoonSize moonSize in const [WallClockMoonSize.small, WallClockMoonSize.extraLarge]) {
+            for (WallClockSkyPosition position in WallClockSkyPosition.values) {
+              for (WallClockSide side in const [WallClockSide.left, WallClockSide.right]) {
+                for (bool showIqamah in const [true, false]) {
+                  String reason = "$size $locale $clockSize $moonSize $position $side $showIqamah";
+                  await pumpClock(tester,
+                      start: DateTime(2026, 12, 29, 13, 5),
+                      size: size,
+                      locale: locale,
+                      settings: WallClockSettings(
+                          size: clockSize, moonSize: moonSize, skyPosition: position, side: side, showIqamah: showIqamah,
+                          clockTextColor: WallClockTextColor.gold, iftarCountdown: IftarCountdown.always),
+                      fetch: () async => {...result(), "isOtherMethod": true}); // The longest text
+                  await tester.pump();
+                  expect(tester.takeException(), isNull, reason: reason);
+
+                  Finder iftar = find.text(IftarCountdown.format(l10n, 240));
+                  expect(tester.widget<Text>(iftar).style!.color, WallClockTextColor.gold.color);
+                  Finder warning = find.text(l10n.timesOfOtherMethod);
+                  Rect screen = Offset.zero & size;
+                  for (Finder text in [iftar, warning]) {
+                    Rect rect = tester.getRect(text);
+                    expect(screen.intersect(rect), rect, reason: reason);
+                  }
+                  expect(tester.getRect(iftar).top, greaterThan(tester.getRect(find.byType(FlipCard).first).bottom), reason: reason);
+                  expect(tester.getRect(iftar).overlaps(tester.getRect(warning)), isFalse, reason: reason);
+                  await tester.pumpWidget(const SizedBox());
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  testWidgets("the iftar countdown comes at Fajr and goes at Maghrib by itself", (tester) async {
+    Finder iftar = find.textContaining("Iftar");
+    // 3 Ramadan 1448
+    await pumpClock(tester, start: DateTime(2027, 2, 10, 7, 3, 30));
+    expect(iftar, findsNothing);
+    await tester.pump(const Duration(minutes: 1));
+    expect(iftar, findsNothing);
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.text("Iftar in 10 h 0 m"), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.text("Iftar in 9 h 59 m"), findsOneWidget);
+
+    await pumpClock(tester, start: DateTime(2027, 2, 10, 17, 3, 30));
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.text("Iftar in 1 m"), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1));
+    expect(iftar, findsNothing);
+  });
+
   testWidgets("a tablet shows bigger cards, the size setting scales them", (tester) async {
     Future<double> cardWidth(Size size, WallClockSize clockSize) async {
       await pumpClock(tester,
@@ -332,7 +399,7 @@ void main() {
             size: size,
             locale: locale,
             settings: const WallClockSettings(timeFormat: WallClockTimeFormat.h24, showIqamah: false),
-            fetch: () async => result(daysOld: 3));
+            fetch: () async => result(day: DateTime(2026, 12, 26)));
         expect(find.text(iqamah), findsNothing);
         expect(tester.getSize(fajr).height, greaterThan(height * 1.2));
         expect(tester.takeException(), isNull, reason: "$size $locale");

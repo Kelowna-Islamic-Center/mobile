@@ -13,7 +13,8 @@ class PrayerController {
   // Get saved prayer times, updated from the server first if necessary. The result has:
   // "data" and "dataForNextDay": the prayers of today and tomorrow, or as close as possible when offline
   // "timeStampDiff": days since the last update, 0 if there is nothing to update and -1 if unknown
-  // "daysOld": days between today and the day that "data" is for
+  // "day": the day that "data" is for, null if unknown
+  // "isOtherMethod": whether they were calculated with another method than the chosen one
   static Future<Map<String, dynamic>> fetchPrayerTimes({DateTime Function() now = KelownaTimezone.now}) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.reload(); // A background task may have updated them
@@ -40,7 +41,8 @@ class PrayerController {
       ];
       return {
         "timeStampDiff": -1,
-        "daysOld": 0,
+        "day": null,
+        "isOtherMethod": false,
         "data": noInternetList,
         "dataForNextDay": noInternetList
       };
@@ -56,7 +58,9 @@ class PrayerController {
 
     return {
       "timeStampDiff": timeStampDiff == 0 && isOtherMethod ? -1 : timeStampDiff,
-      "daysOld": timeStampDiff > 0 ? timeStampDiff - 1 : 0,
+      // Of the times for the next day, unless they were saved today
+      "day": savedDay == null || timeStampDiff == 0 ? savedDay : DateTime(savedDay.year, savedDay.month, savedDay.day + 1),
+      "isOtherMethod": isOtherMethod,
       "data": days.today,
       "dataForNextDay": days.nextDay
     };
@@ -78,8 +82,7 @@ class PrayerController {
   }
 
   // Calculate closest prayer time (responsible for highlighting the next prayer time)
-  static Map<String, int> getActivePrayer(List<PrayerItem> timeList) {
-    DateTime now = KelownaTimezone.now();
+  static Map<String, int> getActivePrayer(List<PrayerItem> timeList, DateTime now) {
     int nowTotalMinutes =
         now.hour * 60 + now.minute; // Current time in minutes
 

@@ -6,7 +6,9 @@ import "package:flutter/material.dart";
 import "package:intl/intl.dart" show DateFormat;
 
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
+import "package:kelowna_islamic_center/sections/prayer/iftar_countdown.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_controller.dart";
+import "package:kelowna_islamic_center/sections/prayer/times_warning.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/flip_card.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/moon_phase.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_prayer_times.dart";
@@ -47,6 +49,8 @@ class WallClockView extends StatefulWidget {
 
 class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserver {
   static const Duration _retryInterval = Duration(minutes: 15);
+  // Height of the line below the clock, with the space between them
+  static const double _iftarUnits = 5;
 
   Timer? _timer;
 
@@ -57,8 +61,9 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
   bool _isFlipAllowed = false;
 
   Map<String, PrayerMinutes> _prayerTimes = const {};
-  DateTime? _prayerTimesDay;
-  int _daysOld = 0;
+  // The last one with usable times
+  Map<String, dynamic>? _result;
+  TimesWarning? _warning;
   int _requestCount = 0;
   bool _isRetryNeeded = true; // Until a request returns up to date times
   late DateTime _lastRequest;
@@ -144,12 +149,11 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
     _lastRequest = widget.now();
 
     Map<String, PrayerMinutes> times = const {};
-    int daysOld = 0;
+    Map<String, dynamic>? result;
     bool isUpToDate = false;
     try {
-      Map<String, dynamic> result = await widget.fetchPrayerTimes();
+      result = await widget.fetchPrayerTimes();
       times = WallClockPrayerTimes.fromItems(result["data"]);
-      daysOld = result["daysOld"];
       isUpToDate = times.isNotEmpty && result["timeStampDiff"] == 0;
     } catch (_) {
       // Handled like missing times below
@@ -161,14 +165,13 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
     }
 
     _isRetryNeeded = !isUpToDate;
-    DateTime today = _dayOf(widget.now());
     setState(() {
       if (times.isNotEmpty) {
         _prayerTimes = times;
-        _prayerTimesDay = today.subtract(Duration(days: daysOld));
+        _result = result;
       }
-      // The last good times stay, but get older
-      _daysOld = _prayerTimesDay == null ? 0 : today.difference(_prayerTimesDay!).inDays;
+      // The last good times stay, but may be those of an earlier day by now
+      _warning = TimesWarning.check(_result, widget.now());
     });
   }
 
@@ -276,6 +279,19 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
             ]))));
   }
 
+  Widget _buildIftar(int minutes, {required double unit}) => Container(
+      height: unit * _iftarUnits,
+      padding: EdgeInsets.only(top: unit * 1.4),
+      child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(IftarCountdown.format(AppLocalizations.of(context)!, minutes),
+              maxLines: 1,
+              style: TextStyle(
+                  fontSize: unit * 2.6,
+                  color: widget.settings.clockTextColor.color,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()]))));
+
   Widget _buildContent(BuildContext context, BoxConstraints constraints) {
     DateTime now = _time.value;
     double width = constraints.maxWidth;
@@ -292,6 +308,13 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
     // The cards keep their shape, so either the width or the height limits them
     double fit = min((width * 0.75 - margin * 2) / (unit * (FlipCard.widthUnits * 2 + 2)),
         (height - margin * 2) / (unit * FlipCard.heightUnits));
+    double scale = fit * widget.settings.size.scale;
+
+    int? iftar = widget.settings.iftarCountdown.getMinutesLeft(_prayerTimes, now, hijriCorrection: widget.settings.hijriCorrection);
+    if (iftar != null) {
+      // Only a clock that would fill the height gets smaller for it
+      scale = min(scale, ((height - margin * 2) / unit - _iftarUnits) / FlipCard.heightUnits);
+    }
 
     bool isOnLeft = widget.settings.side.resolve(Directionality.of(context)) == WallClockSide.left;
 
@@ -307,7 +330,7 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
                   times: _prayerTimes,
                   nextPrayerId: WallClockPrayerTimes.findNextPrayer(_prayerTimes, now),
                   is24Hour: is24Hour,
-                  daysOld: _daysOld,
+                  warning: _warning?.getText(AppLocalizations.of(context)!),
                   unit: unit,
                   showIqamah: widget.settings.showIqamah,
                   moonPhase: widget.settings.showMoon ? MoonPhase.at(now) : null,
@@ -327,10 +350,10 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
                   onAlertChanged: widget.onAlertChanged)),
           Expanded(
               child: Center(
-                  child: _buildClock(now,
-                      is24Hour: is24Hour,
-                      unit: unit,
-                      scale: fit * widget.settings.size.scale))),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _buildClock(now, is24Hour: is24Hour, unit: unit, scale: scale),
+            if (iftar != null) _buildIftar(iftar, unit: unit),
+          ]))),
         ]));
   }
 
