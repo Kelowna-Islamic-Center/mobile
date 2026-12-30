@@ -157,8 +157,8 @@ class _HomeScreenState extends State<HomeScreenView> {
 
 enum _WallClockPanelType { clock, nextPrayer, prayerTimes, sky }
 
-// The wall clock without the phone's bars. A tap on the clock changes its size, a long press shows more choices for it.
-// A tap on the moon, the next prayer or the title above the times shows the choices for it.
+// The wall clock without the phone's bars. A tap on the clock, the moon, the next prayer
+// or the title above the times shows the choices for it.
 // A tap anywhere else shows a menu to get to the other tabs.
 class WallClockScreen extends StatefulWidget {
   final WallClockSettings settings;
@@ -276,11 +276,6 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
     }
   }
 
-  void _changeSize() {
-    List<WallClockSize> sizes = WallClockSize.values;
-    _changeSetting(WallClockSettings.sizeKey, sizes[(widget.settings.size.index + 1) % sizes.length].name);
-  }
-
   Widget _buildPanel(AppLocalizations l10n, _WallClockPanelType type) => WallClockPanel(
         title: switch (type) {
           _WallClockPanelType.clock => l10n.wallClockHeading,
@@ -370,8 +365,7 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
               settings: widget.settings,
               // The alert icons come and go with the menu, using one keeps both a little longer
               onAlertChanged: isMenuVisible ? () => _setMenuVisible(true) : null,
-              onClockTap: _changeSize,
-              onClockOptions: () => _setPanel(_WallClockPanelType.clock),
+              onClockTap: () => _setPanel(_WallClockPanelType.clock),
               onSkyTap: () => _setPanel(_WallClockPanelType.sky),
               onNextPrayerTap: () => _setPanel(_WallClockPanelType.nextPrayer),
               onTitleTap: () => _setPanel(_WallClockPanelType.prayerTimes),

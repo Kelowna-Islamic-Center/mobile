@@ -379,35 +379,29 @@ void main() {
     Finder nextPrayer(WidgetTester tester) =>
         title(const {"fajr": "Fajr", "duhr": "Duhr", "jumuah": "Jumuah"}[tester.widget<WallClockPrayerTimes>(find.byType(WallClockPrayerTimes)).nextPrayerId]!);
 
-    testWidgets("on the clock changes its size", (tester) async {
-      await pumpApp(tester, size: tablet);
-      double width = tester.getSize(find.byType(FlipCard).first).width;
-      for (WallClockSize size in const [WallClockSize.large, WallClockSize.small, WallClockSize.medium]) {
-        await tester.tap(find.byType(FlipCard).last);
-        await settle(tester);
-        expect((await saved()).size, size);
-        expect(tester.getSize(find.byType(FlipCard).first).width, moreOrLessEquals(width * size.scale / WallClockSize.medium.scale, epsilon: 0.1));
-        expectNoMenu(tester);
-      }
-    });
-
-    testWidgets("that is long, or on the icon of the menu, shows the choices for the clock", (tester) async {
+    testWidgets("on the clock shows its size and colors", (tester) async {
       await pumpApp(tester, size: tablet);
       FlipCard card() => tester.widget<FlipCard>(find.byType(FlipCard).first);
       expect(card().color, const Color(0xFF232323));
-      expect(find.byTooltip("Clock options"), findsNothing);
-      await tester.tapAt(const Offset(900, 900));
-      await settle(tester);
-      await tester.tap(find.byTooltip("Clock options"));
-      await settle(tester);
-      expect(find.byType(WallClockPanel), findsOneWidget);
-      await tester.tapAt(const Offset(5, 5));
-      await settle(tester);
+      double width = card().width;
 
-      await tester.longPress(find.byType(FlipCard).first);
+      await tester.tap(find.byType(FlipCard).last);
       await settle(tester);
       expect(find.byType(WallClockPanel), findsOneWidget);
+      expectNoMenu(tester);
+      // Only a choice changes something
       expect((await saved()).size, WallClockSize.medium);
+      for ((String, WallClockSize) option in const [
+        ("Large", WallClockSize.large),
+        ("Small", WallClockSize.small),
+        ("Medium", WallClockSize.medium),
+      ]) {
+        await tester.tap(find.text(option.$1));
+        await settle(tester);
+        expect((await saved()).size, option.$2);
+        expect(card().width, moreOrLessEquals(width * option.$2.scale / WallClockSize.medium.scale, epsilon: 0.1));
+      }
+
       Finder choices(int index) => find.byWidgetPredicate((widget) => widget is WallClockColorChoices).at(index);
       Finder color(int index, String name) => find.descendant(of: choices(index), matching: find.byTooltip(name));
       await tester.tap(color(0, "Gold"));

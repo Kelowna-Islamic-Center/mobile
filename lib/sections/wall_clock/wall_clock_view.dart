@@ -21,8 +21,6 @@ class WallClockView extends StatefulWidget {
   final VoidCallback? onAlertChanged;
   // Taps on the parts of the clock, all others go on to the screen behind
   final VoidCallback? onClockTap;
-  // Also with an icon that comes with the menu
-  final VoidCallback? onClockOptions;
   final VoidCallback? onTitleTap;
   final VoidCallback? onNextPrayerTap;
   final VoidCallback? onSkyTap;
@@ -36,7 +34,6 @@ class WallClockView extends StatefulWidget {
     required this.settings,
     this.onAlertChanged,
     this.onClockTap,
-    this.onClockOptions,
     this.onTitleTap,
     this.onNextPrayerTap,
     this.onSkyTap,
@@ -245,12 +242,9 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
         button: widget.onClockTap != null ? true : null,
         onTap: widget.onClockTap,
         onTapHint: widget.onClockTap != null ? AppLocalizations.of(context)!.wallClockChange : null,
-        onLongPress: widget.onClockOptions,
-        onLongPressHint: widget.onClockOptions != null ? AppLocalizations.of(context)!.wallClockOptions : null,
         child: GestureDetector(
           behavior: widget.onClockTap != null ? HitTestBehavior.opaque : null,
           onTap: widget.onClockTap,
-          onLongPress: widget.onClockOptions,
           // The hour is on the left in every language
           child: Directionality(
             textDirection: TextDirection.ltr,
@@ -332,27 +326,11 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
                   onSkyTap: widget.onSkyTap,
                   onAlertChanged: widget.onAlertChanged)),
           Expanded(
-              child: Stack(children: [
-            Center(
-                child: _buildClock(now,
-                    is24Hour: is24Hour,
-                    unit: unit,
-                    scale: fit * widget.settings.size.scale)),
-            // In the corner of the screen
-            if (widget.onAlertChanged != null && widget.onClockOptions != null)
-              Positioned(
-                  top: 4,
-                  left: isOnLeft ? null : 4,
-                  right: isOnLeft ? 4 : null,
-                  child: Material(
-                      color: const Color(0xCC101A12),
-                      shape: const CircleBorder(),
-                      child: IconButton(
-                          tooltip: AppLocalizations.of(context)!.wallClockOptions,
-                          onPressed: widget.onClockOptions,
-                          color: Colors.white,
-                          icon: const Icon(Icons.tune_rounded)))),
-          ])),
+              child: Center(
+                  child: _buildClock(now,
+                      is24Hour: is24Hour,
+                      unit: unit,
+                      scale: fit * widget.settings.size.scale))),
         ]));
   }
 
