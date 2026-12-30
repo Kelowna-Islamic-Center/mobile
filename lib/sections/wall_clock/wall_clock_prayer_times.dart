@@ -39,6 +39,8 @@ class WallClockPrayerTimes extends StatelessWidget {
   final bool isOnLeft;
   final WallClockAccent accent;
   final WallClockTextColor textColor;
+  // In percent
+  final int transparency;
   final VoidCallback? onTitleTap;
   final VoidCallback? onNextPrayerTap;
   final VoidCallback? onSkyTap;
@@ -60,6 +62,7 @@ class WallClockPrayerTimes extends StatelessWidget {
     this.isOnLeft = true,
     this.accent = WallClockAccent.green,
     this.textColor = WallClockTextColor.gray,
+    this.transparency = 0,
     this.onTitleTap,
     this.onNextPrayerTap,
     this.onSkyTap,
@@ -178,8 +181,17 @@ class WallClockPrayerTimes extends StatelessWidget {
         if (showIqamah) _buildCell(iqamah, flex: 4, textDirection: timeDirection),
       ]));
 
+  // The largest moon gets some of the space between the prayers
+  bool get _isCompact => moonSize == WallClockMoonSize.extraLarge && (moonPhase != null || hijriDate != null);
+
+  // Height of a prayer's text when its icons are below it, a bit more than the text without the iqamah needs
+  double get _lineHeight => unit * (_isCompact ? 2.55 : 3);
+
   // Height a prayer needs to have its icons on a second line
-  double get _twoLineHeight => unit * 3 + 40;
+  double get _twoLineHeight => _lineHeight + 40;
+
+  // The least that a prayer gets without the icons
+  double get _rowHeight => unit * (_isCompact ? 2.9 : 3.4);
 
   // The icons go below the times, or in their place where the row is too low for a second line
   Widget _addAlertIcons(String id, String name, Widget row) => LayoutBuilder(builder: (context, constraints) {
@@ -189,7 +201,7 @@ class WallClockPrayerTimes extends StatelessWidget {
           prayerId: id,
           color: DefaultTextStyle.of(context).style.color,
           iconSize: iconSize,
-          height: min(hasSecondLine ? constraints.maxHeight - unit * 3 : constraints.maxHeight, max(48, iconSize + 16)),
+          height: min(hasSecondLine ? constraints.maxHeight - _lineHeight : constraints.maxHeight, max(48, iconSize + 16)),
           onChanged: onAlertChanged,
         );
 
@@ -199,6 +211,8 @@ class WallClockPrayerTimes extends StatelessWidget {
                 padding: EdgeInsetsDirectional.only(start: unit * 0.8),
                 child: Row(children: [_buildCell(name, flex: 5), icons]));
       });
+
+  double get _opacity => 1 - transparency / 100;
 
   Widget _buildPrayer(AppLocalizations l10n, String id) {
     bool isNext = id == nextPrayerId;
@@ -217,17 +231,19 @@ class WallClockPrayerTimes extends StatelessWidget {
     }
 
     return Expanded(
-        child: !isNext
-            ? DefaultTextStyle.merge(style: TextStyle(color: textColor.color), child: row)
-            : GestureDetector(
-                // Over the whole row. The icons are in front, and have their own.
-                behavior: onTap != null ? HitTestBehavior.opaque : null,
-                excludeFromSemantics: true,
-                onTap: onTap,
-                child: DecoratedBox(
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(unit * 0.8), gradient: accent.gradient),
-                    child: DefaultTextStyle.merge(
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold), child: row))));
+        child: Opacity(
+            opacity: _opacity,
+            child: !isNext
+                ? DefaultTextStyle.merge(style: TextStyle(color: textColor.color), child: row)
+                : GestureDetector(
+                    // Over the whole row. The icons are in front, and have their own.
+                    behavior: onTap != null ? HitTestBehavior.opaque : null,
+                    excludeFromSemantics: true,
+                    onTap: onTap,
+                    child: DecoratedBox(
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(unit * 0.8), gradient: accent.gradient),
+                        child: DefaultTextStyle.merge(
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold), child: row)))));
   }
 
   // What the prayers can spare for the moon and the date
@@ -237,7 +253,7 @@ class WallClockPrayerTimes extends StatelessWidget {
     // Always leaves room for the icons on a large tablet, so that the moon doesn't change its size when they appear.
     // Smaller screens only do so while the icons are shown. One more than needed, against rounding.
     double spareHeight = prayersHeight - (_twoLineHeight + 1) * prayerIds.length;
-    return spareHeight >= unit * 14 || onAlertChanged != null ? spareHeight : prayersHeight - unit * 3.4 * prayerIds.length;
+    return spareHeight >= unit * (_isCompact ? 18 : 14) || onAlertChanged != null ? spareHeight : prayersHeight - _rowHeight * prayerIds.length;
   }
 
   // "Athan" and "Iqamah". Can be tapped up to the edge of the screen, or up to the moon.
@@ -245,13 +261,15 @@ class WallClockPrayerTimes extends StatelessWidget {
       hint: l10n.wallClockChange,
       child: Padding(
           padding: EdgeInsets.only(top: top, bottom: unit * 0.6),
-          child: DefaultTextStyle.merge(
-              style: style,
-              child: _buildRow("", l10n.athan, l10n.wallClockIqamah,
-                  // Comes with the menu, as a sign that there is more behind the title
-                  leading: onTitleTap != null && onAlertChanged != null
-                      ? Icon(Icons.tune_rounded, size: unit * 1.45, color: style.color)
-                      : null))));
+          child: Opacity(
+              opacity: _opacity,
+              child: DefaultTextStyle.merge(
+                  style: style,
+                  child: _buildRow("", l10n.athan, l10n.wallClockIqamah,
+                      // Comes with the menu, as a sign that there is more behind the title
+                      leading: onTitleTap != null && onAlertChanged != null
+                          ? Icon(Icons.tune_rounded, size: unit * 1.45, color: style.color)
+                          : null)))));
 
   @override
   Widget build(BuildContext context) {

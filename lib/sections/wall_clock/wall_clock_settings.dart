@@ -1,3 +1,5 @@
+import "dart:math";
+
 import "package:flutter/painting.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
@@ -29,25 +31,36 @@ enum WallClockSide {
 // Place of the moon and the Hijri date, from the prayer times
 enum WallClockSkyPosition { above, below }
 
-// Shrinks further where there is no room for it
+// Of the moon and the Hijri date. The moon shrinks further where there is no room for it.
 enum WallClockMoonSize {
-  small(5.5),
-  medium(7.5),
-  large(10.5);
+  small(5.5, textScale: 0.8),
+  medium(7.5, textScale: 0.9),
+  large(10.5, textScale: 1),
+  extraLarge(13.1, textScale: 1.25);
 
-  // In percent of the screen's width
+  // Of the moon, in percent of the screen's width
   final double units;
+  final double textScale;
 
-  const WallClockMoonSize(this.units);
+  const WallClockMoonSize(this.units, {required this.textScale});
 }
 
 // Color of the next prayer. All are dark enough for white text.
 enum WallClockAccent {
   green(Color(0xFF14803C), Color(0xFF067A6F)),
+  teal(Color(0xFF0F766E), Color(0xFF155E75)),
+  skyBlue(Color(0xFF0369A1), Color(0xFF0E7490)),
   blue(Color(0xFF1D4ED8), Color(0xFF0369A1)),
+  navy(Color(0xFF1E3A8A), Color(0xFF1E40AF)),
+  indigo(Color(0xFF4338CA), Color(0xFF3730A3)),
   purple(Color(0xFF6D28D9), Color(0xFF86198F)),
+  pink(Color(0xFFBE185D), Color(0xFFA21CAF)),
   red(Color(0xFFB91C1C), Color(0xFF9D174D)),
+  maroon(Color(0xFF7F1D1D), Color(0xFF881337)),
   orange(Color(0xFFB45309), Color(0xFF9A3412)),
+  gold(Color(0xFF8A6508), Color(0xFF854D0E)),
+  brown(Color(0xFF78350F), Color(0xFF5B3A1E)),
+  olive(Color(0xFF4D7C0F), Color(0xFF3F6212)),
   gray(Color(0xFF4B5563), Color(0xFF374151));
 
   final Color from;
@@ -58,14 +71,22 @@ enum WallClockAccent {
   LinearGradient get gradient => LinearGradient(colors: [from, to]);
 }
 
-// Color of the prayer times, except for the next prayer. All are light enough for a dark background.
+// Color of the prayer times, except for the next prayer, and of the clock. All are light enough for a dark background.
 enum WallClockTextColor {
   gray(Color(0xFFD6D6D6)),
   white(Color(0xFFFFFFFF)),
+  cream(Color(0xFFFEF3C7)),
   yellow(Color(0xFFFCD34D)),
-  green(Color(0xFF86EFAC)),
+  gold(Color(0xFFE5B94E)),
+  orange(Color(0xFFFDBA74)),
+  coral(Color(0xFFFCA5A5)),
+  pink(Color(0xFFF9A8D4)),
+  lavender(Color(0xFFC4B5FD)),
   blue(Color(0xFF93C5FD)),
-  orange(Color(0xFFFDBA74));
+  skyBlue(Color(0xFF7DD3FC)),
+  turquoise(Color(0xFF5EEAD4)),
+  green(Color(0xFF86EFAC)),
+  lime(Color(0xFFBEF264));
 
   final Color color;
 
@@ -73,6 +94,31 @@ enum WallClockTextColor {
 
   // For the title above the times
   Color get dimmed => Color.lerp(const Color(0xFF000000), color, 0.76)!;
+
+  // The digits of the clock are much larger than any other text, so they look brighter
+  Color get forDigits => Color.lerp(const Color(0xFF000000), color, 0.94)!;
+}
+
+// Background of the flip clock's cards. All are dark enough for each of the text colors.
+enum WallClockCardColor {
+  gray(Color(0xFF232323)),
+  black(Color(0xFF080808)),
+  slate(Color(0xFF1E293B)),
+  navy(Color(0xFF172554)),
+  blue(Color(0xFF1E3A8A)),
+  indigo(Color(0xFF312E81)),
+  purple(Color(0xFF3B0764)),
+  pink(Color(0xFF500724)),
+  red(Color(0xFF7F1D1D)),
+  maroon(Color(0xFF450A0A)),
+  brown(Color(0xFF3B2314)),
+  olive(Color(0xFF2F3E12)),
+  green(Color(0xFF0F4526)),
+  teal(Color(0xFF0F4240));
+
+  final Color color;
+
+  const WallClockCardColor(this.color);
 }
 
 // The user's choices for the wall clock, an alternative design for the prayer screen in landscape.
@@ -93,6 +139,14 @@ class WallClockSettings {
   static const String sideKey = "wallClockSide";
   static const String accentKey = "wallClockAccent";
   static const String textColorKey = "wallClockTextColor";
+  static const String timesTransparencyKey = "wallClockTimesTransparency";
+  static const String clockTextColorKey = "wallClockClockTextColor";
+  static const String cardColorKey = "wallClockCardColor";
+  static const String cardTransparencyKey = "wallClockCardTransparency";
+
+  // In percent. The prayer times can't disappear.
+  static const int maxTimesTransparency = 80;
+  static const int maxCardTransparency = 100;
 
   static const String standardDesign = "standard";
   static const String wallClockDesign = "wall_clock";
@@ -115,6 +169,11 @@ class WallClockSettings {
     sideKey: "start",
     accentKey: "green",
     textColorKey: "gray",
+    timesTransparencyKey: 0,
+    clockTextColorKey: "gray",
+    cardColorKey: "gray",
+    // Depends on the background until the user chooses one
+    cardTransparencyKey: -1,
   };
 
   final bool isEnabled;
@@ -135,6 +194,11 @@ class WallClockSettings {
   final WallClockSide side;
   final WallClockAccent accent;
   final WallClockTextColor textColor;
+  // In percent, see [cardTransparency] for the one of the cards
+  final int timesTransparency;
+  final WallClockTextColor clockTextColor;
+  final WallClockCardColor cardColor;
+  final int savedCardTransparency;
 
   const WallClockSettings({
     this.isEnabled = false,
@@ -153,7 +217,17 @@ class WallClockSettings {
     this.side = WallClockSide.start,
     this.accent = WallClockAccent.green,
     this.textColor = WallClockTextColor.gray,
+    this.timesTransparency = 0,
+    this.clockTextColor = WallClockTextColor.gray,
+    this.cardColor = WallClockCardColor.gray,
+    this.savedCardTransparency = -1,
   });
+
+  int get cardTransparency => resolveCardTransparency(savedCardTransparency, background);
+
+  // The picture shines through a little, unless the user decides otherwise
+  static int resolveCardTransparency(int saved, WallClockBackground background) =>
+      saved >= 0 ? min(saved, maxCardTransparency) : (background == WallClockBackground.black ? 0 : 20);
 
   factory WallClockSettings.fromPrefs(SharedPreferences prefs) => WallClockSettings(
         isEnabled: prefs.getString(designKey) == wallClockDesign,
@@ -172,5 +246,9 @@ class WallClockSettings {
         side: WallClockSide.values.asNameMap()[prefs.getString(sideKey)] ?? WallClockSide.start,
         accent: WallClockAccent.values.asNameMap()[prefs.getString(accentKey)] ?? WallClockAccent.green,
         textColor: WallClockTextColor.values.asNameMap()[prefs.getString(textColorKey)] ?? WallClockTextColor.gray,
+        timesTransparency: (prefs.getInt(timesTransparencyKey) ?? 0).clamp(0, maxTimesTransparency),
+        clockTextColor: WallClockTextColor.values.asNameMap()[prefs.getString(clockTextColorKey)] ?? WallClockTextColor.gray,
+        cardColor: WallClockCardColor.values.asNameMap()[prefs.getString(cardColorKey)] ?? WallClockCardColor.gray,
+        savedCardTransparency: prefs.getInt(cardTransparencyKey) ?? -1,
       );
 }

@@ -391,6 +391,39 @@ void main() {
       }
     });
 
+    testWidgets("that is long, or on the icon of the menu, shows the choices for the clock", (tester) async {
+      await pumpApp(tester, size: tablet);
+      FlipCard card() => tester.widget<FlipCard>(find.byType(FlipCard).first);
+      expect(card().color, const Color(0xFF232323));
+      expect(find.byTooltip("Clock options"), findsNothing);
+      await tester.tapAt(const Offset(900, 900));
+      await settle(tester);
+      await tester.tap(find.byTooltip("Clock options"));
+      await settle(tester);
+      expect(find.byType(WallClockPanel), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await settle(tester);
+
+      await tester.longPress(find.byType(FlipCard).first);
+      await settle(tester);
+      expect(find.byType(WallClockPanel), findsOneWidget);
+      expect((await saved()).size, WallClockSize.medium);
+      Finder choices(int index) => find.byWidgetPredicate((widget) => widget is WallClockColorChoices).at(index);
+      Finder color(int index, String name) => find.descendant(of: choices(index), matching: find.byTooltip(name));
+      await tester.tap(color(0, "Gold"));
+      await settle(tester);
+      await tester.tap(color(1, "Navy"));
+      await settle(tester);
+      // From 0% to the middle
+      await tester.tapAt(tester.getCenter(find.byType(Slider)));
+      await settle(tester);
+      expect(((await saved()).clockTextColor, (await saved()).cardColor, (await saved()).cardTransparency),
+          (WallClockTextColor.gold, WallClockCardColor.navy, 50));
+      expect(card().color, isSameColorAs(WallClockCardColor.navy.color.withValues(alpha: 0.5)));
+      expect(card().textColor, WallClockTextColor.gold.forDigits);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets("on the moon shows its place and size", (tester) async {
       await pumpApp(tester, size: tablet);
       Finder moon = find.byType(MoonPicture);
@@ -408,15 +441,25 @@ void main() {
       expect(tester.getSize(moon).height, size);
 
       List<double> sizes = [];
-      for (String name in const ["Small", "Medium", "Large"]) {
-        await tester.tap(find.text(name));
+      List<double> dates = [];
+      Finder date = find.descendant(of: find.byType(WallClockPrayerTimes), matching: find.textContaining(RegExp(r" 14\d\d$")));
+      for ((String, WallClockMoonSize) option in const [
+        ("Small", WallClockMoonSize.small),
+        ("Medium", WallClockMoonSize.medium),
+        ("Large", WallClockMoonSize.large),
+        ("Extra large", WallClockMoonSize.extraLarge),
+      ]) {
+        await tester.tap(find.text(option.$1));
         await settle(tester);
-        expect((await saved()).moonSize.name, name.toLowerCase());
+        expect((await saved()).moonSize, option.$2);
         sizes.add(tester.getSize(moon).height);
+        dates.add(tester.widget<Text>(date).style!.fontSize!);
       }
       expect(sizes[1], greaterThan(sizes[0] * 1.2));
       expect(sizes[2], greaterThan(sizes[1] * 1.2));
       expect(sizes[2], size);
+      expect(sizes[3] / sizes[2], inInclusiveRange(1.2, 1.3));
+      expect(dates[3] / dates[2], moreOrLessEquals(1.25));
 
       await tester.tap(find.text("Below"));
       await settle(tester);
@@ -470,7 +513,14 @@ void main() {
           Finder option(String text) => find.descendant(of: find.byType(WallClockPanel), matching: find.text(text));
           await choose(option(isArabic ? l10n.wallClockSideLeft : l10n.wallClockSideRight));
           expect(times(tester).center.dx > size.width / 2, !isArabic);
-          await choose(find.byTooltip(l10n.colorYellow));
+          await choose(find.byTooltip(l10n.colorName("yellow")));
+          await tester.ensureVisible(find.byType(Slider));
+          await settle(tester);
+          await tester.tapAt(tester.getCenter(find.byType(Slider)));
+          await settle(tester);
+          expect((await saved()).timesTransparency, 40);
+          Finder opacity = find.ancestor(of: title(l10n.asr.split(" - ").first), matching: find.byType(Opacity));
+          expect(tester.widget<Opacity>(opacity.first).opacity, moreOrLessEquals(0.6));
           await choose(option(l10n.wallClockShowIqamah));
           await choose(option(l10n.wallClockShowMoon));
           await choose(option(l10n.wallClockShowHijriDate));
@@ -511,7 +561,7 @@ void main() {
           !node.isMergedIntoParent && node.getSemanticsData().hasAction(SemanticsAction.tap) && node.getSemanticsData().label.contains(label)));
       tapPart(RegExp(r" 14\d\d$"));
       await settle(tester);
-      expect(find.text("Moon size"), findsOneWidget);
+      expect(find.text("Moon and Hijri date size"), findsOneWidget);
       tester.semantics.tap(find.semantics.byPredicate((node) => node.tooltip == "Close"));
       await settle(tester);
       expect(find.byType(WallClockPanel), findsNothing);
@@ -521,6 +571,24 @@ void main() {
       semantics.dispose();
     });
 
+    test("every color has a name in both languages, and there are many", () async {
+      expect([WallClockAccent.values.length, WallClockTextColor.values.length, WallClockCardColor.values.length], everyElement(greaterThan(12)));
+      for (Locale locale in AppLocalizations.supportedLocales) {
+        AppLocalizations l10n = await AppLocalizations.delegate.load(locale);
+        for (List<Enum> colors in const [WallClockAccent.values, WallClockTextColor.values, WallClockCardColor.values]) {
+          Set<String> names = {for (Enum color in colors) l10n.colorName(color.name)};
+          expect(names, hasLength(colors.length));
+          expect(names, isNot(contains("")));
+        }
+      }
+    });
+
+    test("the cards are only transparent on a picture until the user chooses", () {
+      expect(const WallClockSettings().cardTransparency, 0);
+      expect(const WallClockSettings(background: WallClockBackground.image).cardTransparency, 20);
+      expect(const WallClockSettings(background: WallClockBackground.image, savedCardTransparency: 0).cardTransparency, 0);
+    });
+
     test("every color is easy to read", () {
       double contrast(Color light, Color dark) => (light.computeLuminance() + 0.05) / (dark.computeLuminance() + 0.05);
       for (WallClockAccent accent in WallClockAccent.values) {
@@ -528,9 +596,14 @@ void main() {
           expect(contrast(Colors.white, color), greaterThan(4.5), reason: accent.name);
         }
       }
+      Color dimmedPicture = const Color(0xFF555555);
       for (WallClockTextColor color in WallClockTextColor.values) {
+        for (WallClockCardColor card in WallClockCardColor.values) {
+          expect(contrast(color.forDigits, card.color), greaterThan(4.5), reason: "${color.name} ${card.name}");
+          expect(contrast(color.forDigits, Color.lerp(card.color, dimmedPicture, 0.5)!), greaterThan(3), reason: "${color.name} ${card.name}");
+        }
         // A white picture after it was dimmed, the text is large
-        expect(contrast(color.color, const Color(0xFF555555)), greaterThan(3), reason: color.name);
+        expect(contrast(color.color, dimmedPicture), greaterThan(3), reason: color.name);
         expect(contrast(color.dimmed, Colors.black), greaterThan(4.5), reason: color.name);
       }
     });
@@ -573,10 +646,12 @@ void main() {
   group("Settings", () {
     List<bool> rowsEnabled(WidgetTester tester) => [
           for (String title in [
-            "Wall clock background", "Clock size", "Time format", "Prayer times position", "Next prayer color",
-            "Prayer times text color", "Moon and Hijri date position", "Moon size", "Hijri date correction",
+            "Screen background", "Clock size", "Time format", "Prayer times position", "Next prayer color",
+            "Prayer times text color", "Moon and Hijri date position", "Moon and Hijri date size",
+            "Clock text color", "Clock background color", "Hijri date correction",
           ])
             tester.widget<ListTile>(find.widgetWithText(ListTile, title)).enabled,
+          for (Element tile in find.byType(TransparencyTile).evaluate()) (tile.widget as TransparencyTile).enabled,
           for (String title in ["Show seconds", "Show date and weekday", "Show iqamah times", "Show moon phase", "Show Hijri date"])
             tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title)).onChanged != null,
         ];
@@ -587,7 +662,7 @@ void main() {
 
       await openSection(tester, "Wall clock (landscape)");
       Future<void> choosePicture() async {
-        await tester.ensureVisible(find.text("Wall clock background"));
+        await tester.ensureVisible(find.text("Screen background"));
         await tester.tap(find.text(WallClockSettings.fromPrefs(prefs).imagePath.isEmpty ? "Black" : "My picture"));
         await tester.pumpAndSettle();
         await tester.tap(find.text("Choose a picture…").last);
@@ -665,7 +740,7 @@ void main() {
         expect(find.byType(ListTile).evaluate().length, greaterThan(rows + 2), reason: title);
         expect(tester.takeException(), isNull);
       }
-      expect(find.text("Moon size"), findsOneWidget);
+      expect(find.text("Moon and Hijri date size"), findsOneWidget);
     });
 
     testWidgets("fit on a narrow screen with large text", (tester) async {
@@ -680,7 +755,7 @@ void main() {
                   child: WallClockSettingsRows(settings: WallClockSettings.defaults, onChoosePicture: () {}, onChanged: (key, value) {}),
                 ),
               ));
-          expect(find.byType(DropdownButton<String>), findsNWidgets(10));
+          expect(find.byType(DropdownButton<String>), findsNWidgets(12));
           expect(tester.takeException(), isNull, reason: "$locale $textScale");
         }
       }

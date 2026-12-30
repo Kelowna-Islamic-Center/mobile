@@ -155,9 +155,9 @@ class _HomeScreenState extends State<HomeScreenView> {
   }
 }
 
-enum _WallClockPanelType { nextPrayer, prayerTimes, sky }
+enum _WallClockPanelType { clock, nextPrayer, prayerTimes, sky }
 
-// The wall clock without the phone's bars. A tap on the clock changes its size.
+// The wall clock without the phone's bars. A tap on the clock changes its size, a long press shows more choices for it.
 // A tap on the moon, the next prayer or the title above the times shows the choices for it.
 // A tap anywhere else shows a menu to get to the other tabs.
 class WallClockScreen extends StatefulWidget {
@@ -259,7 +259,11 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
   // Saves a choice made on the wall clock itself, the same one as on the settings page
   Future<void> _changeSetting(String key, dynamic value) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    await (value is bool ? prefs.setBool(key, value) : prefs.setString(key, value));
+    await switch (value) {
+      bool _ => prefs.setBool(key, value),
+      int _ => prefs.setInt(key, value),
+      _ => prefs.setString(key, value),
+    };
     if (!mounted) {
       return;
     }
@@ -279,19 +283,20 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
 
   Widget _buildPanel(AppLocalizations l10n, _WallClockPanelType type) => WallClockPanel(
         title: switch (type) {
+          _WallClockPanelType.clock => l10n.wallClockHeading,
           _WallClockPanelType.nextPrayer => l10n.wallClockAccent,
           _WallClockPanelType.prayerTimes => l10n.prayerTimes,
           _WallClockPanelType.sky => l10n.wallClockSky,
         },
         onClose: () => _setPanel(null),
         child: switch (type) {
+          _WallClockPanelType.clock => WallClockClockChoices(settings: widget.settings, onChanged: _changeSetting),
           _WallClockPanelType.nextPrayer => Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               child: WallClockColorChoices<WallClockAccent>(
                   selected: widget.settings.accent,
                   options: {
-                    for (WallClockAccent accent in WallClockAccent.values)
-                      accent: (name: getAccentName(l10n, accent), gradient: accent.gradient),
+                    for (WallClockAccent accent in WallClockAccent.values) accent: accent.gradient,
                   },
                   onSelected: (accent) {
                     _setPanel(null);
@@ -366,6 +371,7 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
               // The alert icons come and go with the menu, using one keeps both a little longer
               onAlertChanged: isMenuVisible ? () => _setMenuVisible(true) : null,
               onClockTap: _changeSize,
+              onClockOptions: () => _setPanel(_WallClockPanelType.clock),
               onSkyTap: () => _setPanel(_WallClockPanelType.sky),
               onNextPrayerTap: () => _setPanel(_WallClockPanelType.nextPrayer),
               onTitleTap: () => _setPanel(_WallClockPanelType.prayerTimes),

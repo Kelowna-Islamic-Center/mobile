@@ -111,11 +111,30 @@ void main() {
       expect(find.text("10 رمضان 1445"), findsOneWidget);
     });
 
+    testWidgets("the extra large size is larger on every screen", (tester) async {
+      for (Size size in const [Size(1480, 924), Size(1280, 800), Size(1024, 768), Size(915, 412), Size(740, 360)]) {
+        for (bool showIqamah in const [false, true]) {
+          List<double> sizes = [];
+          for (WallClockMoonSize moonSize in const [WallClockMoonSize.large, WallClockMoonSize.extraLarge]) {
+            await pumpClock(tester, size, settings: WallClockSettings(moonSize: moonSize, showIqamah: showIqamah));
+            sizes.add(tester.getSize(find.byType(MoonPicture)).width);
+          }
+          expect(sizes[1] / sizes[0], inInclusiveRange(1.15, 1.31), reason: "$size");
+        }
+      }
+    });
+
     testWidgets("the prayers and their icons keep enough room", (tester) async {
       for (Size size in const [Size(1480, 924), Size(915, 412), Size(740, 360), Size(640, 300), Size(900, 220)]) {
         for (bool showIcons in const [false, true]) {
           for (int daysOld in const [0, 3]) {
             await pumpClock(tester, size, showIcons: showIcons, daysOld: daysOld);
+            for (bool showIqamah in const [false, true]) {
+              await pumpClock(tester, size,
+                  settings: WallClockSettings(moonSize: WallClockMoonSize.extraLarge, showIqamah: showIqamah),
+                  showIcons: showIcons,
+                  daysOld: daysOld);
+            }
           }
         }
       }

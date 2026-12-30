@@ -59,11 +59,13 @@ class WallClockSky extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppLocalizations l10n = AppLocalizations.of(context)!;
+    double dateUnits = _dateUnits * moonSize.textScale;
+    double nameUnits = _nameUnits * moonSize.textScale;
     double available = maxHeight / unit - marginUnits;
-    bool showDate = hijriDate != null && available >= _dateUnits;
-    double moonSpace = available - (showDate ? _dateUnits : 0);
+    bool showDate = hijriDate != null && available >= dateUnits;
+    double moonSpace = available - (showDate ? dateUnits : 0);
     bool showMoon = moonPhase != null && moonSpace >= _minMoonUnits;
-    bool showName = showMoon && moonSpace >= _minMoonUnits + _nameUnits;
+    bool showName = showMoon && moonSpace >= _minMoonUnits + nameUnits;
     if (!showDate && !showMoon) {
       return const SizedBox();
     }
@@ -77,13 +79,13 @@ class WallClockSky extends StatelessWidget {
                 // Read out here, so that it isn't lost along with the text
                 label: moonPhase!.getName(l10n),
                 child: MoonPicture(
-                    phase: moonPhase!, size: unit * min(moonSize.units, moonSpace - (showName ? _nameUnits : 0)))),
+                    phase: moonPhase!, size: unit * min(moonSize.units, moonSpace - (showName ? nameUnits : 0)))),
           if (showDate)
             _buildText(l10n.hijriDate(hijriDate!.day.toString(), l10n.hijriMonth(hijriDate!.month.toString()), hijriDate!.year.toString()),
-                units: _dateUnits, fontUnits: 1.9, fontWeight: FontWeight.w600),
+                units: dateUnits, fontUnits: 1.9 * moonSize.textScale, fontWeight: FontWeight.w600),
           if (showName)
             ExcludeSemantics(
-                child: _buildText(moonPhase!.getName(l10n), units: _nameUnits, fontUnits: 1.35, color: const Color(0xFFA3A3A3))),
+                child: _buildText(moonPhase!.getName(l10n), units: nameUnits, fontUnits: 1.35 * moonSize.textScale, color: const Color(0xFFA3A3A3))),
         ])));
   }
 }

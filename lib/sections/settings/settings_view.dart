@@ -585,6 +585,8 @@ class SettingsDropdownTile<T> extends StatelessWidget {
   final Map<T, String> options;
   final ValueChanged<T> onChanged;
   final bool enabled;
+  // Shown before the names of colors
+  final Map<T, Gradient>? swatches;
 
   const SettingsDropdownTile({
     super.key,
@@ -595,6 +597,7 @@ class SettingsDropdownTile<T> extends StatelessWidget {
     required this.options,
     required this.onChanged,
     this.enabled = true,
+    this.swatches,
   });
 
   @override
@@ -619,7 +622,18 @@ class SettingsDropdownTile<T> extends StatelessWidget {
                   for (MapEntry<T, String> option in options.entries)
                     DropdownMenuItem<T>(
                       value: option.key,
-                      child: Text(option.value, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      child: swatches == null
+                          ? Text(option.value, maxLines: 1, overflow: TextOverflow.ellipsis)
+                          : Row(spacing: 8, children: [
+                              Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.grey),
+                                      gradient: swatches![option.key])),
+                              Flexible(child: Text(option.value, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                            ]),
                     ),
                 ],
                 onChanged: enabled ? (value) => onChanged(value as T) : null),
@@ -662,11 +676,31 @@ class WallClockSettingsRows extends StatelessWidget {
         onChanged: (value) => value == _choosePictureAction ? onChoosePicture() : onChanged(settingKey, value));
   }
 
+  Widget _buildColorTile<T extends Enum>(
+    AppLocalizations l10n, {
+    required String settingKey,
+    required IconData icon,
+    required String title,
+    required Map<T, Gradient> colors,
+    required bool enabled,
+  }) =>
+      SettingsDropdownTile<String>(
+          icon: icon,
+          title: title,
+          enabled: enabled,
+          selected: colors.keys.any((color) => color.name == settings[settingKey]) ? settings[settingKey] : WallClockSettings.defaults[settingKey],
+          options: {for (T color in colors.keys) color.name: l10n.colorName(color.name)},
+          swatches: {for (MapEntry<T, Gradient> color in colors.entries) color.key.name: color.value},
+          onChanged: (value) => onChanged(settingKey, value));
+
   @override
   Widget build(BuildContext context) {
     AppLocalizations l10n = AppLocalizations.of(context)!;
     bool isWallClock = settings[WallClockSettings.designKey] == WallClockSettings.wallClockDesign;
     bool hasSky = (settings[WallClockSettings.showMoonKey] ?? true) || (settings[WallClockSettings.showHijriDateKey] ?? true);
+    Map<WallClockTextColor, Gradient> textColors = {
+      for (WallClockTextColor color in WallClockTextColor.values) color: getPlainGradient(color.color),
+    };
     WallClockSide side = WallClockSide.values.asNameMap()[settings[WallClockSettings.sideKey]] ?? WallClockSide.start;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -706,6 +740,34 @@ class WallClockSettingsRows extends StatelessWidget {
           WallClockSize.medium.name: l10n.wallClockSizeMedium,
           WallClockSize.large.name: l10n.wallClockSizeLarge,
         },
+      ),
+
+      _buildColorTile<WallClockTextColor>(
+        l10n,
+        settingKey: WallClockSettings.clockTextColorKey,
+        icon: Icons.format_color_text_rounded,
+        title: l10n.wallClockClockTextColor,
+        enabled: isWallClock,
+        colors: textColors,
+      ),
+
+      _buildColorTile<WallClockCardColor>(
+        l10n,
+        settingKey: WallClockSettings.cardColorKey,
+        icon: Icons.format_color_fill_rounded,
+        title: l10n.wallClockCardColor,
+        enabled: isWallClock,
+        colors: {for (WallClockCardColor color in WallClockCardColor.values) color: getPlainGradient(color.color)},
+      ),
+
+      TransparencyTile(
+        leading: const Icon(Icons.opacity_rounded),
+        title: l10n.wallClockCardTransparency,
+        enabled: isWallClock,
+        value: WallClockSettings.resolveCardTransparency(settings[WallClockSettings.cardTransparencyKey] ?? -1,
+            WallClockBackground.values.asNameMap()[settings[WallClockSettings.backgroundKey]] ?? WallClockBackground.black),
+        max: WallClockSettings.maxCardTransparency,
+        onChanged: (value) => onChanged(WallClockSettings.cardTransparencyKey, value),
       ),
 
       _buildDropdownTile(
@@ -754,24 +816,31 @@ class WallClockSettingsRows extends StatelessWidget {
         },
       ),
 
-      _buildDropdownTile(
+      _buildColorTile<WallClockAccent>(
+        l10n,
         settingKey: WallClockSettings.accentKey,
         icon: Icons.palette_rounded,
         title: l10n.wallClockAccent,
         enabled: isWallClock,
-        options: {
-          for (WallClockAccent accent in WallClockAccent.values) accent.name: getAccentName(l10n, accent),
-        },
+        colors: {for (WallClockAccent accent in WallClockAccent.values) accent: accent.gradient},
       ),
 
-      _buildDropdownTile(
+      _buildColorTile<WallClockTextColor>(
+        l10n,
         settingKey: WallClockSettings.textColorKey,
         icon: Icons.format_color_text_rounded,
         title: l10n.wallClockTextColor,
         enabled: isWallClock,
-        options: {
-          for (WallClockTextColor color in WallClockTextColor.values) color.name: getTextColorName(l10n, color),
-        },
+        colors: textColors,
+      ),
+
+      TransparencyTile(
+        leading: const Icon(Icons.opacity_rounded),
+        title: l10n.wallClockTimesTransparency,
+        enabled: isWallClock,
+        value: ((settings[WallClockSettings.timesTransparencyKey] ?? 0) as int).clamp(0, WallClockSettings.maxTimesTransparency),
+        max: WallClockSettings.maxTimesTransparency,
+        onChanged: (value) => onChanged(WallClockSettings.timesTransparencyKey, value),
       ),
 
       SwitchListTile(
@@ -811,11 +880,12 @@ class WallClockSettingsRows extends StatelessWidget {
         settingKey: WallClockSettings.moonSizeKey,
         icon: Icons.photo_size_select_large_rounded,
         title: l10n.wallClockMoonSize,
-        enabled: isWallClock && (settings[WallClockSettings.showMoonKey] ?? true),
+        enabled: isWallClock && hasSky,
         options: {
           WallClockMoonSize.small.name: l10n.wallClockSizeSmall,
           WallClockMoonSize.medium.name: l10n.wallClockSizeMedium,
           WallClockMoonSize.large.name: l10n.wallClockSizeLarge,
+          WallClockMoonSize.extraLarge.name: l10n.wallClockSizeExtraLarge,
         },
       ),
 

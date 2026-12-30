@@ -21,6 +21,8 @@ class WallClockView extends StatefulWidget {
   final VoidCallback? onAlertChanged;
   // Taps on the parts of the clock, all others go on to the screen behind
   final VoidCallback? onClockTap;
+  // Also with an icon that comes with the menu
+  final VoidCallback? onClockOptions;
   final VoidCallback? onTitleTap;
   final VoidCallback? onNextPrayerTap;
   final VoidCallback? onSkyTap;
@@ -34,6 +36,7 @@ class WallClockView extends StatefulWidget {
     required this.settings,
     this.onAlertChanged,
     this.onClockTap,
+    this.onClockOptions,
     this.onTitleTap,
     this.onNextPrayerTap,
     this.onSkyTap,
@@ -194,7 +197,7 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
       style: TextStyle(
           fontSize: size,
           height: 1,
-          color: const Color(0xFFD0D0D0),
+          color: widget.settings.clockTextColor.color,
           fontWeight: fontWeight,
           fontFeatures: const [FontFeature.tabularFigures()]));
 
@@ -211,9 +214,8 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
       FlipCard(
           value: value,
           width: cardUnit * FlipCard.widthUnits,
-          color: widget.settings.background != WallClockBackground.black
-              ? const Color.fromRGBO(28, 28, 28, 0.82)
-              : const Color(0xFF232323),
+          color: widget.settings.cardColor.color.withValues(alpha: 1 - widget.settings.cardTransparency / 100),
+          textColor: widget.settings.clockTextColor.forDigits,
           isAnimated: _isFlipAllowed && !MediaQuery.disableAnimationsOf(context)),
       if (title != null)
         Positioned(
@@ -243,9 +245,12 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
         button: widget.onClockTap != null ? true : null,
         onTap: widget.onClockTap,
         onTapHint: widget.onClockTap != null ? AppLocalizations.of(context)!.wallClockChange : null,
+        onLongPress: widget.onClockOptions,
+        onLongPressHint: widget.onClockOptions != null ? AppLocalizations.of(context)!.wallClockOptions : null,
         child: GestureDetector(
           behavior: widget.onClockTap != null ? HitTestBehavior.opaque : null,
           onTap: widget.onClockTap,
+          onLongPress: widget.onClockOptions,
           // The hour is on the left in every language
           child: Directionality(
             textDirection: TextDirection.ltr,
@@ -321,16 +326,33 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
                   isOnLeft: isOnLeft,
                   accent: widget.settings.accent,
                   textColor: widget.settings.textColor,
+                  transparency: widget.settings.timesTransparency,
                   onTitleTap: widget.onTitleTap,
                   onNextPrayerTap: widget.onNextPrayerTap,
                   onSkyTap: widget.onSkyTap,
                   onAlertChanged: widget.onAlertChanged)),
           Expanded(
-              child: Center(
-                  child: _buildClock(now,
-                      is24Hour: is24Hour,
-                      unit: unit,
-                      scale: fit * widget.settings.size.scale))),
+              child: Stack(children: [
+            Center(
+                child: _buildClock(now,
+                    is24Hour: is24Hour,
+                    unit: unit,
+                    scale: fit * widget.settings.size.scale)),
+            // In the corner of the screen
+            if (widget.onAlertChanged != null && widget.onClockOptions != null)
+              Positioned(
+                  top: 4,
+                  left: isOnLeft ? null : 4,
+                  right: isOnLeft ? 4 : null,
+                  child: Material(
+                      color: const Color(0xCC101A12),
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                          tooltip: AppLocalizations.of(context)!.wallClockOptions,
+                          onPressed: widget.onClockOptions,
+                          color: Colors.white,
+                          icon: const Icon(Icons.tune_rounded)))),
+          ])),
         ]));
   }
 
