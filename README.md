@@ -91,7 +91,7 @@ The other screens support landscape as well.
 GitHub builds an APK for testing after each push to `galaxy-watch-app`, except when only the watch app changed. It installs on Android 8 or newer.
 
 - **Download:** [kelowna-prayer-times-test.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-test.apk). The address is always the same, and you don't need to sign in. The [release page](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/tag/test-builds) says from which commit it is.
-- The address works once the owner of the fork has added a [permanent signing key](wear/README.md#permanent-key). Until then, sign in to GitHub, open the latest **Android test build** under *Actions* and download `kelowna-prayer-times-test`.
+- Every build is signed with the same [permanent key](wear/README.md#permanent-key), so a new version installs over the last one. A version from before December 31, 2026 has another key: uninstall it once.
 
 The test build uses placeholder Firebase files (see `.github/`), so prayer times and alerts work, but announcements, admin sign-in and changing the language in the app don't. It can't be used for the Play Store, or to update the app from there: uninstall that one first.
 

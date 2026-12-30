@@ -227,7 +227,7 @@ If a screenshot test fails, the same page has `changed-screenshots` with the com
 
 So you can test first and add the key later. Then you uninstall both test apps one last time.
 
-Only the owner of the fork can set this up, and only once.
+This is set up since December 30, 2026. The steps are here in case the key has to be made again. Only the owner of the fork can do it. Installed apps then have to be uninstalled once.
 
 **1. Create the key on your own computer**
 
@@ -322,7 +322,7 @@ Menu names can differ a little between watch versions.
    adb connect WATCH_IP:PORT
    ```
 
-5. Download [kelowna-prayer-times-watch.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-watch.apk) and install it from the folder it is in. If the address doesn't work yet, use the ZIP file from the [page of the build](#build-on-github) and unzip it first.
+5. Download [kelowna-prayer-times-watch.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-watch.apk) and install it from the folder it is in.
 
    ```bash
    adb install -r kelowna-prayer-times-watch.apk
