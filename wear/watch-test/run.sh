@@ -166,21 +166,21 @@ save_battery() {
   fi
   # Wear OS 4 leaves it off on simulated watches
   watch dumpsys deviceidle enable deep
-  # Sometimes it goes on to the maintenance break at once
-  for _ in 1 2 3; do
-    watch dumpsys deviceidle force-idle deep
-    if is_deep_idle; then break; fi
-  done
-  check "the watch is in its deepest sleep and saves battery" saves_battery
+  watch dumpsys deviceidle force-idle deep
+  check "the watch is in deep sleep and saves battery" saves_battery
   echo "deep idle: $(watch dumpsys deviceidle get deep), low power: $(watch settings get global low_power), $(wakefulness)"
 }
-is_deep_idle() { [ "$(watch dumpsys deviceidle get deep)" = IDLE ]; }
+# From 2 to 15 minutes before an alarm clock's alarm, Android goes on to the maintenance break by itself
+is_deep_idle() { watch dumpsys deviceidle get deep | grep -qE '^IDLE(_MAINTENANCE)?$'; }
 saves_battery() { is_deep_idle && is_asleep && [ "$(watch settings get global low_power)" = 1 ]; }
 
 # Why the watch woke up, from its own log
 wake_ups() { watch logcat -b system -d -v time | grep -E 'PowerManagerService.*Waking up' | cut -c 1-200; }
 
 log_entry() { as_app cat "$FILES/alert_log.xml" | python3 "$TOOLS" result "$1" "$2" 2> /dev/null; }
+
+# What the app and Android's alarms did last
+why_late() { watch logcat -b main,system -d -v time | grep -E '/(Alarms|AlertScheduler|AlertService|AlertSound|AlarmManager) *\(|TIME_SET' | tail -n 25 | cut -c 1-220; }
 
 # expect KIND TIME RESULT [EXTRA SECONDS]: waits for the alert and checks how it ran and how late
 expect() {
@@ -199,6 +199,7 @@ expect() {
   else
     say FAIL "$1 starts: $how instead of $3, delay $delay s"
   fi
+  if awk "BEGIN { exit !($delay + 0 > 1) }"; then why_late; fi
 }
 
 # --- Cases ---
