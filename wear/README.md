@@ -199,19 +199,6 @@ To run it on your own computer, start a simulated watch and then run the script.
 watch-test/run.sh app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### Signing
-
-Without a key, the release APK is unsigned and can't be installed. To sign it, create `wear/key.properties`. Git ignores this file; never commit it or the key. For the builds on GitHub, see [Permanent key](#permanent-key).
-
-```properties
-storeFile=/path/to/your.keystore
-storePassword=...
-keyAlias=...
-keyPassword=...
-```
-
-The APK is then `app/build/outputs/apk/release/app-release.apk`.
-
 ### Build on GitHub
 
 Every push to `galaxy-watch-app` that changes `wear/` runs the tests and builds a signed test APK. The mobile app has its own build, **Android test build**. It skips pushes that only change the watch app.
@@ -227,7 +214,18 @@ If a screenshot test fails, the same page has `changed-screenshots` with the com
 
 ### Permanent key
 
-Android installs an update only if it is signed with the same key as the version before. Without a permanent key, GitHub makes a test key and deletes it after about a week without a build. With a permanent key, every new version installs over the last one. Both apps use the same key.
+**What is the key?** It works like a personal stamp. Every Android app is stamped, or signed, when it is built. Android installs an update only if it has the same stamp as the version before.
+
+**Do the watch and the phone need separate keys?** No. One key is for both apps.
+
+**How does it get into the APK?** You save the key once in the settings of the fork, as two secrets. GitHub then signs every APK with it.
+
+**What happens without it?** The apps work the same, and you can install the APK from the [page of the build](#build-on-github). GitHub then makes a test key for each app, with two drawbacks:
+
+- GitHub deletes the test key after about a week without a build. The next version then doesn't install over the last one: you have to uninstall the app first, and lose its settings.
+- The public download page stays empty.
+
+So you can test first and add the key later. Then you uninstall both test apps one last time.
 
 Only the owner of the fork can set this up, and only once.
 
@@ -263,7 +261,7 @@ Never put these files into the repository, an issue or a chat. The repository is
 
 **3. Add the two secrets on GitHub**
 
-1. Open the fork on GitHub, then **Settings > Secrets and variables > Actions**.
+1. Open the [secrets of the fork](https://github.com/engasa/Kelowa-Prayer-Times-mobile/settings/secrets/actions). They are under **Settings > Secrets and variables > Actions**.
 2. Click **New repository secret**. Name: `SIGNING_KEYSTORE_BASE64`. Secret: everything in `kelowna-test-signing.txt`, which is one long line. Click **Add secret**.
 3. Click **New repository secret** again. Name: `SIGNING_PASSWORD`. Secret: the text in `password.txt`. Click **Add secret**.
 
@@ -286,6 +284,23 @@ If the key or the password is wrong, or only one secret is there, the build stop
 **5. Uninstall both test apps once**
 
 The installed versions have the old test key, so the first version with the permanent key can't replace them. Uninstall the mobile test app and the watch app, then install the new ones. This deletes their settings. After that, updates install normally.
+
+### Sign an APK on your own computer
+
+You only need this if you build the release APK yourself with `./gradlew assembleRelease`. GitHub does it for its own builds.
+
+Without a key, that APK is unsigned and can't be installed. To sign it with the [permanent key](#permanent-key), create the file `wear/key.properties` with these four lines:
+
+```properties
+storeFile=/path/to/kelowna-test-signing.p12
+storePassword=the text in password.txt
+keyAlias=kelowna-test
+keyPassword=the text in password.txt
+```
+
+On Windows, write the path with `/` too, for example `C:/Users/...`. Git ignores `key.properties`; never commit it or the key.
+
+The APK is then `app/build/outputs/apk/release/app-release.apk`.
 
 ## Install on a watch over Wi-Fi
 
