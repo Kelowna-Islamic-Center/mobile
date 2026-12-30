@@ -174,7 +174,7 @@ watch-test/run.sh app/build/outputs/apk/debug/app-debug.apk
 
 ### Signing
 
-Without a key, the release APK is unsigned and can't be installed. To sign it, create `wear/key.properties`. Git ignores this file; never commit it or the key.
+Without a key, the release APK is unsigned and can't be installed. To sign it, create `wear/key.properties`. Git ignores this file; never commit it or the key. For the builds on GitHub, see [Permanent key](#permanent-key).
 
 ```properties
 storeFile=/path/to/your.keystore
@@ -187,9 +187,78 @@ The APK is then `app/build/outputs/apk/release/app-release.apk`.
 
 ### Build on GitHub
 
-Every push to `galaxy-watch-app` that changes `wear/` runs the tests and builds a signed test APK. Open the run under **Actions > Galaxy Watch test build** and download `kelowna-prayer-times-watch` at the bottom of the page. You need to be signed in to GitHub. The APK is kept for 30 days.
+Every push to `galaxy-watch-app` that changes `wear/` runs the tests and builds a signed test APK. The mobile app has its own build, **Android test build**. It skips pushes that only change the watch app.
+
+- **With the [permanent key](#permanent-key):** each build replaces its app's file on the public [test-builds release](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/tag/test-builds). The addresses stay the same, and nobody needs to sign in to download:
+  - [kelowna-prayer-times-watch.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-watch.apk), the watch app
+  - [kelowna-prayer-times-test.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-test.apk), the mobile app
+- **Without it:** nothing is published, and the APK is signed with a test key that can change.
+
+In both cases the APK is also on the page of the build for 30 days: open the run under **Actions > Galaxy Watch test build** and download `kelowna-prayer-times-watch` at the bottom. For this you need to be signed in to GitHub, and the download is a ZIP file with the APK in it.
 
 If a screenshot test fails, the same page has `changed-screenshots` with the comparisons.
+
+### Permanent key
+
+Android installs an update only if it is signed with the same key as the version before. Without a permanent key, GitHub makes a test key and deletes it after about a week without a build. With a permanent key, every new version installs over the last one. Both apps use the same key.
+
+Only the owner of the fork can set this up, and only once.
+
+**1. Create the key on your own computer**
+
+Open a terminal: **Git Bash** on Windows (part of [Git for Windows](https://gitforwindows.org)), **Terminal** on macOS or Linux. Run these commands one after the other. They create the key in a new folder, `kelowna-test-signing` in your home folder:
+
+```bash
+mkdir -m 700 ~/kelowna-test-signing
+cd ~/kelowna-test-signing
+openssl rand -hex 16 > password.txt
+MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj "/CN=Kelowna prayer times test builds" -keyout key.pem -out cert.pem
+openssl pkcs12 -export -inkey key.pem -in cert.pem -name kelowna-test -passout file:password.txt -out kelowna-test-signing.p12
+openssl base64 -A -in kelowna-test-signing.p12 -out kelowna-test-signing.txt
+rm key.pem cert.pem
+```
+
+Don't change the name `kelowna-test`: the builds look for it. The text after `CN=` can be read by anyone who has the APK, so don't put your own name there.
+
+The folder now has three files:
+
+| File | What it is |
+| --- | --- |
+| `kelowna-test-signing.p12` | The key |
+| `password.txt` | Its password |
+| `kelowna-test-signing.txt` | The key as text, for GitHub |
+
+**2. Back up the key and the password**
+
+Save `kelowna-test-signing.p12` and the password in a safe place, for example a password manager. GitHub never shows a secret again. If you lose them, you can't make another update for the installed apps.
+
+Never put these files into the repository, an issue or a chat. The repository is public, and with the key and the password anyone can make an update that Android accepts for your apps.
+
+**3. Add the two secrets on GitHub**
+
+1. Open the fork on GitHub, then **Settings > Secrets and variables > Actions**.
+2. Click **New repository secret**. Name: `SIGNING_KEYSTORE_BASE64`. Secret: everything in `kelowna-test-signing.txt`, which is one long line. Click **Add secret**.
+3. Click **New repository secret** again. Name: `SIGNING_PASSWORD`. Secret: the text in `password.txt`. Click **Add secret**.
+
+These commands copy a file, so that you only have to paste it. Use the same command with `password.txt` for the second secret:
+
+| Computer | Command |
+| --- | --- |
+| Windows | `clip < kelowna-test-signing.txt` |
+| macOS | `pbcopy < kelowna-test-signing.txt` |
+| Linux | `cat kelowna-test-signing.txt`, then copy what it shows |
+
+Then delete `kelowna-test-signing.txt`. You don't need it again.
+
+**4. Build both apps again**
+
+Under **Actions**, open the latest run of **Galaxy Watch test build** on `galaxy-watch-app` and click **Re-run all jobs**. Do the same with **Android test build**. Both files are then on the release.
+
+If the key or the password is wrong, or only one secret is there, the build stops and says why. It doesn't use the test key instead.
+
+**5. Uninstall both test apps once**
+
+The installed versions have the old test key, so the first version with the permanent key can't replace them. Uninstall the mobile test app and the watch app, then install the new ones. This deletes their settings. After that, updates install normally.
 
 ## Install on a watch over Wi-Fi
 
@@ -211,7 +280,7 @@ Menu names can differ a little between watch versions.
    adb connect WATCH_IP:PORT
    ```
 
-5. Unzip the download from GitHub and install the APK:
+5. Download [kelowna-prayer-times-watch.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-watch.apk) and install it from the folder it is in. If the address doesn't work yet, use the ZIP file from the [page of the build](#build-on-github) and unzip it first.
 
    ```bash
    adb install -r kelowna-prayer-times-watch.apk
@@ -235,7 +304,7 @@ Android calls this permission "display over other apps", but the app never does 
 
 ### If the update is refused
 
-Android installs an update only if it is signed with the same key. GitHub deletes the test key after about a week without a build, and the next build then makes a new one. In that case `adb` shows `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Uninstall the app first, then install it again. This deletes its settings.
+If `adb` shows `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the installed version is signed with another key. This happens once when changing to the [permanent key](#permanent-key). Without a permanent key it can happen again and again, because GitHub deletes the test key after about a week without a build. Uninstall the app first, then install it again. This deletes its settings.
 
 ```bash
 adb uninstall com.kelownamasjid.kelowna_islamic_center.wear

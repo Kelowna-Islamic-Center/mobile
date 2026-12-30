@@ -50,3 +50,6 @@ app.*.map.json
 /ios/*/GoogleService-Info.plist
 /lib/firebase_options.dart
 firebase.json
+
+# Signing keys
+*.p12

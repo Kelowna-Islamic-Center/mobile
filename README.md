@@ -18,7 +18,16 @@ The full documentation for this repository can be found on the [**Official Docum
 
 ## What This Branch Adds
 
-This is the `athan-reminders-and-flip-clock` branch of a personal fork. It isn't part of the official app. Most of the additions are for Android only.
+This is the `galaxy-watch-app` branch of a personal fork. It isn't part of the official app. Most of the additions are for Android only.
+
+There are two parts. They began as two branches:
+
+1. Athan reminders and flip clock, from `athan-reminders-and-flip-clock`
+2. Galaxy Watch app, from `galaxy-watch-app`
+
+`galaxy-watch-app` contains both, and all new work happens there. So work on part 2 also updates part 1. The branch `athan-reminders-and-flip-clock` no longer changes.
+
+### 1. Athan reminders and flip clock
 
 **Athan alerts and reminders**
 
@@ -57,7 +66,7 @@ Most of it can be changed with a tap on the wall clock itself. The same options 
 
 The other screens support landscape as well.
 
-### Where to find it
+#### Where to find it
 
 - `lib/services/prayer_alert_scheduler_service.dart` – Decides which alerts are due and schedules them
 - `lib/services/athan_alarm_service.dart` – Connection to the native alarms
@@ -65,15 +74,18 @@ The other screens support landscape as well.
 - `lib/services/kelowna_timezone.dart` – Kelowna's time. It stays at UTC-7 all year since March 2026, which older time zone data doesn't know.
 - `lib/sections/wall_clock/` – The wall clock
 
-### Test build
+#### Test build
 
-GitHub builds an APK for testing after each push to this branch: open the latest **Android test build** under *Actions* and download `kelowna-prayer-times-test`. It installs on Android 8 or newer.
+GitHub builds an APK for testing after each push to `galaxy-watch-app`, except when only the watch app changed. It installs on Android 8 or newer.
 
-The test build uses placeholder Firebase files (see `.github/`), so prayer times and alerts work, but announcements, admin sign-in and changing the language in the app don't. It can't be used for the Play Store, or to update the app from there.
+- **Download:** [kelowna-prayer-times-test.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-test.apk). The address is always the same, and you don't need to sign in. The [release page](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/tag/test-builds) says from which commit it is.
+- The address works once the owner of the fork has added a [permanent signing key](wear/README.md#permanent-key). Until then, sign in to GitHub, open the latest **Android test build** under *Actions* and download `kelowna-prayer-times-test`.
 
-### Galaxy Watch app
+The test build uses placeholder Firebase files (see `.github/`), so prayer times and alerts work, but announcements, admin sign-in and changing the language in the app don't. It can't be used for the Play Store, or to update the app from there: uninstall that one first.
 
-A standalone Wear OS app in the `wear/` folder, written in Kotlin. It doesn't need a phone. See [wear/README.md](wear/README.md) for what it does, and how to build and install it.
+### 2. Galaxy Watch app
+
+A standalone Wear OS app in the `wear/` folder, written in Kotlin. It doesn't need a phone. See [wear/README.md](wear/README.md) for what it does, and how to download, install and build it.
 
 - Next prayer with a countdown, and the times of the day
 - Athan and reminder on or off for each prayer, with vibration or sound

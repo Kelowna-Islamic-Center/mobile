@@ -1,19 +1,20 @@
 # Builds an Android app for testing on a device, without access to the masjid's Firebase project.
 # Prayer times and alerts work. Announcements, admin sign-in and changing the language in the app don't.
 # Not for the Play Store: that needs the real Firebase files and signing key.
+# With the permanent key from the repository's secrets, the APK is also published on the release "test-builds".
 name: Android test build
 
 on:
   push:
-    branches: [athan-reminders-and-flip-clock]
+    branches: [galaxy-watch-app]
+    # Pushes that only touch the watch app
+    paths-ignore:
+      - wear/**
+      - .github/workflows/wear-*.yml
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: test-build-${{ github.ref }}
-  cancel-in-progress: true
 
 env:
   # Newest version that accepts the Gradle, Android plugin and Kotlin versions this project uses
@@ -22,6 +23,9 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    concurrency:
+      group: test-build-test-${{ github.ref }}
+      cancel-in-progress: true
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -42,6 +46,11 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    concurrency:
+      group: test-build-apk-${{ github.ref }}
+      cancel-in-progress: true
+    outputs:
+      permanent: ${{ steps.permanent.outputs.permanent }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -60,12 +69,20 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('android/**/*.gradle', 'android/**/*.properties', 'packages/**/*.gradle', 'pubspec.lock') }}
           restore-keys: gradle-
-      # The same key for every build, otherwise a new version can't be installed over an older one
+      - name: Prepare signing with the permanent key
+        id: permanent
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: bash .github/permanent-signing.sh android/key.properties
+      # Without a permanent key: the same test key for every build, otherwise a new version can't be installed over an older one
       - uses: actions/cache@v6
+        if: steps.permanent.outputs.permanent != 'true'
         with:
           path: ~/test-signing
           key: test-signing-key-v1
       - name: Prepare test signing
+        if: steps.permanent.outputs.permanent != 'true'
         run: |
           KEYSTORE="$HOME/test-signing/test.keystore"
           if [ ! -f "$KEYSTORE" ]; then
@@ -85,6 +102,8 @@ jobs:
           flutter pub get
           flutter build apk --release --target-platform android-arm,android-arm64 --build-number "$((1000 + GITHUB_RUN_NUMBER))" 2>&1 | tee build.log
           mv build/app/outputs/flutter-apk/app-release.apk kelowna-prayer-times-test.apk
+      - name: Check signature
+        run: '"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs kelowna-prayer-times-test.apk'
       - name: Show errors
         if: failure()
         run: bash .github/show-errors.sh build.log
@@ -94,3 +113,26 @@ jobs:
           path: kelowna-prayer-times-test.apk
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    needs: [test, build]
+    if: needs.build.outputs.permanent == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/galaxy-watch-app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Never stopped halfway, the next one waits
+    concurrency:
+      group: publish-mobile-test-build
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: kelowna-prayer-times-test
+      - name: Publish on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/publish-test-build.sh kelowna-prayer-times-test.apk
