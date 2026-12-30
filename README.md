@@ -16,6 +16,51 @@ The full documentation for this repository can be found on the [**Official Docum
 - Admin tools for creating and editing announcements
 - Offline support for devices with limited connectivity
 
+## What This Branch Adds
+
+This is the `athan-reminders-and-flip-clock` branch of a personal fork. It isn't part of the official app. Most of the additions are for Android only.
+
+**Athan alerts and reminders**
+
+- A reminder a chosen number of minutes before the athan
+- Athan and reminder can be turned on or off for each prayer, in the settings or with the icons beside the prayer times
+- An own audio file for the athan and for the reminder
+- Alarm or notification volume for each. The alarm volume also works while the device is muted.
+- A stop button in the app while a sound plays
+
+**Wall clock, for a tablet in landscape**
+
+- A flip clock beside the prayer times. Choose it in the settings under *Landscape design*.
+- A black background, the default picture or an own picture
+- Options for the clock's size, the time format, seconds, date and iqamah times
+- The moon phase and the Hijri date below the prayer times. The date changes at Maghrib and can be corrected by a day.
+- A tap shows the menu and the alert icons
+
+The other screens support landscape as well.
+
+### Where to find it
+
+- `lib/services/prayer_alert_scheduler_service.dart` – Decides which alerts are due and schedules them
+- `lib/services/athan_alarm_service.dart` – Connection to the native alarms
+- `packages/athan_alarm/` – Native Android alarms and sound playback, also after a restart
+- `lib/services/kelowna_timezone.dart` – Kelowna's time. It stays at UTC-7 all year since March 2026, which older time zone data doesn't know.
+- `lib/sections/wall_clock/` – The wall clock
+
+### Test build
+
+GitHub builds an APK for testing after each push to this branch: open the latest **Android test build** under *Actions* and download `kelowna-prayer-times-test`. It installs on Android 8 or newer.
+
+The test build uses placeholder Firebase files (see `.github/`), so prayer times and alerts work, but announcements, admin sign-in and changing the language in the app don't. It can't be used for the Play Store, or to update the app from there.
+
+### Planned: Galaxy Watch app
+
+A standalone Wear OS app in its own `wear/` folder, written in Kotlin, developed on a branch of its own. It isn't started yet.
+
+- Next prayer with a countdown, and the times of the day
+- Athan and reminder on or off for each prayer, with vibration or sound
+- A tile with the next prayer
+- Two complications for the watch face: the past athan and the next athan
+
 ## Prerequisites
 
 - [Flutter SDK](https://docs.flutter.dev/get-started/install) (latest stable)  
@@ -73,6 +118,8 @@ For more details, see [Building & Distribution Documentation](https://kelowna-is
 - `lib/sections/` – UI controllers (business logic)
 - `lib/structs/` – Models and structures
 - `lib/services/` – Background Services
+- `packages/athan_alarm/` – Native Android alarms and sound playback
+- `test/` – Automated tests, run with `flutter test`
 - `lib/l10n` - Localization files for per language translations
 - `lib/locales/` - Locale provider for app wide locales
 - `lib/theme/` – Theme providers for app wide theming
