@@ -5,6 +5,7 @@ import "dart:math";
 import "package:flutter/material.dart";
 import "package:intl/intl.dart" show DateFormat;
 
+import "package:kelowna_islamic_center/l10n/app_localizations.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_controller.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/flip_card.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/moon_phase.dart";
@@ -18,6 +19,11 @@ class WallClockView extends StatefulWidget {
   final WallClockSettings settings;
   // Shows the alert icons of each prayer, if set. Called after a change.
   final VoidCallback? onAlertChanged;
+  // Taps on the parts of the clock, all others go on to the screen behind
+  final VoidCallback? onClockTap;
+  final VoidCallback? onTitleTap;
+  final VoidCallback? onNextPrayerTap;
+  final VoidCallback? onSkyTap;
 
   // Replaced in tests
   final DateTime Function() now;
@@ -27,6 +33,10 @@ class WallClockView extends StatefulWidget {
     super.key,
     required this.settings,
     this.onAlertChanged,
+    this.onClockTap,
+    this.onTitleTap,
+    this.onNextPrayerTap,
+    this.onSkyTap,
     this.now = KelownaTimezone.now,
     this.fetchPrayerTimes = PrayerController.fetchPrayerTimes,
   });
@@ -230,8 +240,14 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
         container: true,
         excludeSemantics: true,
         label: showDate ? "$time, $weekday, $date" : time,
-        // The hour is on the left in every language
-        child: Directionality(
+        button: widget.onClockTap != null ? true : null,
+        onTap: widget.onClockTap,
+        onTapHint: widget.onClockTap != null ? AppLocalizations.of(context)!.wallClockChange : null,
+        child: GestureDetector(
+          behavior: widget.onClockTap != null ? HitTestBehavior.opaque : null,
+          onTap: widget.onClockTap,
+          // The hour is on the left in every language
+          child: Directionality(
             textDirection: TextDirection.ltr,
             child: Row(mainAxisSize: MainAxisSize.min, spacing: cardUnit * 2, children: [
               _buildCard(
@@ -258,7 +274,7 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
                                   max(unit * 1.9, cardUnit * 2.7),
                                   fontWeight: FontWeight.w600)))
                       : null),
-            ])));
+            ]))));
   }
 
   Widget _buildContent(BuildContext context, BoxConstraints constraints) {
@@ -278,9 +294,14 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
     double fit = min((width * 0.75 - margin * 2) / (unit * (FlipCard.widthUnits * 2 + 2)),
         (height - margin * 2) / (unit * FlipCard.heightUnits));
 
+    bool isOnLeft = widget.settings.side.resolve(Directionality.of(context)) == WallClockSide.left;
+
     return Transform.translate(
         offset: _getShift(now, unit),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: Row(
+            textDirection: isOnLeft ? TextDirection.ltr : TextDirection.rtl,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           SizedBox(
               width: width * 0.25,
               child: WallClockPrayerTimes(
@@ -295,6 +316,14 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
                       ? WallClockSky.getHijriDate(now,
                           maghrib: _prayerTimes["maghrib"]?.athan, correction: widget.settings.hijriCorrection)
                       : null,
+                  moonSize: widget.settings.moonSize,
+                  isSkyAbove: widget.settings.skyPosition == WallClockSkyPosition.above,
+                  isOnLeft: isOnLeft,
+                  accent: widget.settings.accent,
+                  textColor: widget.settings.textColor,
+                  onTitleTap: widget.onTitleTap,
+                  onNextPrayerTap: widget.onNextPrayerTap,
+                  onSkyTap: widget.onSkyTap,
                   onAlertChanged: widget.onAlertChanged)),
           Expanded(
               child: Center(

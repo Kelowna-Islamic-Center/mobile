@@ -5,6 +5,7 @@ import "package:flutter/material.dart";
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_alert_icons.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/moon_phase.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_sky.dart";
 import "package:kelowna_islamic_center/services/prayer_alert_scheduler_service.dart";
 import "package:kelowna_islamic_center/structs/prayer_item.dart";
@@ -29,9 +30,18 @@ class WallClockPrayerTimes extends StatelessWidget {
   final int daysOld;
   final double unit;
   final bool showIqamah;
-  // Shown below the prayers if there is room, null hides them
+  // Shown below or above the prayers if there is room, null hides them
   final MoonPhase? moonPhase;
   final HijriDate? hijriDate;
+  final WallClockMoonSize moonSize;
+  final bool isSkyAbove;
+  // Side of the screen, for the margin
+  final bool isOnLeft;
+  final WallClockAccent accent;
+  final WallClockTextColor textColor;
+  final VoidCallback? onTitleTap;
+  final VoidCallback? onNextPrayerTap;
+  final VoidCallback? onSkyTap;
   // Shows the icons to turn the athan and the reminder of each prayer on or off, if set. Called after a change.
   final VoidCallback? onAlertChanged;
 
@@ -45,6 +55,14 @@ class WallClockPrayerTimes extends StatelessWidget {
     this.showIqamah = true,
     this.moonPhase,
     this.hijriDate,
+    this.moonSize = WallClockMoonSize.large,
+    this.isSkyAbove = false,
+    this.isOnLeft = true,
+    this.accent = WallClockAccent.green,
+    this.textColor = WallClockTextColor.gray,
+    this.onTitleTap,
+    this.onNextPrayerTap,
+    this.onSkyTap,
     this.onAlertChanged,
   });
 
@@ -139,10 +157,23 @@ class WallClockPrayerTimes extends StatelessWidget {
                   : AlignmentDirectional.centerEnd,
               child: Text(text, maxLines: 1, textDirection: textDirection)));
 
-  Widget _buildRow(String name, String athan, String iqamah, {TextDirection? timeDirection}) => Padding(
+  // Without a callback, a tap goes on to the screen behind
+  Widget _addTap(VoidCallback? onTap, {required String hint, required Widget child}) => onTap == null
+      ? child
+      : MergeSemantics(
+          child: Semantics(
+              button: true,
+              onTap: onTap,
+              onTapHint: hint,
+              child: GestureDetector(
+                  behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: onTap, child: child)));
+
+  Widget _buildRow(String name, String athan, String iqamah, {TextDirection? timeDirection, Widget? leading}) => Padding(
       padding: EdgeInsets.symmetric(horizontal: unit * 0.8),
       child: Row(spacing: unit * 0.5, children: [
-        _buildCell(name, flex: 5),
+        leading == null
+            ? _buildCell(name, flex: 5)
+            : Expanded(flex: 5, child: Align(alignment: AlignmentDirectional.centerStart, child: leading)),
         _buildCell(athan, flex: 4, textDirection: timeDirection),
         if (showIqamah) _buildCell(iqamah, flex: 4, textDirection: timeDirection),
       ]));
@@ -171,10 +202,14 @@ class WallClockPrayerTimes extends StatelessWidget {
 
   Widget _buildPrayer(AppLocalizations l10n, String id) {
     bool isNext = id == nextPrayerId;
+    VoidCallback? onTap = isNext ? onNextPrayerTap : null;
     String name = _getName(l10n, id);
     Widget row = MergeSemantics(
         child: Semantics(
             selected: isNext ? true : null,
+            button: onTap != null ? true : null,
+            onTap: onTap,
+            onTapHint: onTap != null ? l10n.wallClockChange : null,
             child: _buildRow(name, _formatTime(times[id]?.athan), _formatTime(times[id]?.iqamah),
                 timeDirection: TextDirection.ltr)));
     if (onAlertChanged != null && PrayerAlertSchedulerService.athanPrayerIds.contains(id)) {
@@ -182,20 +217,17 @@ class WallClockPrayerTimes extends StatelessWidget {
     }
 
     return Expanded(
-        child: DecoratedBox(
-                decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(unit * 0.8),
-                    gradient: isNext
-                        ? const LinearGradient(colors: [
-                            Color.fromARGB(255, 20, 128, 60),
-                            Color.fromARGB(255, 6, 122, 111),
-                          ])
-                        : null),
-                child: isNext
-                    ? DefaultTextStyle.merge(
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                        child: row)
-                    : row));
+        child: !isNext
+            ? DefaultTextStyle.merge(style: TextStyle(color: textColor.color), child: row)
+            : GestureDetector(
+                // Over the whole row. The icons are in front, and have their own.
+                behavior: onTap != null ? HitTestBehavior.opaque : null,
+                excludeFromSemantics: true,
+                onTap: onTap,
+                child: DecoratedBox(
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(unit * 0.8), gradient: accent.gradient),
+                    child: DefaultTextStyle.merge(
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold), child: row))));
   }
 
   // What the prayers can spare for the moon and the date
@@ -208,9 +240,24 @@ class WallClockPrayerTimes extends StatelessWidget {
     return spareHeight >= unit * 14 || onAlertChanged != null ? spareHeight : prayersHeight - unit * 3.4 * prayerIds.length;
   }
 
+  // "Athan" and "Iqamah". Can be tapped up to the edge of the screen, or up to the moon.
+  Widget _buildTitle(AppLocalizations l10n, {required TextStyle style, required double top}) => _addTap(onTitleTap,
+      hint: l10n.wallClockChange,
+      child: Padding(
+          padding: EdgeInsets.only(top: top, bottom: unit * 0.6),
+          child: DefaultTextStyle.merge(
+              style: style,
+              child: _buildRow("", l10n.athan, l10n.wallClockIqamah,
+                  // Comes with the menu, as a sign that there is more behind the title
+                  leading: onTitleTap != null && onAlertChanged != null
+                      ? Icon(Icons.tune_rounded, size: unit * 1.45, color: style.color)
+                      : null))));
+
   @override
   Widget build(BuildContext context) {
     AppLocalizations l10n = AppLocalizations.of(context)!;
+    bool hasSkyAbove = isSkyAbove && (moonPhase != null || hijriDate != null);
+    double margin = unit * 2.2;
     TextStyle smallStyle = TextStyle(fontSize: unit * 1.35, color: const Color(0xFFA3A3A3));
 
     return DefaultTextStyle.merge(
@@ -220,22 +267,31 @@ class WallClockPrayerTimes extends StatelessWidget {
             height: 1.1,
             fontFeatures: const [FontFeature.tabularFigures()]),
         child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(unit * 1.6, unit * 2.2, 0, unit * 2.2),
-            child: LayoutBuilder(builder: (context, constraints) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Padding(
-                  padding: EdgeInsets.only(bottom: unit * 0.6),
-                  child: DefaultTextStyle.merge(
-                      style: smallStyle,
-                      child: _buildRow("", l10n.athan, l10n.wallClockIqamah))),
-              for (String id in prayerIds) _buildPrayer(l10n, id),
-              WallClockSky(moonPhase: moonPhase, hijriDate: hijriDate, unit: unit, maxHeight: _getSkyHeight(constraints.maxHeight)),
-              if (daysOld > 0)
-                Padding(
-                    padding: EdgeInsets.fromLTRB(unit * 0.8, unit * 0.6, unit * 0.8, 0),
-                    child: Text(l10n.timesOutdatedWarning(daysOld),
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        style: smallStyle.copyWith(color: const Color(0xFFD9B26A)))),
-            ]))));
+            padding: EdgeInsets.only(left: isOnLeft ? unit * 1.6 : 0, right: isOnLeft ? 0 : unit * 1.6, bottom: margin),
+            child: LayoutBuilder(builder: (context, constraints) {
+              Widget sky = _addTap(onSkyTap,
+                  hint: l10n.wallClockChange,
+                  child: WallClockSky(
+                      moonPhase: moonPhase,
+                      hijriDate: hijriDate,
+                      moonSize: moonSize,
+                      unit: unit,
+                      isAbove: hasSkyAbove,
+                      maxHeight: _getSkyHeight(constraints.maxHeight - margin)));
+
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (hasSkyAbove) ...[SizedBox(height: margin), sky],
+                _buildTitle(l10n, style: smallStyle.copyWith(color: textColor.dimmed), top: hasSkyAbove ? unit * WallClockSky.marginUnits : margin),
+                for (String id in prayerIds) _buildPrayer(l10n, id),
+                if (!hasSkyAbove) sky,
+                if (daysOld > 0)
+                  Padding(
+                      padding: EdgeInsets.fromLTRB(unit * 0.8, unit * 0.6, unit * 0.8, 0),
+                      child: Text(l10n.timesOutdatedWarning(daysOld),
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                          style: smallStyle.copyWith(color: const Color(0xFFD9B26A)))),
+              ]);
+            })));
   }
 }

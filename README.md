@@ -28,13 +28,32 @@ This is the `athan-reminders-and-flip-clock` branch of a personal fork. It isn't
 - Alarm or notification volume for each. The alarm volume also works while the device is muted.
 - A stop button in the app while a sound plays
 
+**Settings page**
+
+- Divided into sections that open and close: general, athan, reminder, iqamah and announcements, wall clock, information
+
+![The settings page with its sections closed, and with the reminder section open](docs/screenshots/settings.jpg)
+
 **Wall clock, for a tablet in landscape**
 
-- A flip clock beside the prayer times. Choose it in the settings under *Landscape design*.
+- A flip clock beside the prayer times. Choose it in the settings under *Wall clock (landscape)*, *Landscape design*.
 - A black background, the default picture or an own picture
-- Options for the clock's size, the time format, seconds, date and iqamah times
-- The moon phase and the Hijri date below the prayer times. The date changes at Maghrib and can be corrected by a day.
-- A tap shows the menu and the alert icons
+- The moon phase and the Hijri date. The date changes at Maghrib and can be corrected by a day.
+- Options for the time format, seconds, date and iqamah times
+
+![The wall clock with the prayer times, the moon phase and the Hijri date](docs/screenshots/wall-clock.jpg)
+
+Most of it can be changed with a tap on the wall clock itself. The same options are in the settings under *Wall clock (landscape)*.
+
+| Tap on | What it does |
+| --- | --- |
+| The clock | Changes its size: small, medium, large |
+| *Athan* above the prayer times | Shows the choices for the prayer times: left or right of the clock, text color, iqamah times, moon and Hijri date on or off |
+| The next prayer | Shows the colors for it |
+| The moon or the Hijri date | Shows the choices for them: above or below the prayer times, size of the moon, on or off |
+| Anywhere else | Shows the menu, and the icons to turn the athan and the reminder of each prayer on or off |
+
+![The choices for the prayer times on the wall clock](docs/screenshots/wall-clock-choices.jpg)
 
 The other screens support landscape as well.
 
@@ -119,6 +138,7 @@ For more details, see [Building & Distribution Documentation](https://kelowna-is
 - `lib/structs/` – Models and structures
 - `lib/services/` – Background Services
 - `packages/athan_alarm/` – Native Android alarms and sound playback
+- `docs/screenshots/` – Pictures for this file
 - `test/` – Automated tests, run with `flutter test`
 - `lib/l10n` - Localization files for per language translations
 - `lib/locales/` - Locale provider for app wide locales

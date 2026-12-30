@@ -18,6 +18,7 @@ import "package:kelowna_islamic_center/locales/locale_provider.dart";
 import "package:kelowna_islamic_center/sections/settings/alert_prayers_tile.dart";
 import "package:kelowna_islamic_center/sections/settings/alert_sound_tile.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_controller.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_panel.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
 import "package:kelowna_islamic_center/config.dart";
 import "package:kelowna_islamic_center/services/athan_alarm_service.dart";
@@ -65,43 +66,27 @@ class _SettingsWidgetState extends State<SettingsView> {
     }
   }
 
-  List<DropdownMenuItem<int>> _minutesItems(AppLocalizations l10n, List<int> values) {
+  Map<int, String> _minutesOptions(AppLocalizations l10n, List<int> values) {
     String locale = l10n.localeName;
-    String localeWithCountry = (locale == "ar") ? "${locale}_EG" : locale;
-
-    return values.map<DropdownMenuItem<int>>((int value) {
-      return DropdownMenuItem<int>(
-        value: value,
-        child: Text(
-          l10n.minutes(
-            NumberFormat("###", localeWithCountry).format(value))),
-      );
-    }).toList();
+    NumberFormat format = NumberFormat("###", locale == "ar" ? "${locale}_EG" : locale);
+    return {for (int value in values) value: l10n.minutes(format.format(value))};
   }
 
   // Which of the phone's volumes an alert uses
   Widget _buildVolumeTile(AppLocalizations l10n, {required String settingKey, required bool enabled}) {
     String volume = settings[settingKey] ?? AthanAlarmService.alarmVolume;
 
-    return ListTile(
+    return SettingsDropdownTile<String>(
+        icon: Icons.volume_up_rounded,
+        title: l10n.alertVolume,
+        subtitle: volume == AthanAlarmService.alarmVolume ? l10n.alarmVolumeDescription : l10n.notificationVolumeDescription,
         enabled: enabled,
-        leading: const Icon(Icons.volume_up_rounded),
-        // Wraps the dropdown below the label when large text doesn't fit on one line
-        title: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(l10n.alertVolume),
-            DropdownButton<String>(
-                value: volume,
-                items: [
-                  DropdownMenuItem<String>(value: AthanAlarmService.alarmVolume, child: Text(l10n.alarmVolume)),
-                  DropdownMenuItem<String>(value: AthanAlarmService.notificationVolume, child: Text(l10n.notificationVolume)),
-                ],
-                onChanged: enabled ? (value) => controller.updateValue(settingKey, value) : null),
-          ],
-        ),
-        subtitle: Text(volume == AthanAlarmService.alarmVolume ? l10n.alarmVolumeDescription : l10n.notificationVolumeDescription));
+        selected: volume,
+        options: {
+          AthanAlarmService.alarmVolume: l10n.alarmVolume,
+          AthanAlarmService.notificationVolume: l10n.notificationVolume,
+        },
+        onChanged: (value) => controller.updateValue(settingKey, value));
   }
 
   @override
@@ -230,101 +215,7 @@ class _SettingsWidgetState extends State<SettingsView> {
                 child: Text(l10n.settings,
                     style: const TextStyle(fontSize: 30, color: Colors.white))),
 
-            ListTile(
-                leading: const Icon(Icons.dark_mode_rounded),
-                title: Text(AppLocalizations.of(context)!.colorTheme),
-                trailing: DropdownButton<String>(
-                    value: Provider.of<ThemeModeProvider>(context).themeModeStringValue,
-                    items: [
-                      DropdownMenuItem<String>(
-                          value: null,
-                          child: Text(l10n.defaultTheme),
-                        ),
-                      DropdownMenuItem<String>(
-                          value: "Light",
-                          child: Text(l10n.lightTheme),
-                        ),
-                      DropdownMenuItem<String>(
-                          value: "Dark",
-                          child: Text(l10n.darkTheme),
-                        )
-                    ],
-                    onChanged: (value) {
-                      Provider.of<ThemeModeProvider>(context, listen: false).setThemeMode(value);
-                    })),
-
-            ListTile(
-                leading: const Icon(Icons.language),
-                title: Text(l10n.appLanguage),
-                trailing: DropdownButton<String>(
-                    value: Provider.of<LocaleProvider>(context).localeStringValue,
-                    items: [
-                      DropdownMenuItem<String>(
-                        value: null,
-                        child: Text(l10n.defaultLanguage),
-                      ),
-                      for (Locale locale in context.findAncestorWidgetOfExactType<MaterialApp>()!.supportedLocales)
-                        DropdownMenuItem<String>(
-                            value: locale.languageCode,
-                            child: Text(lookupAppLocalizations(locale).localeFullName),
-                          ),
-                    ],
-                    onChanged: (value) {
-                      Provider.of<LocaleProvider>(context, listen: false).setLocale(value);
-                    })),
-
-            // The wall clock is not available on iOS yet
-            if (defaultTargetPlatform == TargetPlatform.android) WallClockSettingsRows(
-              settings: settings,
-              onChanged: controller.updateValue,
-              onChoosePicture: _pickWallClockPicture,
-            ),
-
-            // Calculation Method
-            ListTile(
-              leading: const Icon(Icons.mosque),
-              title: Text(l10n.calculationMethod),
-              trailing: DropdownButton<String>(
-                value: settings["calculationMethod"],
-                items: [
-                  DropdownMenuItem<String>(
-                    value: "hanafi",
-                    child: Text(l10n.hanafi),
-                  ),
-                  DropdownMenuItem<String>(
-                    value: "hanbali",
-                    child: Text(l10n.hanbaliShafiMaliki),
-                  )
-                ],
-                onChanged: (value) {
-                  controller.updateValue("calculationMethod", value);
-                })),
-
-            ListTile(
-              leading: const Icon(Icons.launch_rounded),
-              title: Text(l10n.timesToShowOnAppLaunch),
-              trailing: DropdownButton<int>(
-                value: settings["launchDefaultIndex"],
-                items: [
-                  DropdownMenuItem<int>(
-                    value: 0,
-                    child: Text(l10n.iqamahTimes),
-                  ),
-                  DropdownMenuItem<int>(
-                    value: 1,
-                    child: Text(l10n.athanTimes),
-                  )
-                ],
-                onChanged: (value) {
-                  controller.updateValue("launchDefaultIndex", value);
-                })),
-
-
-            // Notifications Section
-            ListTile(
-                title: Text(l10n.notifications,
-                    style:
-                        const TextStyle(fontWeight: FontWeight.bold, fontSize: 15))),
+            const SizedBox(height: 8),
 
             // Disabled Notifications Card
             if (isNotificationsDisabled && Platform.isAndroid) ...{
@@ -347,212 +238,270 @@ class _SettingsWidgetState extends State<SettingsView> {
                   )),
             },
 
-            /* Iqamah Alert Settings */
-            SwitchListTile(
-                value: settings["iqamahTimeAlert"] ?? false,
-                onChanged: (bool newValue) {
-                  controller.updateValue("iqamahTimeAlert", newValue);
-                },
-                secondary: const Icon(Icons.record_voice_over_rounded),
-                title: Text(l10n.iqamaahReminder),
-                subtitle: Text(l10n.iqamaahReminderDescription)),
+            SettingsSection(
+              id: "general",
+              icon: Icons.tune_rounded,
+              title: l10n.settingsGeneral,
+              description: l10n.settingsGeneralDescription,
+              children: [
+                SettingsDropdownTile<String?>(
+                  icon: Icons.dark_mode_rounded,
+                  title: l10n.colorTheme,
+                  selected: Provider.of<ThemeModeProvider>(context).themeModeStringValue,
+                  options: {null: l10n.defaultTheme, "Light": l10n.lightTheme, "Dark": l10n.darkTheme},
+                  onChanged: (value) => Provider.of<ThemeModeProvider>(context, listen: false).setThemeMode(value),
+                ),
 
-            ListTile(
-                enabled: settings["iqamahTimeAlert"] ?? false,
-                leading: const SizedBox(),
-                subtitle: Text(l10n.howManyMinutesBefore),
-                trailing: DropdownButton<int>(
-                    value: settings["iqamahTimeAlertTime"],
-                    items: _minutesItems(l10n, iqamahTimeValues),
-                    onChanged: (settings["iqamahTimeAlert"] ?? false)
-                        ? (value) {
-                            controller.updateValue("iqamahTimeAlertTime", value);
-                          }
-                        : null)),
-
-            SwitchListTile(
-                value: settings["announcementAlert"] ?? false,
-                onChanged: (bool newValue) {
-                  controller.updateValue("announcementAlert", newValue);
-                },
-                secondary: const Icon(Icons.notification_important_rounded),
-                title: Text(l10n.newAnnouncements),
-                subtitle: Text(l10n.newAnnouncementsDescription)),
-
-            /* Athan Alert Settings */
-            ListTile(
-                title: Text(l10n.athan,
-                    style:
-                        const TextStyle(fontWeight: FontWeight.bold, fontSize: 15))),
-
-
-            SwitchListTile(
-                value: settings["athanTimeAlert"] ?? false,
-                onChanged: (bool newValue) async {
-                  bool applied = await controller.updateValue("athanTimeAlert", newValue);
-                  if (!applied && context.mounted) {
-                    _showExactAlarmDeniedMessage();
-                  }
-                },
-                secondary: const Icon(Icons.timer_rounded),
-                title: Text(l10n.athanReminder),
-                subtitle: Text(l10n.athanReminderDescription)),
-
-            AlertPrayersTile(alertKey: "athanTimeAlert", settings: settings, onChanged: controller.updateValue),
-
-            AlertSoundTile(
-              slot: CustomAudioSlot.athan,
-              icon: const Icon(Icons.library_music_rounded),
-              title: l10n.athanAudioSelection,
-              description: l10n.athanAudioSelectionDescription,
-              enabled: settings["athanTimeAlert"] ?? false,
-              builtInSounds: {
-                AthanAlarmService.defaultAthanAudio: _localizedAthanAudioName(l10n, AthanAlarmService.defaultAthanAudio),
-                for (String audio in Config.androidAthanAudioOptions) audio: _localizedAthanAudioName(l10n, audio),
-              },
-              selectedSound: settings["athanAudio"],
-              customFilePath: settings["athanCustomAudioPath"] ?? "",
-              customFileName: settings["athanCustomAudioName"] ?? "",
-              allowCustomFile: Platform.isAndroid,
-              pickingSlot: _activePick?.slot,
-              onSoundSelected: (String value) {
-                controller.updateValue("athanAudio", value);
-              },
-              onChooseFile: () => _pickSound(CustomAudioSlot.athan),
-            ),
-
-            if (defaultTargetPlatform == TargetPlatform.android)
-              _buildVolumeTile(l10n, settingKey: "athanVolume", enabled: settings["athanTimeAlert"] ?? false),
-
-            ListTile(
-              leading: const Icon(Icons.play_circle_fill_rounded),
-              title: Text(l10n.athanNotificationPreviewTitle),
-              subtitle: Text(l10n.athanNotificationPreviewDescription),
-              onTap: () async {
-                await PrayerAlertSchedulerService.triggerAthanNotificationPreview(
-                  title: l10n.athanReminder,
-                  body: l10n.athanReminderDescription,
-                );
-              },
-            ),
-
-            /* Pre-Athan Reminder Settings */
-            // Not available on iOS yet
-            if (defaultTargetPlatform == TargetPlatform.android) ...[
-              SwitchListTile(
-                  value: reminderEnabled,
-                  onChanged: (bool newValue) async {
-                    bool applied = await controller.updateValue("preAthanReminderAlert", newValue);
-                    if (!applied && context.mounted) {
-                      _showExactAlarmDeniedMessage();
-                    }
+                SettingsDropdownTile<String?>(
+                  icon: Icons.language,
+                  title: l10n.appLanguage,
+                  selected: Provider.of<LocaleProvider>(context).localeStringValue,
+                  options: {
+                    null: l10n.defaultLanguage,
+                    for (Locale locale in context.findAncestorWidgetOfExactType<MaterialApp>()!.supportedLocales)
+                      locale.languageCode: lookupAppLocalizations(locale).localeFullName,
                   },
-                  secondary: const Icon(Icons.notifications_active_rounded),
-                  title: Text(l10n.preAthanReminder),
-                  subtitle: Text(l10n.preAthanReminderDescription)),
+                  onChanged: (value) => Provider.of<LocaleProvider>(context, listen: false).setLocale(value),
+                ),
 
-              AlertPrayersTile(alertKey: "preAthanReminderAlert", settings: settings, onChanged: controller.updateValue),
+                SettingsDropdownTile<String?>(
+                  icon: Icons.mosque,
+                  title: l10n.calculationMethod,
+                  selected: settings["calculationMethod"],
+                  options: {"hanafi": l10n.hanafi, "hanbali": l10n.hanbaliShafiMaliki},
+                  onChanged: (value) => controller.updateValue("calculationMethod", value),
+                ),
 
-              ListTile(
+                SettingsDropdownTile<int?>(
+                  icon: Icons.launch_rounded,
+                  title: l10n.timesToShowOnAppLaunch,
+                  selected: settings["launchDefaultIndex"],
+                  options: {0: l10n.iqamahTimes, 1: l10n.athanTimes},
+                  onChanged: (value) => controller.updateValue("launchDefaultIndex", value),
+                ),
+              ],
+            ),
+
+            SettingsSection(
+              id: "athan",
+              icon: Icons.volume_up_rounded,
+              title: l10n.athan,
+              description: l10n.settingsAthanDescription,
+              children: [
+                SwitchListTile(
+                    value: settings["athanTimeAlert"] ?? false,
+                    onChanged: (bool newValue) async {
+                      bool applied = await controller.updateValue("athanTimeAlert", newValue);
+                      if (!applied && context.mounted) {
+                        _showExactAlarmDeniedMessage();
+                      }
+                    },
+                    secondary: const Icon(Icons.timer_rounded),
+                    title: Text(l10n.athanReminder),
+                    subtitle: Text(l10n.athanReminderDescription)),
+
+                AlertPrayersTile(alertKey: "athanTimeAlert", settings: settings, onChanged: controller.updateValue),
+
+                AlertSoundTile(
+                  slot: CustomAudioSlot.athan,
+                  icon: const Icon(Icons.library_music_rounded),
+                  title: l10n.athanAudioSelection,
+                  description: l10n.athanAudioSelectionDescription,
+                  enabled: settings["athanTimeAlert"] ?? false,
+                  builtInSounds: {
+                    AthanAlarmService.defaultAthanAudio: _localizedAthanAudioName(l10n, AthanAlarmService.defaultAthanAudio),
+                    for (String audio in Config.androidAthanAudioOptions) audio: _localizedAthanAudioName(l10n, audio),
+                  },
+                  selectedSound: settings["athanAudio"],
+                  customFilePath: settings["athanCustomAudioPath"] ?? "",
+                  customFileName: settings["athanCustomAudioName"] ?? "",
+                  allowCustomFile: Platform.isAndroid,
+                  pickingSlot: _activePick?.slot,
+                  onSoundSelected: (String value) {
+                    controller.updateValue("athanAudio", value);
+                  },
+                  onChooseFile: () => _pickSound(CustomAudioSlot.athan),
+                ),
+
+                if (defaultTargetPlatform == TargetPlatform.android)
+                  _buildVolumeTile(l10n, settingKey: "athanVolume", enabled: settings["athanTimeAlert"] ?? false),
+
+                ListTile(
+                  leading: const Icon(Icons.play_circle_fill_rounded),
+                  title: Text(l10n.athanNotificationPreviewTitle),
+                  subtitle: Text(l10n.athanNotificationPreviewDescription),
+                  onTap: () async {
+                    await PrayerAlertSchedulerService.triggerAthanNotificationPreview(
+                      title: l10n.athanReminder,
+                      body: l10n.athanReminderDescription,
+                    );
+                  },
+                ),
+              ],
+            ),
+
+            // Not available on iOS yet
+            if (defaultTargetPlatform == TargetPlatform.android) SettingsSection(
+              id: "reminder",
+              icon: Icons.notifications_active_rounded,
+              title: l10n.preAthanReminder,
+              description: l10n.settingsReminderDescription,
+              children: [
+                SwitchListTile(
+                    value: reminderEnabled,
+                    onChanged: (bool newValue) async {
+                      bool applied = await controller.updateValue("preAthanReminderAlert", newValue);
+                      if (!applied && context.mounted) {
+                        _showExactAlarmDeniedMessage();
+                      }
+                    },
+                    secondary: const Icon(Icons.notifications_active_rounded),
+                    title: Text(l10n.preAthanReminder),
+                    subtitle: Text(l10n.preAthanReminderDescription)),
+
+                AlertPrayersTile(alertKey: "preAthanReminderAlert", settings: settings, onChanged: controller.updateValue),
+
+                SettingsDropdownTile<int>(
+                  title: l10n.preAthanReminderMinutes,
                   enabled: reminderEnabled,
-                  leading: const SizedBox(),
-                  // Wraps the dropdown below the label when large text doesn't fit on one line
-                  subtitle: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(l10n.preAthanReminderMinutes),
-                      DropdownButton<int>(
-                          value: reminderTimeValues.contains(reminderMinutes) ? reminderMinutes : 10,
-                          items: _minutesItems(l10n, reminderTimeValues),
-                          onChanged: reminderEnabled
-                              ? (value) {
-                                  controller.updateValue("preAthanReminderTime", value);
-                                }
-                              : null),
-                    ],
-                  )),
+                  selected: reminderTimeValues.contains(reminderMinutes) ? reminderMinutes : 10,
+                  options: _minutesOptions(l10n, reminderTimeValues),
+                  onChanged: (value) => controller.updateValue("preAthanReminderTime", value),
+                ),
 
-              AlertSoundTile(
-                slot: CustomAudioSlot.reminder,
-                icon: const Icon(Icons.music_note_rounded),
-                title: l10n.preAthanReminderSound,
-                enabled: reminderEnabled,
-                builtInSounds: {
-                  AthanAlarmService.systemNotificationAudio: l10n.phoneNotificationSound,
-                },
-                selectedSound: settings["preAthanReminderAudio"],
-                customFilePath: settings["preAthanReminderCustomAudioPath"] ?? "",
-                customFileName: settings["preAthanReminderCustomAudioName"] ?? "",
-                allowCustomFile: true,
-                pickingSlot: _activePick?.slot,
-                onSoundSelected: (String value) {
-                  controller.updateValue("preAthanReminderAudio", value);
-                },
-                onChooseFile: () => _pickSound(CustomAudioSlot.reminder),
-              ),
+                AlertSoundTile(
+                  slot: CustomAudioSlot.reminder,
+                  icon: const Icon(Icons.music_note_rounded),
+                  title: l10n.preAthanReminderSound,
+                  enabled: reminderEnabled,
+                  builtInSounds: {
+                    AthanAlarmService.systemNotificationAudio: l10n.phoneNotificationSound,
+                  },
+                  selectedSound: settings["preAthanReminderAudio"],
+                  customFilePath: settings["preAthanReminderCustomAudioPath"] ?? "",
+                  customFileName: settings["preAthanReminderCustomAudioName"] ?? "",
+                  allowCustomFile: true,
+                  pickingSlot: _activePick?.slot,
+                  onSoundSelected: (String value) {
+                    controller.updateValue("preAthanReminderAudio", value);
+                  },
+                  onChooseFile: () => _pickSound(CustomAudioSlot.reminder),
+                ),
 
-              _buildVolumeTile(l10n, settingKey: "preAthanReminderVolume", enabled: reminderEnabled),
+                _buildVolumeTile(l10n, settingKey: "preAthanReminderVolume", enabled: reminderEnabled),
 
-              ListTile(
-                leading: const Icon(Icons.play_circle_fill_rounded),
-                title: Text(l10n.preAthanReminderPreviewTitle),
-                subtitle: Text(l10n.preAthanReminderPreviewDescription),
-                onTap: () async {
-                  await PrayerAlertSchedulerService.triggerPreAthanReminderPreview(
-                    title: l10n.preAthanReminder,
-                    body: l10n.preAthanReminderDescription,
-                  );
-                },
-              ),
-            ],
-
-            // Info Section
-            ListTile(
-                title: Text(l10n.information,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 15))),
-
-            ListTile(
-              title: Text(l10n.adminTools),
-              leading: const Icon(Icons.admin_panel_settings),
-              onTap: () => {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (context) => 
-                      (FirebaseAuth.instance.currentUser == null) 
-                        ? const AdminAuthPage()
-                        : const AdminPage()),
-                )
-              },
+                ListTile(
+                  leading: const Icon(Icons.play_circle_fill_rounded),
+                  title: Text(l10n.preAthanReminderPreviewTitle),
+                  subtitle: Text(l10n.preAthanReminderPreviewDescription),
+                  onTap: () async {
+                    await PrayerAlertSchedulerService.triggerPreAthanReminderPreview(
+                      title: l10n.preAthanReminder,
+                      body: l10n.preAthanReminderDescription,
+                    );
+                  },
+                ),
+              ],
             ),
 
-            ListTile(
-              title: Text(l10n.sourceCode),
-              subtitle: Text(l10n.appIsOpenSource),
-              leading: const Icon(Icons.code),
-              onTap: () => {launchURL("https://github.com/Kelowna-Islamic-Center")}
+            SettingsSection(
+              id: "iqamah",
+              icon: Icons.campaign_rounded,
+              title: l10n.settingsIqamah,
+              description: l10n.settingsIqamahDescription,
+              children: [
+                /* Iqamah Alert Settings */
+                SwitchListTile(
+                    value: settings["iqamahTimeAlert"] ?? false,
+                    onChanged: (bool newValue) {
+                      controller.updateValue("iqamahTimeAlert", newValue);
+                    },
+                    secondary: const Icon(Icons.record_voice_over_rounded),
+                    title: Text(l10n.iqamaahReminder),
+                    subtitle: Text(l10n.iqamaahReminderDescription)),
+
+                SettingsDropdownTile<int?>(
+                  title: l10n.howManyMinutesBefore,
+                  enabled: settings["iqamahTimeAlert"] ?? false,
+                  selected: settings["iqamahTimeAlertTime"],
+                  options: _minutesOptions(l10n, iqamahTimeValues),
+                  onChanged: (value) => controller.updateValue("iqamahTimeAlertTime", value),
+                ),
+
+                SwitchListTile(
+                    value: settings["announcementAlert"] ?? false,
+                    onChanged: (bool newValue) {
+                      controller.updateValue("announcementAlert", newValue);
+                    },
+                    secondary: const Icon(Icons.notification_important_rounded),
+                    title: Text(l10n.newAnnouncements),
+                    subtitle: Text(l10n.newAnnouncementsDescription)),
+              ],
             ),
 
-            ListTile(
-              title: Text(l10n.documentation),
-              leading: const Icon(Icons.description_rounded),
-              onTap: () => {
-                launchURL("https://kelowna-islamic-center.github.io/documentation/")
-              },
+            // Not available on iOS yet
+            if (defaultTargetPlatform == TargetPlatform.android) SettingsSection(
+              id: "wallClock",
+              icon: Icons.stay_current_landscape_rounded,
+              title: l10n.settingsWallClock,
+              description: l10n.settingsWallClockDescription,
+              children: [
+                WallClockSettingsRows(
+                  settings: settings,
+                  onChanged: controller.updateValue,
+                  onChoosePicture: _pickWallClockPicture,
+                ),
+              ],
             ),
 
-            ListTile(
-              title: Text(l10n.masjidWebsite),
-              leading: const Icon(Icons.link),
-              onTap: () => {launchURL("http://org.thebcma.com/kelowna")},
-            ),
+            SettingsSection(
+              id: "information",
+              icon: Icons.info_rounded,
+              title: l10n.information,
+              description: l10n.settingsInformationDescription,
+              children: [
+                ListTile(
+                  title: Text(l10n.adminTools),
+                  leading: const Icon(Icons.admin_panel_settings),
+                  onTap: () => {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (context) => 
+                          (FirebaseAuth.instance.currentUser == null) 
+                            ? const AdminAuthPage()
+                            : const AdminPage()),
+                    )
+                  },
+                ),
 
-            ListTile(
-              title: Text(l10n.emailAddress),
-              leading: const Icon(Icons.link),
-              onTap: () => {launchURL("mailto:kelowna.secretary@thebcma.com")},
+                ListTile(
+                  title: Text(l10n.sourceCode),
+                  subtitle: Text(l10n.appIsOpenSource),
+                  leading: const Icon(Icons.code),
+                  onTap: () => {launchURL("https://github.com/Kelowna-Islamic-Center")}
+                ),
+
+                ListTile(
+                  title: Text(l10n.documentation),
+                  leading: const Icon(Icons.description_rounded),
+                  onTap: () => {
+                    launchURL("https://kelowna-islamic-center.github.io/documentation/")
+                  },
+                ),
+
+                ListTile(
+                  title: Text(l10n.masjidWebsite),
+                  leading: const Icon(Icons.link),
+                  onTap: () => {launchURL("http://org.thebcma.com/kelowna")},
+                ),
+
+                ListTile(
+                  title: Text(l10n.emailAddress),
+                  leading: const Icon(Icons.link),
+                  onTap: () => {launchURL("mailto:kelowna.secretary@thebcma.com")},
+                ),
+              ],
             ),
 
             // Support the App Card
@@ -592,6 +541,93 @@ class _SettingsWidgetState extends State<SettingsView> {
     ])));
 }}
 
+// A card that opens to show its settings. Stays as it is while the app is open.
+class SettingsSection extends StatelessWidget {
+  final String id;
+  final IconData icon;
+  final String title;
+  // What is inside, to find it without opening each one
+  final String description;
+  final List<Widget> children;
+
+  const SettingsSection({
+    super.key,
+    required this.id,
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) => Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+          key: PageStorageKey<String>("settings_$id"),
+          // Without the lines above and below
+          shape: const Border(),
+          collapsedShape: const Border(),
+          leading: Icon(icon),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          subtitle: Text(description),
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          children: children));
+}
+
+// Settings row with a dropdown that wraps below the title when large text doesn't fit on one line
+class SettingsDropdownTile<T> extends StatelessWidget {
+  // Without one, the row belongs to the row above it
+  final IconData? icon;
+  final String title;
+  final String? subtitle;
+  final T selected;
+  final Map<T, String> options;
+  final ValueChanged<T> onChanged;
+  final bool enabled;
+
+  const SettingsDropdownTile({
+    super.key,
+    this.icon,
+    required this.title,
+    this.subtitle,
+    required this.selected,
+    required this.options,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+      enabled: enabled,
+      leading: icon == null ? const SizedBox() : Icon(icon),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      // As high as the rows with a trailing dropdown
+      minVerticalPadding: 4,
+      title: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        children: [
+          Text(title),
+          // As wide as its longest option, but never wider than the row
+          IntrinsicWidth(
+            child: DropdownButton<T>(
+                isExpanded: true,
+                value: selected,
+                items: [
+                  for (MapEntry<T, String> option in options.entries)
+                    DropdownMenuItem<T>(
+                      value: option.key,
+                      child: Text(option.value, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: enabled ? (value) => onChanged(value as T) : null),
+          ),
+        ],
+      ));
+}
+
 // Everything about the wall clock, disabled until it is chosen as the landscape design
 class WallClockSettingsRows extends StatelessWidget {
   final Map<String, dynamic> settings;
@@ -602,59 +638,38 @@ class WallClockSettingsRows extends StatelessWidget {
 
   static const String _choosePictureAction = "choose_picture_action";
 
-  // Settings row with a dropdown that wraps below the title when large text doesn't fit on one line
+  Widget _buildHeading(String title) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Semantics(
+          header: true, child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15))));
+
   Widget _buildDropdownTile({
     required String settingKey,
     required IconData icon,
     required String title,
     required Map<String, String> options,
+    String? selected,
     bool enabled = true,
   }) {
-    String? selected = settings[settingKey];
+    selected ??= settings[settingKey];
 
-    return ListTile(
+    return SettingsDropdownTile<String>(
+        icon: icon,
+        title: title,
         enabled: enabled,
-        leading: Icon(icon),
-        // As high as the rows with a trailing dropdown
-        minVerticalPadding: 4,
-        title: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          children: [
-            Text(title),
-            // As wide as its longest option, but never wider than the row
-            IntrinsicWidth(
-              child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: options.containsKey(selected) ? selected : WallClockSettings.defaults[settingKey],
-                  items: [
-                    for (MapEntry<String, String> option in options.entries)
-                      DropdownMenuItem<String>(
-                        value: option.key,
-                        child: Text(option.value, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                  onChanged: enabled
-                      ? (value) {
-                          if (value == _choosePictureAction) {
-                            onChoosePicture();
-                          } else {
-                            onChanged(settingKey, value);
-                          }
-                        }
-                      : null),
-            ),
-          ],
-        ));
+        selected: options.containsKey(selected) ? selected! : WallClockSettings.defaults[settingKey],
+        options: options,
+        onChanged: (value) => value == _choosePictureAction ? onChoosePicture() : onChanged(settingKey, value));
   }
 
   @override
   Widget build(BuildContext context) {
     AppLocalizations l10n = AppLocalizations.of(context)!;
     bool isWallClock = settings[WallClockSettings.designKey] == WallClockSettings.wallClockDesign;
+    bool hasSky = (settings[WallClockSettings.showMoonKey] ?? true) || (settings[WallClockSettings.showHijriDateKey] ?? true);
+    WallClockSide side = WallClockSide.values.asNameMap()[settings[WallClockSettings.sideKey]] ?? WallClockSide.start;
 
-    return Column(children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _buildDropdownTile(
         settingKey: WallClockSettings.designKey,
         icon: Icons.stay_current_landscape_rounded,
@@ -664,6 +679,8 @@ class WallClockSettingsRows extends StatelessWidget {
           WallClockSettings.wallClockDesign: l10n.landscapeDesignWallClock,
         },
       ),
+
+      _buildHeading(l10n.wallClockHeading),
 
       _buildDropdownTile(
         settingKey: WallClockSettings.backgroundKey,
@@ -723,6 +740,40 @@ class WallClockSettingsRows extends StatelessWidget {
           secondary: const Icon(Icons.calendar_today_rounded),
           title: Text(l10n.wallClockShowDate)),
 
+      _buildHeading(l10n.prayerTimes),
+
+      _buildDropdownTile(
+        settingKey: WallClockSettings.sideKey,
+        icon: Icons.swap_horiz_rounded,
+        title: l10n.wallClockSide,
+        enabled: isWallClock,
+        selected: side.resolve(Directionality.of(context)).name,
+        options: {
+          WallClockSide.left.name: l10n.wallClockSideLeft,
+          WallClockSide.right.name: l10n.wallClockSideRight,
+        },
+      ),
+
+      _buildDropdownTile(
+        settingKey: WallClockSettings.accentKey,
+        icon: Icons.palette_rounded,
+        title: l10n.wallClockAccent,
+        enabled: isWallClock,
+        options: {
+          for (WallClockAccent accent in WallClockAccent.values) accent.name: getAccentName(l10n, accent),
+        },
+      ),
+
+      _buildDropdownTile(
+        settingKey: WallClockSettings.textColorKey,
+        icon: Icons.format_color_text_rounded,
+        title: l10n.wallClockTextColor,
+        enabled: isWallClock,
+        options: {
+          for (WallClockTextColor color in WallClockTextColor.values) color.name: getTextColorName(l10n, color),
+        },
+      ),
+
       SwitchListTile(
           value: settings[WallClockSettings.showIqamahKey] ?? true,
           onChanged: isWallClock
@@ -733,6 +784,19 @@ class WallClockSettingsRows extends StatelessWidget {
           secondary: const Icon(Icons.record_voice_over_rounded),
           title: Text(l10n.wallClockShowIqamah)),
 
+      _buildHeading(l10n.wallClockSky),
+
+      _buildDropdownTile(
+        settingKey: WallClockSettings.skyPositionKey,
+        icon: Icons.swap_vert_rounded,
+        title: l10n.wallClockSkyPosition,
+        enabled: isWallClock && hasSky,
+        options: {
+          WallClockSkyPosition.above.name: l10n.wallClockSkyAbove,
+          WallClockSkyPosition.below.name: l10n.wallClockSkyBelow,
+        },
+      ),
+
       SwitchListTile(
           value: settings[WallClockSettings.showMoonKey] ?? true,
           onChanged: isWallClock
@@ -742,6 +806,18 @@ class WallClockSettingsRows extends StatelessWidget {
               : null,
           secondary: const Icon(Icons.nightlight_round),
           title: Text(l10n.wallClockShowMoon)),
+
+      _buildDropdownTile(
+        settingKey: WallClockSettings.moonSizeKey,
+        icon: Icons.photo_size_select_large_rounded,
+        title: l10n.wallClockMoonSize,
+        enabled: isWallClock && (settings[WallClockSettings.showMoonKey] ?? true),
+        options: {
+          WallClockMoonSize.small.name: l10n.wallClockSizeSmall,
+          WallClockMoonSize.medium.name: l10n.wallClockSizeMedium,
+          WallClockMoonSize.large.name: l10n.wallClockSizeLarge,
+        },
+      ),
 
       SwitchListTile(
           value: settings[WallClockSettings.showHijriDateKey] ?? true,
