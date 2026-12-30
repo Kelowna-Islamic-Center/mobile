@@ -87,7 +87,7 @@ Scroll down on the main screen, below today's times. Changes are saved at once. 
 
 The sound uses the alarm volume. If that is 0 or the sound can't be played, the watch vibrates instead. A reminder shows for 15 seconds, then a quiet notification stays until the athan.
 
-When an alert starts, the display turns on and shows a notification with a **Stop** button (**OK** for a reminder). On some watches the alert screen opens instead. It always opens if you allow it with the [command below](#optional-always-open-the-alert-screen). If the Prayer Times app itself is open, the alert shows in it.
+When an alert starts, the display turns on and there is a notification with a **Stop** button (**OK** for a reminder). Depending on the watch, the notification shows at once, or you have to swipe up on the watch face. On some watches the alert screen opens instead. It always opens if you allow it with the [command below](#recommended-always-open-the-alert-screen). If the Prayer Times app itself is open, the alert shows in it.
 
 If the display is still off after 2 seconds, the app turns it on itself. Android 13 doesn't let it, so there the display may stay off until you raise your wrist.
 
@@ -202,9 +202,9 @@ You pair only once. For the next version, repeat steps 4 to 6. The port can chan
 
 If `adb` reports more than one device, add `-s WATCH_IP:PORT` after `adb`.
 
-### Optional: always open the alert screen
+### Recommended: always open the alert screen
 
-This lets the app open the alert screen by itself when an alert starts. The watch has no setting for it. Run it while the watch is connected, after step 5:
+This lets the app open the alert screen by itself when an alert starts. Without it, some watches show only a dot for a new notification, and you have to swipe up to reach **Stop**. The watch has no setting for it. Run the command once while the watch is connected, after step 5:
 
 ```bash
 adb shell appops set com.kelownamasjid.kelowna_islamic_center.wear SYSTEM_ALERT_WINDOW allow
