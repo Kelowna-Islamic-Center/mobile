@@ -112,6 +112,21 @@ void main() {
     }
   });
 
+  test("the athan and its reminder can be off for one prayer", () async {
+    setPreferences({"preAthanReminderAlert": true, "athanTimeAlert_fajr": false, "preAthanReminderAlert_isha": false});
+    await PrayerAlertSchedulerService.reconcileSchedules();
+    // Only isha, today and tomorrow
+    expect(timesOf("athan"), unorderedEquals(["2035-12-12T01:00:00", "2035-12-13T01:00:00"]));
+    // Only fajr
+    expect(timesOf("pre_athan"), unorderedEquals(["2035-12-11T12:50:00", "2035-12-12T12:50:00"]));
+    expect(timesOf("iqamah"), hasLength(4));
+
+    // Also picked up by a run that isn't forced
+    await (await SharedPreferences.getInstance()).setBool("athanTimeAlert_fajr", true);
+    await PrayerAlertSchedulerService.reconcileSchedules();
+    expect(timesOf("athan"), hasLength(4));
+  });
+
   test("there is no reminder before the athan on iOS", () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);

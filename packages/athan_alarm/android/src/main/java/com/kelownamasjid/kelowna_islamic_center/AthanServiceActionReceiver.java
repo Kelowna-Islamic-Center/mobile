@@ -19,6 +19,6 @@ public class AthanServiceActionReceiver extends BroadcastReceiver {
       return;
     }
 
-    context.stopService(new Intent(context, AthanAudioForegroundService.class));
+    AthanAudioForegroundService.stop(context);
   }
 }

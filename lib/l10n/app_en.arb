@@ -107,6 +107,8 @@
         }
     },
     "preAthanReminderDescription": "Show a notification a few minutes before each Athan.",
+    "alertPrayers": "Prayers",
+    "stopSound": "Stop",
     "preAthanReminderMinutes": "Time before Athan",
     "preAthanReminderSound": "Reminder Sound",
     "preAthanReminderPreviewTitle": "Preview Pre-Athan reminder",

@@ -5,6 +5,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import com.kelownamasjid.kelowna_islamic_center.AthanAlarmScheduler;
+import com.kelownamasjid.kelowna_islamic_center.AthanAudioForegroundService;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,16 +23,20 @@ public class AthanAlarmPlugin implements FlutterPlugin, MethodChannel.MethodCall
 
   private Context context;
   private MethodChannel channel;
+  private final AthanAudioForegroundService.PlaybackListener playbackListener =
+    isPlaying -> channel.invokeMethod("playbackChanged", isPlaying);
 
   @Override
   public void onAttachedToEngine(@NonNull FlutterPluginBinding binding) {
     context = binding.getApplicationContext();
     channel = new MethodChannel(binding.getBinaryMessenger(), CHANNEL);
     channel.setMethodCallHandler(this);
+    AthanAudioForegroundService.addPlaybackListener(playbackListener);
   }
 
   @Override
   public void onDetachedFromEngine(@NonNull FlutterPluginBinding binding) {
+    AthanAudioForegroundService.removePlaybackListener(playbackListener);
     channel.setMethodCallHandler(null);
     RescheduleLock.abandon(this);
   }
@@ -101,6 +106,13 @@ public class AthanAlarmPlugin implements FlutterPlugin, MethodChannel.MethodCall
         result.success(null);
         return;
       }
+      case "isPlaying":
+        result.success(AthanAudioForegroundService.isPlaying());
+        return;
+      case "stopPlayback":
+        AthanAudioForegroundService.stop(context);
+        result.success(null);
+        return;
       case "triggerTestAthanNow": {
         String title = call.argument("title");
         String body = call.argument("body");

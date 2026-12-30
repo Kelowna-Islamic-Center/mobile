@@ -107,6 +107,8 @@
         }
     },
     "preAthanReminderDescription": "عرض إشعار قبل دقائق من كل أذان.",
+    "alertPrayers": "الصلوات",
+    "stopSound": "إيقاف",
     "preAthanReminderMinutes": "الوقت قبل الأذان",
     "preAthanReminderSound": "صوت التذكير",
     "preAthanReminderPreviewTitle": "معاينة التذكير قبل الأذان",

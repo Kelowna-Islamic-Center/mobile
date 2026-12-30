@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
@@ -23,6 +24,8 @@ import androidx.core.app.NotificationCompat;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class AthanAudioForegroundService extends Service {
   private static final String TAG = "AthanAudioService";
@@ -38,9 +41,45 @@ public class AthanAudioForegroundService extends Service {
     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
     .build();
 
+  // The app and the background engine each listen. Main thread only, like the service itself.
+  private static final List<PlaybackListener> playbackListeners = new ArrayList<>();
+  private static boolean playing;
+
   private MediaPlayer mediaPlayer;
   private AudioManager audioManager;
   private AudioFocusRequest audioFocusRequest;
+
+  public interface PlaybackListener {
+    void onPlaybackChanged(boolean isPlaying);
+  }
+
+  public static void addPlaybackListener(PlaybackListener listener) {
+    playbackListeners.add(listener);
+  }
+
+  public static void removePlaybackListener(PlaybackListener listener) {
+    playbackListeners.remove(listener);
+  }
+
+  public static boolean isPlaying() {
+    return playing;
+  }
+
+  /** Stops the sound and removes its notification. Does nothing if nothing plays. */
+  public static void stop(Context context) {
+    context.stopService(new Intent(context, AthanAudioForegroundService.class));
+  }
+
+  private static void setPlaying(boolean isPlaying) {
+    if (playing == isPlaying) {
+      return;
+    }
+
+    playing = isPlaying;
+    for (PlaybackListener listener : new ArrayList<>(playbackListeners)) {
+      listener.onPlaybackChanged(isPlaying);
+    }
+  }
 
   @Override
   public void onCreate() {
@@ -81,6 +120,7 @@ public class AthanAudioForegroundService extends Service {
   public void onDestroy() {
     releasePlayer();
     abandonAudioFocus();
+    setPlaying(false);
     super.onDestroy();
   }
 
@@ -115,6 +155,7 @@ public class AthanAudioForegroundService extends Service {
       return true;
     });
     mediaPlayer.start();
+    setPlaying(true);
   }
 
   /** Ignores callbacks from a player that has been replaced. */

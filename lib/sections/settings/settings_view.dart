@@ -15,6 +15,7 @@ import "package:kelowna_islamic_center/sections/settings/admin/auth_guard.dart";
 import "package:kelowna_islamic_center/theme/theme.dart";
 import "package:kelowna_islamic_center/theme/theme_mode_provider.dart";
 import "package:kelowna_islamic_center/locales/locale_provider.dart";
+import "package:kelowna_islamic_center/sections/settings/alert_prayers_tile.dart";
 import "package:kelowna_islamic_center/sections/settings/alert_sound_tile.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_controller.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
@@ -324,7 +325,7 @@ class _SettingsWidgetState extends State<SettingsView> {
                 trailing: DropdownButton<int>(
                     value: settings["iqamahTimeAlertTime"],
                     items: _minutesItems(l10n, iqamahTimeValues),
-                    onChanged: (settings["iqamahTimeAlert"])
+                    onChanged: (settings["iqamahTimeAlert"] ?? false)
                         ? (value) {
                             controller.updateValue("iqamahTimeAlertTime", value);
                           }
@@ -357,6 +358,8 @@ class _SettingsWidgetState extends State<SettingsView> {
                 secondary: const Icon(Icons.timer_rounded),
                 title: Text(l10n.athanReminder),
                 subtitle: Text(l10n.athanReminderDescription)),
+
+            AlertPrayersTile(alertKey: "athanTimeAlert", settings: settings, onChanged: controller.updateValue),
 
             AlertSoundTile(
               slot: CustomAudioSlot.athan,
@@ -405,6 +408,8 @@ class _SettingsWidgetState extends State<SettingsView> {
                   secondary: const Icon(Icons.notifications_active_rounded),
                   title: Text(l10n.preAthanReminder),
                   subtitle: Text(l10n.preAthanReminderDescription)),
+
+              AlertPrayersTile(alertKey: "preAthanReminderAlert", settings: settings, onChanged: controller.updateValue),
 
               ListTile(
                   enabled: reminderEnabled,

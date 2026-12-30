@@ -25,12 +25,23 @@ class PrayerAlertSchedulerService {
   // Contains the date, so alerts are also rescheduled once a day. Missing after a failed run, so the next run tries again.
   static const String scheduleFingerprintKey = "scheduledPrayerAlertFingerprintV2";
 
+  // Prayers whose athan and reminder can be turned off one by one. On Fridays duhr stands for Jumuah.
+  static const List<String> athanPrayerIds = ["fajr", "duhr", "asr", "maghrib", "isha"];
+
   static final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
 
   static bool _isInitialized = false;
 
   @visibleForTesting
   static tz.TZDateTime Function() currentTime = KelownaTimezone.now;
+
+  // Preference that turns an alert ("athanTimeAlert" or "preAthanReminderAlert") off for one prayer. On if it isn't set.
+  static String prayerAlertKey(String alertKey, String prayerId) => "${alertKey}_$prayerId";
+
+  static Set<String> _readPrayersOff(SharedPreferences prefs, String alertKey) => {
+    for (String prayerId in athanPrayerIds)
+      if (!(prefs.getBool(prayerAlertKey(alertKey, prayerId)) ?? true)) prayerId,
+  };
 
   // Same as Platform.isAndroid, but can be changed in tests
   static bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
@@ -90,6 +101,8 @@ class PrayerAlertSchedulerService {
     bool athanEnabled = prefs.getBool("athanTimeAlert") ?? true;
     bool iqamahEnabled = prefs.getBool("iqamahTimeAlert") ?? true;
     int iqamahOffsetMinutes = prefs.getInt("iqamahTimeAlertTime") ?? 15;
+    Set<String> athanPrayersOff = _readPrayersOff(prefs, "athanTimeAlert");
+    Set<String> reminderPrayersOff = _readPrayersOff(prefs, "preAthanReminderAlert");
 
     String athanAudio = prefs.getString("athanAudio") ?? AthanAlarmService.defaultAthanAudio;
     String athanCustomAudioPath = prefs.getString("athanCustomAudioPath") ?? "";
@@ -135,6 +148,8 @@ class PrayerAlertSchedulerService {
       exactAlarmsAllowed: exactAlarmsAllowed,
       localeCode: localeCode,
       athanEnabled: athanEnabled,
+      athanPrayersOff: athanPrayersOff,
+      reminderPrayersOff: reminderPrayersOff,
       iqamahEnabled: iqamahEnabled,
       iqamahOffsetMinutes: iqamahOffsetMinutes,
       athanAudio: athanAudio,
@@ -181,6 +196,8 @@ class PrayerAlertSchedulerService {
       date: now,
       prayerItems: todayItems,
       athanEnabled: athanEnabled,
+      athanPrayersOff: athanPrayersOff,
+      reminderPrayersOff: reminderPrayersOff,
       iqamahEnabled: iqamahEnabled,
       iqamahOffsetMinutes: iqamahOffsetMinutes,
       athanAudio: athanAudio,
@@ -205,6 +222,8 @@ class PrayerAlertSchedulerService {
         ),
         prayerItems: nextDayItems,
         athanEnabled: athanEnabled,
+        athanPrayersOff: athanPrayersOff,
+        reminderPrayersOff: reminderPrayersOff,
         iqamahEnabled: iqamahEnabled,
         iqamahOffsetMinutes: iqamahOffsetMinutes,
         athanAudio: athanAudio,
@@ -299,6 +318,8 @@ class PrayerAlertSchedulerService {
     required DateTime date,
     required List<PrayerItem> prayerItems,
     required bool athanEnabled,
+    required Set<String> athanPrayersOff,
+    required Set<String> reminderPrayersOff,
     required bool iqamahEnabled,
     required int iqamahOffsetMinutes,
     required String athanAudio,
@@ -326,7 +347,7 @@ class PrayerAlertSchedulerService {
       }
 
       // Skip Jumuah athan, duhr athan replaces it on Fridays.
-      if (athanEnabled && prayerItem.id.toLowerCase() != "jumuah") {
+      if (athanEnabled && prayerItem.id.toLowerCase() != "jumuah" && !athanPrayersOff.contains(prayerItem.id.toLowerCase())) {
         DateTime? athanTime = _parsePrayerTimeForDate(prayerItem.startTime, date);
 
         if (athanTime != null && athanTime.isAfter(now)) {
@@ -334,13 +355,13 @@ class PrayerAlertSchedulerService {
 
           int athanId = _notificationId(date: date, prayerId: prayerItem.id, kind: "athan");
 
-          String title = "${l10n.athanReminder}: ${_localizedPrayerName(l10n, prayerItem.id)}";
+          String title = "${l10n.athanReminder}: ${localizedPrayerName(l10n, prayerItem.id)}";
           String body = l10n.athanReminderNotificationDescription(
-            _localizedPrayerName(l10n, prayerItem.id),
+            localizedPrayerName(l10n, prayerItem.id),
             DateFormat.jm(l10n.localeName).format(athanTime),
           );
 
-          _localizedPrayerName(l10n, prayerItem.id);
+          localizedPrayerName(l10n, prayerItem.id);
 
           isComplete &= await _tryScheduleAlert("athan", () async {
             // Try to use the native implementation of Athan scheduling for Android.
@@ -371,7 +392,7 @@ class PrayerAlertSchedulerService {
       }
 
       // Pre-athan reminder, independent of the athan alert. Must stay above the iqamah block since that one can skip to the next prayer.
-      if (reminderEnabled && prayerItem.id.toLowerCase() != "jumuah") {
+      if (reminderEnabled && prayerItem.id.toLowerCase() != "jumuah" && !reminderPrayersOff.contains(prayerItem.id.toLowerCase())) {
         DateTime? athanTime = _parsePrayerTimeForDate(prayerItem.startTime, date);
         DateTime? reminderTime = (athanTime == null) ? null : preAthanReminderTime(
           athanTime: athanTime,
@@ -385,9 +406,9 @@ class PrayerAlertSchedulerService {
           isComplete &= await _tryScheduleAlert("pre_athan", () => _schedulePreAthanReminder(
             reminderId: reminderId,
             reminderTime: reminderTime,
-            title: "${l10n.preAthanReminder}: ${_localizedPrayerName(l10n, prayerItem.id)}",
+            title: "${l10n.preAthanReminder}: ${localizedPrayerName(l10n, prayerItem.id)}",
             body: l10n.preAthanReminderNotificationDescription(
-              _localizedPrayerName(l10n, prayerItem.id),
+              localizedPrayerName(l10n, prayerItem.id),
               reminderOffsetMinutes,
             ),
             soundFilePath: useNativeAlarms ? reminderSoundFilePath : null,
@@ -419,9 +440,9 @@ class PrayerAlertSchedulerService {
 
             isComplete &= await _tryScheduleAlert("iqamah", () => _notifications.zonedSchedule(
               id: iqamahId,
-              title: "${l10n.iqamaahReminder}: ${_localizedPrayerName(l10n, prayerItem.id)}",
+              title: "${l10n.iqamaahReminder}: ${localizedPrayerName(l10n, prayerItem.id)}",
               body: l10n.iqamaahReminderNotificationDescription(
-                  _localizedPrayerName(l10n, prayerItem.id),
+                  localizedPrayerName(l10n, prayerItem.id),
                   iqamahOffsetMinutes.toString(),
                 ),
               scheduledDate: _toUtc(reminderTime),
@@ -670,7 +691,7 @@ class PrayerAlertSchedulerService {
     }
   }
 
-  static String _localizedPrayerName(AppLocalizations l10n, String prayerId) {
+  static String localizedPrayerName(AppLocalizations l10n, String prayerId) {
     switch (prayerId.toLowerCase()) {
       case "fajr":
         return l10n.fajr;
@@ -701,6 +722,8 @@ class PrayerAlertSchedulerService {
     required bool exactAlarmsAllowed,
     required String localeCode,
     required bool athanEnabled,
+    required Set<String> athanPrayersOff,
+    required Set<String> reminderPrayersOff,
     required bool iqamahEnabled,
     required int iqamahOffsetMinutes,
     required String athanAudio,
@@ -722,6 +745,8 @@ class PrayerAlertSchedulerService {
       exactAlarmsAllowed,
       localeCode,
       athanEnabled,
+      athanPrayersOff.join(","),
+      reminderPrayersOff.join(","),
       iqamahEnabled,
       iqamahOffsetMinutes,
       athanAudio,

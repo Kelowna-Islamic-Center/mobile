@@ -12,7 +12,7 @@ import "package:shared_preferences/shared_preferences.dart";
 
 class SettingsController {
   // Defaults for the pre-athan reminder and custom sounds, used when an older config.dart doesn't list them yet.
-  static const Map<String, dynamic> _alertDefaults = {
+  static final Map<String, dynamic> _alertDefaults = {
     "athanCustomAudioPath": "",
     "athanCustomAudioName": "",
     "preAthanReminderAlert": false,
@@ -20,6 +20,9 @@ class SettingsController {
     "preAthanReminderAudio": AthanAlarmService.systemNotificationAudio,
     "preAthanReminderCustomAudioPath": "",
     "preAthanReminderCustomAudioName": "",
+    for (String alertKey in ["athanTimeAlert", "preAthanReminderAlert"])
+      for (String prayerId in PrayerAlertSchedulerService.athanPrayerIds)
+        PrayerAlertSchedulerService.prayerAlertKey(alertKey, prayerId): true,
   };
 
   final Map<String, dynamic> settings = {};

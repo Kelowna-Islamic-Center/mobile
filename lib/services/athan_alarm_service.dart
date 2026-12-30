@@ -25,6 +25,30 @@ class AthanAlarmService {
   // Handled by MainActivity, so it only works while the app is open.
   static const MethodChannel _customAudioChannel = MethodChannel("com.kelownamasjid.kelowna_islamic_center/custom_audio");
 
+  // Whether a sound is playing through the native service. Only follows it after watchPlayback was called.
+  static final ValueNotifier<bool> isPlaying = ValueNotifier<bool>(false);
+
+  static Future<void> watchPlayback() async {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == "playbackChanged") {
+        isPlaying.value = call.arguments as bool;
+      }
+    });
+
+    try {
+      // An athan may already be playing when the app is opened
+      isPlaying.value = await _channel.invokeMethod<bool>("isPlaying") ?? false;
+    } catch (error) {
+      debugPrint("Could not ask whether an alert is playing: $error");
+    }
+  }
+
+  static Future<void> stopPlayback() => _channel.invokeMethod<void>("stopPlayback");
+
   // Turns the athan audio preference into a real raw resource name plus an optional custom file.
   // The resource name is never "custom", so it is always safe to use for resource lookups and as the fallback sound.
   static ({String soundResName, String? soundFilePath}) resolveAthanSound({
