@@ -29,11 +29,10 @@ import com.kelownamasjid.wear.alerts.DEC_30
 import com.kelownamasjid.wear.alerts.WINTER_TIMES
 import com.kelownamasjid.wear.alerts.at
 import com.kelownamasjid.wear.alerts.saveTimes
+import com.kelownamasjid.wear.alerts.useOffline
 import com.kelownamasjid.wear.alerts.useWinterTimes
-import com.kelownamasjid.wear.data.AppData
 import com.kelownamasjid.wear.data.CalculationMethod
 import com.kelownamasjid.wear.data.Language
-import com.kelownamasjid.wear.data.PrayerApi
 import com.kelownamasjid.wear.data.appData
 import com.kelownamasjid.wear.time.PrayerId
 import com.kelownamasjid.wear.time.PrayerMoment
@@ -169,7 +168,7 @@ class NextPrayerTileTest {
     @Test
     fun `shows the five times of the day, with Jumuah on Fridays`() {
         app.saveTimes(WINTER_TIMES + (PrayerId.FAJR to "06:50"))
-        app.useData(AppData(app, PrayerApi("http://127.0.0.1:1")) { now })
+        app.useOffline { now }
         now = at("2026-12-31T20:00")
         fun day(time: String) = shownAt(time).takeLast(10).chunked(2).map { it.joinToString(" ") }
         val thursday = listOf("Fajr 6:50", "Duhr 1:01", "Asr 3:19", "Maghrib 5:05", "Isha 6:44")
@@ -192,7 +191,7 @@ class NextPrayerTileTest {
     fun `an Isha after midnight stays in the list of the evening before`() {
         app.saveTimes(WINTER_TIMES + mapOf(PrayerId.FAJR to "03:10", PrayerId.ISHA to "00:10"))
         now = at("2026-12-31T23:00")
-        app.useData(AppData(app, PrayerApi("http://127.0.0.1:1")) { now })
+        app.useOffline { now }
         // Friday, but the list is still Thursday's
         assertTrue("Duhr" in shownAt("2027-01-01T00:09:59"))
         assertTrue("Jumuah" in shownAt("2027-01-01T00:10"))
@@ -223,13 +222,13 @@ class NextPrayerTileTest {
     @Test
     fun `the longest name and time fit with large letters`() {
         app.saveTimes(WINTER_TIMES + (PrayerId.JUMUAH to "12:48"))
-        app.useData(AppData(app, PrayerApi("http://127.0.0.1:1")) { now })
+        app.useOffline { now }
         screenshots("tile-large-letters", "2027-01-01T12:00", fontScale = 1.24f)
     }
 
     @Test
     fun `without times it asks to open the app`() {
-        app.useData(AppData(app, PrayerApi("http://127.0.0.1:1")) { now })
+        app.useOffline { now }
         assertEquals("Open the app to update the prayer times", spokenAt("13:55"))
         screenshots("tile-no-times", "13:55", fontScale = 1.24f)
     }

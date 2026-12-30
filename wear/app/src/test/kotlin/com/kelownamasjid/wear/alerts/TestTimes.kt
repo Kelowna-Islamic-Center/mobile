@@ -19,6 +19,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.robolectric.Shadows.shadowOf
@@ -44,8 +45,12 @@ fun pauseUntil(end: Instant) = Pause(from = end - Duration.ofDays(7), until = en
 /** Saved times for December 30 and 31, and a server that can't be reached. */
 fun PrayerTimesApp.useWinterTimes(now: () -> Instant) {
     saveTimes(WINTER_TIMES)
-    useData(AppData(this, PrayerApi("http://127.0.0.1:1"), now))
+    useOffline(now)
 }
+
+/** The saved times, and a server that can't be reached. A download fails before it returns, so no test depends on its timing. */
+fun PrayerTimesApp.useOffline(now: () -> Instant) =
+    useData(AppData(this, PrayerApi("http://127.0.0.1:1"), Dispatchers.Unconfined, now))
 
 fun Application.saveTimes(times: Map<PrayerId, String>) {
     fun saved(date: LocalDate) = SavedDay(day(date, times), CalculationMethod.HANAFI)

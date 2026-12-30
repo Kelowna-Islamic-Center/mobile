@@ -4,9 +4,16 @@ import android.content.Context
 import com.kelownamasjid.wear.PrayerTimesApp
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 
 /** The single instances of the settings and the prayer times. */
-class AppData(context: Context, api: PrayerApi = PrayerApi(), val now: () -> Instant = Instant::now) {
+class AppData(
+    context: Context,
+    api: PrayerApi = PrayerApi(),
+    downloadDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    val now: () -> Instant = Instant::now,
+) {
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
     val settings = SettingsStore(context, ::notifyListeners)
@@ -16,6 +23,7 @@ class AppData(context: Context, api: PrayerApi = PrayerApi(), val now: () -> Ins
         method = { settings.current.calculationMethod },
         now = now,
         onChanged = ::notifyListeners,
+        dispatcher = downloadDispatcher,
     )
 
     /**

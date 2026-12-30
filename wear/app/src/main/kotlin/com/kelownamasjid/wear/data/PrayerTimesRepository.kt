@@ -5,6 +5,7 @@ import com.kelownamasjid.wear.time.DayTimes
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -23,9 +24,10 @@ class PrayerTimesRepository(
     private val method: () -> CalculationMethod,
     private val now: () -> Instant,
     private val onChanged: () -> Unit,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     // Own scope: a caller that is cancelled must not stop a download that others wait for
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private var running: Deferred<Boolean>? = null
 
     @Volatile

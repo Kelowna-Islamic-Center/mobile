@@ -18,10 +18,9 @@ import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import com.kelownamasjid.wear.PrayerTimesApp
 import com.kelownamasjid.wear.R
 import com.kelownamasjid.wear.alerts.at
+import com.kelownamasjid.wear.alerts.useOffline
 import com.kelownamasjid.wear.alerts.useWinterTimes
-import com.kelownamasjid.wear.data.AppData
 import com.kelownamasjid.wear.data.Language
-import com.kelownamasjid.wear.data.PrayerApi
 import com.kelownamasjid.wear.time.ATHAN_PRAYERS
 import com.kelownamasjid.wear.time.PrayerMoment
 import com.kelownamasjid.wear.ui.MainActivity
@@ -186,7 +185,7 @@ class AthanComplicationServiceTest {
 
     @Test
     fun `without times, and after the last ones, it says so`() {
-        app.useData(AppData(app, PrayerApi("http://127.0.0.1:1")) { now })
+        app.useOffline { now }
         for (service in services) {
             assertEquals(listOf("Athan", "--:--"), request(service, ComplicationType.SHORT_TEXT).shownAt(now).texts().take(2))
         }

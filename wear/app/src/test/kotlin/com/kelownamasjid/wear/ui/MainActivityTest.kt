@@ -124,6 +124,11 @@ class MainActivityTest {
         compose.waitForIdle()
     }
 
+    /** For what comes after a download from [server]. */
+    private fun waitForNext(description: String) = wait {
+        compose.onAllNodes(hasContentDescription(description, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    }
+
     private fun assertNext(description: String) {
         compose.onNode(hasContentDescription(description, substring = true)).assertExists()
     }
@@ -260,15 +265,11 @@ class MainActivityTest {
         server.answer = { 500 to "" }
         app.useData(AppData(app, server.api()) { now })
         open()
-        wait { !app.appData.prayerTimes.isUpdating.value }
-        compose.waitForIdle()
-        assertNext("Asr in 1 hour and 24 minutes, at 3:19 PM. Times from 29 Dec. Connect to the internet. 21 Rajab")
+        waitForNext("Asr in 1 hour and 24 minutes, at 3:19 PM. Times from 29 Dec. Connect to the internet. 21 Rajab")
         server.answer = server::usualAnswer
         scenario.moveToState(Lifecycle.State.CREATED)
         scenario.moveToState(Lifecycle.State.RESUMED)
-        wait { !app.appData.prayerTimes.needsUpdate() }
-        compose.waitForIdle()
-        assertNext("Asr in 3 hours and 5 minutes, at 5:00 PM. 21 Rajab")
+        waitForNext("Asr in 3 hours and 5 minutes, at 5:00 PM. 21 Rajab")
     }
 
     @Test
@@ -336,7 +337,6 @@ class MainActivityTest {
         open()
         tap("Calculation")
         tap("Hanbali")
-        wait { !app.appData.prayerTimes.isUpdating.value }
         scrollTo("Connect to the internet")
         back()
         scrollTo("Asr is still Hanafi\nConnect to the internet")
@@ -352,9 +352,7 @@ class MainActivityTest {
         wait { compose.onAllNodes(hasText("Try again")).fetchSemanticsNodes().isNotEmpty() }
         server.answer = server::usualAnswer
         compose.onNodeWithText("Try again").assertHeightIsAtLeast(48.dp).performClick()
-        wait { app.appData.prayerTimes.days.value.isNotEmpty() }
-        compose.waitForIdle()
-        assertNext("Asr in 3 hours and 5 minutes, at 5:00 PM")
+        waitForNext("Asr in 3 hours and 5 minutes, at 5:00 PM")
     }
 
     @Test

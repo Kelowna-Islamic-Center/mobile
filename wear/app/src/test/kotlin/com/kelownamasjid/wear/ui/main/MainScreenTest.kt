@@ -10,11 +10,10 @@ import com.kelownamasjid.wear.alerts.at
 import com.kelownamasjid.wear.alerts.day
 import com.kelownamasjid.wear.alerts.pauseUntil
 import com.kelownamasjid.wear.alerts.shownNotifications
+import com.kelownamasjid.wear.alerts.useOffline
 import com.kelownamasjid.wear.alerts.useWinterTimes
-import com.kelownamasjid.wear.data.AppData
 import com.kelownamasjid.wear.data.CalculationMethod
 import com.kelownamasjid.wear.data.IftarCountdown
-import com.kelownamasjid.wear.data.PrayerApi
 import com.kelownamasjid.wear.data.PrayerTimesStore
 import com.kelownamasjid.wear.data.SavedDay
 import com.kelownamasjid.wear.data.appData
@@ -56,7 +55,7 @@ class MainScreenTest {
     private fun useTimesFrom(date: LocalDate, now: String) {
         val saved = SavedDay(day(date), CalculationMethod.HANAFI)
         PrayerTimesStore(app).save(saved, saved.copy(day = day(date.plusDays(1))))
-        app.useData(AppData(app, PrayerApi("http://127.0.0.1:1")) { at(now) })
+        app.useOffline { at(now) }
     }
 
     @Test
