@@ -1,0 +1,96 @@
+# Builds an Android app for testing on a device, without access to the masjid's Firebase project.
+# Prayer times and alerts work. Announcements, admin sign-in and changing the language in the app don't.
+# Not for the Play Store: that needs the real Firebase files and signing key.
+name: Android test build
+
+on:
+  push:
+    branches: [athan-reminders-and-flip-clock]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Create placeholder Firebase files
+        run: bash .github/create-placeholder-firebase.sh
+      - name: Test
+        shell: bash
+        run: |
+          flutter pub get
+          flutter test 2>&1 | tee test.log
+      - name: Show errors
+        if: failure()
+        run: bash .github/show-errors.sh test.log
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle', 'android/**/*.properties', 'packages/**/*.gradle', 'pubspec.lock') }}
+          restore-keys: gradle-
+      # The same key for every build, otherwise a new version can't be installed over an older one
+      - uses: actions/cache@v6
+        with:
+          path: ~/test-signing
+          key: test-signing-key-v1
+      - name: Prepare test signing
+        run: |
+          KEYSTORE="$HOME/test-signing/test.keystore"
+          if [ ! -f "$KEYSTORE" ]; then
+            mkdir -p "$HOME/test-signing"
+            keytool -genkeypair -keystore "$KEYSTORE" -storepass android -keypass android -alias test \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Test build"
+          fi
+          printf 'storeFile=%s\nstorePassword=android\nkeyAlias=test\nkeyPassword=android\n' "$KEYSTORE" > android/key.properties
+      - name: Create placeholder Firebase files
+        run: |
+          bash .github/create-placeholder-firebase.sh
+          # There is no Crashlytics project to upload to
+          mkdir -p ~/.gradle/init.d
+          echo 'allprojects { tasks.configureEach { if (name.startsWith("uploadCrashlytics")) { enabled = false } } }' > ~/.gradle/init.d/no-crashlytics-upload.gradle
+      - name: Build
+        shell: bash
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-arm,android-arm64 --build-number "$((1000 + GITHUB_RUN_NUMBER))" 2>&1 | tee build.log
+          mv build/app/outputs/flutter-apk/app-release.apk kelowna-prayer-times-test.apk
+      - name: Show errors
+        if: failure()
+        run: bash .github/show-errors.sh build.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kelowna-prayer-times-test
+          path: kelowna-prayer-times-test.apk
+          if-no-files-found: error
+          retention-days: 30
