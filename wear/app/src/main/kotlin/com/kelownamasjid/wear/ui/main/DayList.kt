@@ -1,6 +1,7 @@
 package com.kelownamasjid.wear.ui.main
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -26,6 +27,7 @@ import com.kelownamasjid.wear.data.appData
 import com.kelownamasjid.wear.ui.formatDate
 import com.kelownamasjid.wear.ui.formatTime
 import com.kelownamasjid.wear.ui.formatWeekdayAndDate
+import com.kelownamasjid.wear.ui.isDimmed
 import com.kelownamasjid.wear.ui.nameId
 import com.kelownamasjid.wear.ui.settings.nameId
 import com.kelownamasjid.wear.ui.theme.PastText
@@ -53,6 +55,25 @@ fun ListTitle(state: MainState, isUpdating: Boolean, chosen: CalculationMethod) 
 private fun otherMethod(state: MainState, chosen: CalculationMethod): CalculationMethod? =
     LocalContext.current.appData.prayerTimes.methodOf(state.date)?.takeIf { it != chosen }
 
+/** The small time at the top is the watch's own. It differs while travelling, or in winter with old zone data. */
+@Composable
+fun KelownaTimeNote() {
+    Text(
+        text = stringResource(R.string.kelowna_time_note),
+        modifier = Modifier.fillMaxWidth(0.8f).padding(bottom = 4.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontSize = 12.sp,
+        textAlign = TextAlign.Center,
+    )
+}
+
+/** Only an outline on a dimmed display, where bright areas cost battery. */
+@Composable
+private fun Modifier.highlight(): Modifier {
+    val color = MaterialTheme.colorScheme.primaryContainer
+    return if (isDimmed()) border(1.dp, color, CircleShape) else background(color, CircleShape)
+}
+
 @Composable
 fun TimeRow(row: DayRow) {
     val isNext = row.status == RowStatus.NEXT
@@ -68,7 +89,7 @@ fun TimeRow(row: DayRow) {
     Row(
         modifier = Modifier
             .fillMaxWidth(width)
-            .then(if (isNext) Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape) else Modifier)
+            .then(if (isNext) Modifier.highlight() else Modifier)
             .heightIn(min = 25.dp)
             .padding(horizontal = 12.dp)
             .semantics(mergeDescendants = true) { if (isNext) stateDescription = spokenState },

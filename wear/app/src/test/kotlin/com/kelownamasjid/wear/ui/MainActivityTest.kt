@@ -1,6 +1,9 @@
 package com.kelownamasjid.wear.ui
 
+import android.content.Intent
 import android.os.Looper
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -18,6 +21,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import androidx.wear.compose.foundation.LocalAmbientModeManager
 import com.kelownamasjid.wear.PrayerTimesApp
 import com.kelownamasjid.wear.alerts.Alert
 import com.kelownamasjid.wear.alerts.AlertKind
@@ -34,6 +38,7 @@ import com.kelownamasjid.wear.data.Language
 import com.kelownamasjid.wear.data.appData
 import com.kelownamasjid.wear.time.ATHAN_PRAYERS
 import com.kelownamasjid.wear.time.PrayerId
+import com.kelownamasjid.wear.ui.main.MainScreen
 import java.time.Instant
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -135,6 +140,56 @@ class MainActivityTest {
         scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitForIdle()
         assertNext("Fajr in 10 hours and 57 minutes, at 6:57 AM")
+    }
+
+    @Test
+    fun `right again after a pause, without a stop`() {
+        open()
+        scenario.moveToState(Lifecycle.State.STARTED)
+        now = at("20:00")
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        assertNext("Fajr in 10 hours and 57 minutes, at 6:57 AM")
+    }
+
+    @Test
+    fun `follows the clock of the watch although its own wait stands still`() {
+        open()
+        for ((action, time, left) in listOf(
+            Triple(Intent.ACTION_TIME_TICK, "13:56", "1 hour and 23 minutes"),
+            Triple(Intent.ACTION_TIME_CHANGED, "14:19", "1 hour"),
+            Triple(Intent.ACTION_TIMEZONE_CHANGED, "14:20", "59 minutes"),
+        )) {
+            now = at(time)
+            app.sendBroadcast(Intent(action))
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.waitForIdle()
+            assertNext("Asr in $left, at 3:19 PM")
+        }
+    }
+
+    @Test
+    fun `dimmed it counts whole minutes with the ticks of the watch`() {
+        now = at("15:17")
+        open()
+        val ambient = FakeAmbientMode()
+        scenario.onActivity { activity ->
+            activity.setContent {
+                CompositionLocalProvider(LocalAmbientModeManager provides ambient) { MainScreen(openPage = {}) }
+            }
+        }
+        now = at("15:18:18")
+        compose.runOnIdle { ambient.isDimmed = true }
+        assertNext("Asr in 1 minute, at 3:19 PM")
+        now = at("15:19:01")
+        compose.runOnIdle { ambient.tick() }
+        assertNext("Maghrib in 1 hour and 46 minutes, at 5:05 PM")
+        now = at("17:04:30")
+        compose.runOnIdle { ambient.tick() }
+        assertNext("Maghrib in 1 minute, at 5:05 PM")
+        now = at("17:04:40")
+        compose.runOnIdle { ambient.isDimmed = false }
+        assertNext("Maghrib in 20 seconds, at 5:05 PM")
     }
 
     @Test

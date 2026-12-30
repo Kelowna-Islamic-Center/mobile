@@ -1,5 +1,7 @@
 package com.kelownamasjid.wear.ui.main
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import com.kelownamasjid.wear.PrayerTimesApp
 import com.kelownamasjid.wear.alerts.DEC_30
@@ -14,6 +16,7 @@ import com.kelownamasjid.wear.data.PrayerApi
 import com.kelownamasjid.wear.data.PrayerTimesStore
 import com.kelownamasjid.wear.data.SavedDay
 import com.kelownamasjid.wear.data.appData
+import com.kelownamasjid.wear.ui.FakeAmbientMode
 import com.kelownamasjid.wear.ui.roundScreenshots
 import java.time.LocalDate
 import java.util.TimeZone
@@ -61,6 +64,25 @@ class MainScreenTest {
     fun lastMinute() {
         app.useWinterTimes { at("15:18:18") }
         screenshots("main-last-minute")
+    }
+
+    @Test
+    fun dimmed() {
+        fun screenshots(name: String, item: Int) = roundScreenshots(name) {
+            CompositionLocalProvider(LocalAmbientModeManager provides FakeAmbientMode(isDimmed = true)) {
+                MainScreen(openPage = {}, rememberTransformingLazyColumnState(item))
+            }
+        }
+        screenshots("list-dimmed", item = 4)
+        app.useWinterTimes { at("15:18:18") }
+        screenshots("main-dimmed", item = 0)
+    }
+
+    /** A watch in Kelowna that doesn't know yet that winter time has ended there. */
+    @Test
+    fun otherClock() {
+        TimeZone.setDefault(TimeZone.getTimeZone("GMT-8"))
+        screenshots("list-other-clock", item = 4)
     }
 
     /** The widest countdown. */

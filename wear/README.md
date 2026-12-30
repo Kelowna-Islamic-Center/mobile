@@ -4,8 +4,6 @@ A standalone Wear OS app that shows the Kelowna prayer times and alerts you. It 
 
 ## What it does
 
-The app is in development. **Working now:**
-
 - Main screen with the next prayer and a countdown, and below it today's times. On Fridays with Jumuah
 - Settings, in English or Arabic
 - The times are saved for offline use
@@ -13,8 +11,6 @@ The app is in development. **Working now:**
 - A tile with the next prayer
 - Two complications for the watch face: **Past athan** and **Next athan**
 - A page to test the alerts
-
-The final review is still to come.
 
 ## How the code is organised
 
@@ -43,7 +39,8 @@ Texts are in `app/src/main/res/values` (English) and `values-ar` (Arabic). Libra
 - On Fridays it counts down to Jumuah instead of Duhr.
 - In summer, Isha can be after midnight. The list then stays on the evening before until Isha has come.
 - If the saved times are from another date, or Asr is still for the other calculation, a yellow text above the list says so.
-- The small time at the top is the watch's own clock. Prayer times are always in Kelowna's time.
+- The small time at the top is the watch's own clock. Prayer times are always in Kelowna's time. If the two differ, a line above the list says "Times are in Kelowna time". This happens while you travel, and in winter if the time zone data on the watch is old. The countdown is still right.
+- **While the display is dimmed:** on Wear OS 6 and newer the app stays visible. It then changes about once a minute, shows whole minutes instead of seconds, and draws only thin lines for the ring and the next prayer. On older versions the watch shows a blurred picture of the app with the time. When you raise your wrist, the countdown is right again at once.
 
 ## Settings
 
@@ -88,6 +85,8 @@ Scroll down on the main screen, below today's times. Changes are saved at once. 
 | Reminder | Twice, briefly | The watch's notification sound, at most 10 seconds |
 
 The sound uses the alarm volume. If that is 0 or the sound can't be played, the watch vibrates instead. A reminder shows for 15 seconds, then a quiet notification stays until the athan.
+
+The alert screen opens by itself only while the watch isn't in use. If you are using the watch, Android may show just a pop-up with a **Stop** button. If the Prayer Times app itself is open, the alert screen shows in it.
 
 ### Without permission
 

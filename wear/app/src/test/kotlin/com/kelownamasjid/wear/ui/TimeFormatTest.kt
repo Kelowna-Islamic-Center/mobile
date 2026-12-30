@@ -8,6 +8,8 @@ import com.kelownamasjid.wear.data.Language
 import java.util.TimeZone
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -66,6 +68,21 @@ class TimeFormatTest {
         assertEquals("3:55", context.formatClock(at("13:55")))
         set24Hours(true)
         assertEquals("15:55", context.formatClock(at("13:55")))
+    }
+
+    @Test
+    fun `knows if the watch's clock differs from Kelowna's`() {
+        fun isSame(zone: String, now: String = "13:55"): Boolean {
+            TimeZone.setDefault(TimeZone.getTimeZone(zone))
+            return isWatchOnKelownaTime(at(now))
+        }
+        assertTrue(isSame("GMT-7"))
+        assertTrue("another zone with the same time", isSame("America/Phoenix"))
+        assertFalse("old zone data for Vancouver", isSame("GMT-8"))
+        assertFalse(isSame("America/Toronto"))
+        // Los Angeles still changes, as a watch with old data believes of Kelowna
+        assertTrue(isSame("America/Los_Angeles", "2026-07-01T12:00"))
+        assertFalse(isSame("America/Los_Angeles", "2026-12-30T12:00"))
     }
 
     @Test

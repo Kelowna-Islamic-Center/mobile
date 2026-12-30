@@ -68,6 +68,7 @@
     <string name="asr_still">العصر حتى الآن: %1$s</string>
     <string name="connect_to_update">اتصل بالإنترنت للتحديث</string>
     <string name="updating">جارٍ التحديث…</string>
+    <string name="kelowna_time_note">المواقيت بتوقيت كيلونا</string>
     <plurals name="hours">
         <item quantity="zero">%1$s ساعة</item>
         <item quantity="one">ساعة واحدة</item>

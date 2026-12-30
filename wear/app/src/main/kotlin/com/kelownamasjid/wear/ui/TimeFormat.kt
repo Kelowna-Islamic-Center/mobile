@@ -25,6 +25,10 @@ fun Context.formatTime(instant: Instant): String {
 /** What the watch's own clock shows, in the watch's time zone and without AM or PM. */
 fun Context.formatClock(now: Instant): String = formatDigits(now.atZone(ZoneId.systemDefault()).toLocalTime())
 
+/** Whether the watch's own clock shows the same as one in Kelowna. */
+fun isWatchOnKelownaTime(now: Instant): Boolean =
+    now.atZone(ZoneId.systemDefault()).toLocalDateTime() == KelownaTime.toLocal(now)
+
 /** Such as "Wed 30 Dec". */
 fun Context.formatWeekdayAndDate(date: LocalDate): String =
     getString(R.string.weekday_and_date, date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale), formatDate(date))

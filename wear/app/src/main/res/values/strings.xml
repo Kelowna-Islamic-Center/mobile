@@ -64,6 +64,7 @@
     <string name="asr_still">Asr is still %1$s</string>
     <string name="connect_to_update">Connect to update</string>
     <string name="updating">Updating…</string>
+    <string name="kelowna_time_note">Times are in Kelowna time</string>
     <plurals name="hours">
         <item quantity="one">%1$s hour</item>
         <item quantity="other">%1$s hours</item>

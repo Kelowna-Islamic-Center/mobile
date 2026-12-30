@@ -28,6 +28,15 @@ class TimeLeftTest {
     }
 
     @Test
+    fun `only whole minutes on a dimmed display`() {
+        fun left(now: String) = timeLeft(at(now), asr, withSeconds = false)
+        assertEquals(TimeLeft(0, 2, 0), left("15:17:59"))
+        assertEquals(TimeLeft(0, 1, 0), left("15:18:18"))
+        assertEquals(TimeLeft(0, 1, 0), left("15:18:59.999"))
+        assertEquals(20_000, millisUntilChange(at("15:18:40"), asr, withSeconds = false))
+    }
+
+    @Test
     fun `changes with the minute, and with the second in the last minute`() {
         assertEquals(60_000, millisUntilChange(at("13:55"), asr))
         assertEquals(500, millisUntilChange(at("13:55:59.500"), asr))

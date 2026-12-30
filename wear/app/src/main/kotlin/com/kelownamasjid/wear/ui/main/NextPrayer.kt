@@ -43,6 +43,7 @@ import com.kelownamasjid.wear.time.PrayerMoment
 import com.kelownamasjid.wear.ui.FixedLine
 import com.kelownamasjid.wear.ui.formatClock
 import com.kelownamasjid.wear.ui.formatTime
+import com.kelownamasjid.wear.ui.isDimmed
 import com.kelownamasjid.wear.ui.nameId
 import com.kelownamasjid.wear.ui.theme.RingTrack
 import java.time.Instant
@@ -51,12 +52,16 @@ import java.time.Instant
 @Composable
 fun NextPrayer(next: PrayerMoment, progress: Float, now: Instant, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val timeLeft = timeLeft(now, next.at)
+    val isDimmed = isDimmed()
+    // Seconds would stand still on a dimmed display
+    val timeLeft = timeLeft(now, next.at, withSeconds = !isDimmed)
     val name = stringResource(next.prayer.nameId)
     val at = stringResource(
         if (next.prayer == PrayerId.JUMUAH) R.string.next_jumuah_at else R.string.next_athan_at,
         context.formatTime(next.at),
     )
+    val countdownColor =
+        if (isDimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground
     val description = stringResource(R.string.spoken_next, name, context.speak(timeLeft), at)
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -64,7 +69,7 @@ fun NextPrayer(next: PrayerMoment, progress: Float, now: Instant, modifier: Modi
         // Drawn for the larger watch. Everything keeps its proportions on the smaller one, and must fit without scrolling.
         val scaled = Density(density.density * (maxWidth / 225.dp), density.fontScale.coerceAtMost(MAX_FONT_SCALE))
         CompositionLocalProvider(LocalDensity provides scaled) {
-            Ring(progress, Modifier.fillMaxSize())
+            Ring(progress, isDimmed, Modifier.fillMaxSize())
             Text(
                 text = context.formatClock(now),
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 5.dp),
@@ -79,10 +84,10 @@ fun NextPrayer(next: PrayerMoment, progress: Float, now: Instant, modifier: Modi
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 FixedLine(AnnotatedString(name), MaterialTheme.colorScheme.primary, size = 24, height = 34, FontWeight.Bold)
-                FixedLine(countdown(timeLeft), MaterialTheme.colorScheme.onBackground, size = 47, height = 54, FontWeight.Bold)
+                FixedLine(countdown(timeLeft), countdownColor, size = 47, height = 54, FontWeight.Bold)
                 FixedLine(AnnotatedString(at), MaterialTheme.colorScheme.onSurfaceVariant, size = 17, height = 34)
             }
-            Chevron(Modifier.align(Alignment.BottomCenter).padding(bottom = 23.dp))
+            if (!isDimmed) Chevron(Modifier.align(Alignment.BottomCenter).padding(bottom = 23.dp))
         }
     }
 }
@@ -140,14 +145,14 @@ private fun Context.speak(left: TimeLeft): String {
     }
 }
 
-/** Open at the top, where the time is. Clockwise in Arabic too, like a clock. */
+/** Open at the top, where the time is. Clockwise in Arabic too, like a clock. Only a thin line while dimmed. */
 @Composable
-private fun Ring(progress: Float, modifier: Modifier) {
+private fun Ring(progress: Float, isDimmed: Boolean, modifier: Modifier) {
     val color = MaterialTheme.colorScheme.primaryDim
     Canvas(modifier) {
-        val stroke = Stroke(RING_WIDTH.toPx(), cap = StrokeCap.Round)
+        val stroke = Stroke((if (isDimmed) DIMMED_RING_WIDTH else RING_WIDTH).toPx(), cap = StrokeCap.Round)
         inset(RING_WIDTH.toPx()) {
-            drawArc(RingTrack, RING_START, RING_SWEEP, useCenter = false, style = stroke)
+            if (!isDimmed) drawArc(RingTrack, RING_START, RING_SWEEP, useCenter = false, style = stroke)
             drawArc(color, RING_START, RING_SWEEP * progress, useCenter = false, style = stroke)
         }
     }
@@ -169,6 +174,7 @@ private fun Chevron(modifier: Modifier) {
 private const val MAX_FONT_SCALE = 1.15f
 private val UNIT_STYLE = SpanStyle(fontSize = 21.sp, fontWeight = FontWeight.Medium)
 private val RING_WIDTH = 6.dp
+private val DIMMED_RING_WIDTH = 1.5.dp
 
 // Degrees, clockwise from the right
 private const val RING_START = -62f

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
+import com.kelownamasjid.wear.ui.WithDimmedState
 
 private val Accent = Color(0xFF6FDD97)
 private val Ring = Color(0xFF35C46D)
@@ -30,7 +31,8 @@ private val Colors = ColorScheme(
     onBackground = Text,
 )
 
+/** For all screens. Also tells them when the display is dimmed. */
 @Composable
 fun PrayerTimesTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Colors, content = content)
+    MaterialTheme(colorScheme = Colors) { WithDimmedState(content) }
 }
