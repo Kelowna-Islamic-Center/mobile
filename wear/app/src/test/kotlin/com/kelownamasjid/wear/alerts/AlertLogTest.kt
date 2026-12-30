@@ -33,6 +33,15 @@ class AlertLogTest {
     }
 
     @Test
+    fun `an alert that came a moment early was on time`() {
+        fun delay(startedAt: String) = LoggedAlert(alert, AlertResult.VIBRATED, at(startedAt)).delay
+        assertEquals(Duration.ZERO, delay("15:08:59.991"))
+        assertEquals(Duration.ZERO, delay("15:08:58"))
+        assertEquals("the clock was set back", Duration.ofSeconds(-3), delay("15:08:57"))
+        assertEquals(Duration.ofMillis(9), delay("15:09:00.009"))
+    }
+
+    @Test
     fun `unreadable data is the same as none`() {
         for (text in listOf("", "{", "[null, 1, {}]")) {
             context.deviceProtectedPreferences("alert_log").edit().putString("entries", text).commit()

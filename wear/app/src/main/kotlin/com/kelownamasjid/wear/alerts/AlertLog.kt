@@ -20,7 +20,10 @@ enum class AlertResult { VIBRATED, PLAYED, NOTIFICATION, MISSED }
 
 /** [startedAt] is when the vibration or sound really started, null if the alert was missed. */
 data class LoggedAlert(val alert: Alert, val result: AlertResult, val startedAt: Instant?) {
-    val delay: Duration? get() = startedAt?.let { Duration.between(alert.trigger, it) }
+    /** An alarm that arrived a moment early counts as on time. A longer time before it means that the clock was set back. */
+    val delay: Duration? get() = startedAt?.let {
+        Duration.between(alert.trigger, it).takeUnless { delay -> delay.isNegative && delay >= EARLY_ALARM.negated() } ?: Duration.ZERO
+    }
 }
 
 /** The last alerts, to check on a real watch whether they come on time. */

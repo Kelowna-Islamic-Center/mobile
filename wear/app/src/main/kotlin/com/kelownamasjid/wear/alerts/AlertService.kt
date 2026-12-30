@@ -212,7 +212,8 @@ class AlertService : Service() {
         }
 
         private fun minutesLeft(alert: Alert, now: Instant): Int {
-            val seconds = Duration.between(now, alert.athanAt).seconds
+            // Not 11 minutes if the alarm for 10 arrived a moment early
+            val seconds = Duration.between(maxOf(now, alert.trigger), alert.athanAt).seconds
             return ((seconds + 59) / 60).coerceAtLeast(1).toInt()
         }
 

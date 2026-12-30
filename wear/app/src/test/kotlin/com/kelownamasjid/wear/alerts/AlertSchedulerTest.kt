@@ -408,4 +408,83 @@ class AlertSchedulerTest {
         assertEquals(DUHR, startedAlerts().single().prayer)
         assertEquals(AlertResult.NOTIFICATION, app.alerts.log.entries.value.first().result)
     }
+
+    @Test
+    fun `an alarm that arrives a little early starts its alert at once, and only once`() {
+        for ((time, trigger) in listOf("15:18:59.991" to "15:19", "17:04:58" to "17:05")) {
+            alarmArrives(time)
+            assertEquals(at(trigger), startedAlerts().single().trigger)
+            assertTrue("not again", clockTimes().first() > at(trigger))
+            assertEquals("wakes once more for the tile and the complications", at(trigger), alarmTimes().first())
+            system(Intent.ACTION_TIME_CHANGED)
+            assertTrue("nor after a change", clockTimes().first() > at(trigger))
+            now = at(trigger).plusSeconds(5)
+            app.deliver(Intent(app, AlarmReceiver::class.java))
+            assertTrue(startedAlerts().isEmpty())
+            assertTrue(alarmTimes().first() > now)
+        }
+    }
+
+    @Test
+    fun `an alarm that arrives more than 2 seconds early starts nothing yet`() {
+        alarmArrives("15:18:57.999")
+        assertTrue(startedAlerts().isEmpty())
+        assertEquals(at("15:19"), clockTimes().first())
+    }
+
+    @Test
+    fun `an early alarm for a reminder or a test starts it once`() {
+        app.data.settings.update { it.withReminder(ASR, 10) }
+        app.alerts.addTest(ASR, Duration.ofMinutes(1))
+        for (time in listOf("15:00:59.991", "15:01:05")) alarmArrives(time)
+        assertTrue(startedAlerts().single().isTest)
+        for (time in listOf("15:08:59.991", "15:09", "15:09:05")) alarmArrives(time)
+        assertEquals(Alert(AlertKind.REMINDER, ASR, at("15:19"), at("15:09")), startedAlerts().single())
+        assertEquals("the athan is still to come", at("15:19"), clockTimes().first())
+    }
+
+    @Test
+    fun `early, the Jumuah reminder still shows once and quietly during the Duhr athan`() {
+        app.saveTimes(WINTER_TIMES + (JUMUAH to "13:31"))
+        now = at("2027-01-01T12:00")
+        app.useData(AppData(app) { now })
+        app.data.settings.update { it.withReminder(JUMUAH, 30) }
+        alarmArrives("2027-01-01T13:00:59.991")
+        // The app may start again in between
+        restartWithSavedTimes("2027-01-01T13:00:59.995")
+        system(Intent.ACTION_TIME_CHANGED)
+        assertTrue(clockTimes().first() > at("2027-01-01T13:01"))
+        alarmArrives("2027-01-01T13:01:05")
+        assertEquals(DUHR, startedAlerts().single().prayer)
+        val logged = app.alerts.log.entries.value.filter { it.alert.trigger == at("2027-01-01T13:01") }
+        assertEquals(listOf(JUMUAH to AlertResult.NOTIFICATION), logged.map { it.alert.prayer to it.result })
+    }
+
+    /** Like [restart], but keeps the times that the test has saved. */
+    private fun restartWithSavedTimes(time: String) {
+        now = at(time)
+        app.onCreate()
+        app.useData(AppData(app) { now })
+    }
+
+    @Test
+    fun `an early alarm at the end of a pause starts the athan, and just before the end it doesn't`() {
+        now = at("14:19")
+        pause(PauseLength.HOUR)
+        alarmArrives("15:18:59.991")
+        assertEquals("the pause ends at 15:19", ASR, startedAlerts().single().prayer)
+
+        now = at("16:06")
+        pause(PauseLength.HOUR)
+        for (time in listOf("17:04:59.991", "17:05:05", "17:06")) alarmArrives(time)
+        assertTrue("the pause ends at 17:06", startedAlerts().isEmpty())
+    }
+
+    @Test
+    fun `an early alarm of a prayer without an alert comes back for it`() {
+        app.data.settings.update { it.copy(athans = emptySet()) }
+        alarmArrives("15:18:59.991")
+        assertTrue(startedAlerts().isEmpty())
+        assertEquals(at("15:19"), alarmTimes().first())
+    }
 }

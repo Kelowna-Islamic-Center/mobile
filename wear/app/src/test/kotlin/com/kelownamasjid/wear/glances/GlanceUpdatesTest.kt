@@ -1,5 +1,6 @@
 package com.kelownamasjid.wear.glances
 
+import android.app.AlarmManager
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
@@ -20,6 +21,8 @@ import com.kelownamasjid.wear.data.CalculationMethod
 import com.kelownamasjid.wear.data.FakeServer
 import com.kelownamasjid.wear.data.Language
 import com.kelownamasjid.wear.time.PrayerId
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -85,6 +88,20 @@ class GlanceUpdatesTest {
         for (time in listOf("15:19", "17:05", "18:44", "2026-12-31T06:57")) {
             alarmArrives(time)
             assertEquals(time, all, requests())
+        }
+    }
+
+    @Test
+    fun `asks for all at the athan too if its alarm arrived a little early, with and without an alert`() {
+        for ((athans, early) in listOf(emptySet<PrayerId>() to "15:18:59.991", setOf(PrayerId.MAGHRIB) to "17:04:59.991")) {
+            app.data.settings.update { it.copy(athans = athans) }
+            alarmArrives(early)
+            assertEquals("not yet", emptyList<String>(), requests())
+            now = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+                .minOf { Instant.ofEpochMilli(it.triggerAtMs) }
+            app.deliver(Intent(app, AlarmReceiver::class.java))
+            assertEquals(all, requests())
+            assertEquals(Duration.ofMillis(9), Duration.between(at(early), now))
         }
     }
 

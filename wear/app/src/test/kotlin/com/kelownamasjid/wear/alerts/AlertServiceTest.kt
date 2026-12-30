@@ -246,6 +246,18 @@ class AlertServiceTest {
     }
 
     @Test
+    fun `an alert that starts a little early has the usual texts`() {
+        now = at("15:08:58")
+        start(reminder)
+        assertEquals("in 10 minutes", notification().text())
+        AlertService.stop()
+        now = at("15:18:58")
+        start(athan)
+        assertEquals("Asr, 3:19 PM" to "Time for athan", notification().title() to notification().text())
+        assertTrue(vibrator.isVibrating)
+    }
+
+    @Test
     fun `vibrates if the alarm volume is 0`() {
         audioManager.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
         startWithSound(athan)

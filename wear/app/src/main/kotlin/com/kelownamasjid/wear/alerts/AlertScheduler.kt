@@ -30,7 +30,7 @@ class AlertScheduler(private val context: Context) {
     fun onAlarm() {
         val now = context.appData.now()
         val saved = store.load()
-        val due = saved.alerts.filter { it.trigger <= now }
+        val due = saved.alerts.filter { it.trigger <= now + EARLY_ALARM }
         val useful = due.filter { it.isStillUseful(now) }.sortedBy { it.trigger }
         val reminder = useful.lastOrNull { it.kind == AlertKind.REMINDER }
         val next = useful.lastOrNull { it.kind == AlertKind.ATHAN } ?: reminder
@@ -38,7 +38,14 @@ class AlertScheduler(private val context: Context) {
         // The service would do the same, but Android may refuse to start it
         reminder?.takeIf { it != next }?.let { AlertService.showQuietly(context, it) }
         (due - setOfNotNull(next, reminder)).forEach(log::addMissed)
-        plan(now, saved.copy(alerts = saved.alerts - due.toSet(), lastStarted = next?.takeUnless { it.isTest } ?: saved.lastStarted))
+        plan(
+            now,
+            SavedPlan(
+                alerts = saved.alerts - due.toSet(),
+                lastStarted = next?.takeUnless { it.isTest } ?: saved.lastStarted,
+                doneUntil = due.maxOfOrNull { it.trigger } ?: saved.doneUntil,
+            ),
+        )
     }
 
     /**
@@ -70,11 +77,16 @@ class AlertScheduler(private val context: Context) {
         val isPaused = settings.pauseEnd(now) != null
         // Forgotten if the clock was hours ahead and is right again, because then the athan is still to come
         val lastStarted = saved.lastStarted?.takeIf { it.trigger <= now + MAX_DELAY }
+        val doneUntil = saved.doneUntil?.takeIf { it <= now + EARLY_ALARM }
         val kept = saved.alerts.filter {
             if (it.isTest) it.trigger <= now + AlertPlanner.RANGE else it.trigger <= now && !isPaused
         }
-        val alerts = (kept + new.alerts.filterNot { lastStarted != null && it.repeats(lastStarted) }).sortedBy { it.trigger }
-        store.save(SavedPlan(alerts, lastStarted))
+        val toCome = new.alerts.filterNot {
+            (doneUntil != null && it.trigger <= doneUntil) || (lastStarted != null && it.repeats(lastStarted))
+        }
+        val alerts = (kept + toCome).sortedBy { it.trigger }
+        store.save(SavedPlan(alerts, lastStarted, doneUntil))
+        // After an early alarm its time is still one of the wake times, for the tile and the complications
         alarms.set(alertTimes = alerts.map { it.trigger }, wakeTimes = new.wakeTimes)
         planned.value = alerts
     }
