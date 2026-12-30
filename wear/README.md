@@ -151,6 +151,25 @@ For a new screen, call `roundScreenshots("name") { YourScreen() }` in a test, as
 
 The tile's pictures in `res/drawable-nodpi` and `res/drawable-ar-nodpi` are for the watch's list of tiles. If you change the tile, copy `tile-large-en.png` and `tile-large-ar.png` there as `tile_preview.png`.
 
+### Test on simulated watches
+
+**Actions > Galaxy Watch alert test** tests the alerts on simulated watches with Wear OS 3, 4, 5 and 6. It runs on every push to `galaxy-watch-app` that changes the alerts, the manifest or the test itself. You can also start it by hand. It checks:
+
+- an athan while the watch sleeps and saves battery, and how late it comes
+- the alert screen and its **Stop** button
+- a reminder that an athan replaces
+- a restart of the watch, and an update of the app
+- on Wear OS 6, the app on a dimmed display
+
+The log has a line with `PASS`, `FAIL` or `INFO` for each check. `INFO` is what the watch does and the app can't change. Screenshots and logs are at the bottom of the page.
+
+To run it on your own computer, start a simulated watch and then run the script. It changes the watch's settings and the app's data, so don't use it with a real watch:
+
+```bash
+./gradlew assembleDebug
+watch-test/run.sh app/build/outputs/apk/debug/app-debug.apk
+```
+
 ### Signing
 
 Without a key, the release APK is unsigned and can't be installed. To sign it, create `wear/key.properties`. Git ignores this file; never commit it or the key.
