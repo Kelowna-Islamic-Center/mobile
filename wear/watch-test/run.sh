@@ -157,9 +157,19 @@ sleep_watch() {
 }
 
 save_battery() {
-  watch "dumpsys battery unplug; settings put global low_power 1; dumpsys deviceidle force-idle deep"
+  watch "dumpsys battery unplug; settings put global low_power 1"
+  # Android turns the display on when the charger is gone
+  sleep 2
+  if is_awake; then
+    watch input keyevent SLEEP
+    if ! until_true 20 is_asleep; then say INFO "the watch doesn't sleep: $(wakefulness)"; fi
+  fi
+  watch dumpsys deviceidle force-idle deep
   echo "deep idle: $(watch dumpsys deviceidle get deep), low power: $(watch settings get global low_power), $(wakefulness)"
 }
+
+# Why the watch woke up, from its own log
+wake_ups() { watch logcat -b system -d -v time | grep -E 'PowerManagerService.*Waking up' | cut -c 1-200; }
 
 log_entry() { as_app cat "$FILES/alert_log.xml" | python3 "$TOOLS" result "$1" "$2" 2> /dev/null; }
 
@@ -287,10 +297,11 @@ paused() {
   if PAUSED_UNTIL=$((at + 60)) ASR_AT=$asr arm VIBRATE "$at"; then
     sleep_watch
     save_battery
-    check "the watch sleeps before the athan in the pause" [ "$(clock)" -lt "$at" ]
+    check "the watch sleeps before the athan in the pause" sleeps_before "$at"
     until_true 300 is_after $((at + 8))
     check "no alert runs in the pause" is_stopped
     check "the watch still sleeps" is_asleep
+    wake_ups
     if expect ATHAN "$asr" VIBRATED; then
       until_true 10 shows AlertActivity
       screenshot paused
@@ -302,6 +313,7 @@ paused() {
   fi
   end
 }
+sleeps_before() { is_asleep && [ "$(clock)" -lt "$1" ]; }
 is_after() { [ "$(clock)" -ge "$1" ]; }
 
 # The app is open and in use, and may not open the alert screen
