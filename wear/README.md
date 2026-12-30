@@ -2,6 +2,29 @@
 
 A standalone Wear OS app that shows the Kelowna prayer times and alerts you. It doesn't need a phone. It is made for the Galaxy Watch 5 and works on Wear OS 3 and newer (Android 11 to 16).
 
+## Contents
+
+- [What it does](#what-it-does)
+- [Install on a watch over Wi-Fi](#install-on-a-watch-over-wi-fi)
+  - [Recommended: always open the alert screen](#recommended-always-open-the-alert-screen)
+  - [If the update is refused](#if-the-update-is-refused)
+- [Main screen](#main-screen)
+- [Settings](#settings)
+- [Tile and complications](#tile-and-complications)
+- [How alerts work](#how-alerts-work)
+  - [Pause](#pause)
+  - [Without permission](#without-permission)
+  - [Test the alerts](#test-the-alerts)
+- [How the prayer times are fetched and kept](#how-the-prayer-times-are-fetched-and-kept)
+  - [Dates and time zone](#dates-and-time-zone)
+- [How the code is organised](#how-the-code-is-organised)
+- [Build and test](#build-and-test)
+  - [Screenshot tests](#screenshot-tests)
+  - [Test on simulated watches](#test-on-simulated-watches)
+  - [Build on GitHub](#build-on-github)
+  - [Permanent key](#permanent-key)
+  - [Sign an APK on your own computer](#sign-an-apk-on-your-own-computer)
+
 ## What it does
 
 - Main screen with the next prayer and a countdown, and below it today's times. On Fridays with Jumuah
@@ -14,26 +37,55 @@ A standalone Wear OS app that shows the Kelowna prayer times and alerts you. It 
 - Three complications for the watch face: **Past athan**, **Next athan** and **Countdown to athan**
 - A page to test the alerts
 
-## How the code is organised
+## Install on a watch over Wi-Fi
 
-`wear/` is a Gradle project of its own, separate from the Flutter app. All code is in the module `app`, in the package `com.kelownamasjid.wear`:
+You need `adb` on your computer. It is part of the [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools). The computer and the watch must be on the same Wi-Fi.
 
-| Folder | What it holds |
-| --- | --- |
-| `time/` | Prayers and times: Kelowna's time, which athan or prayer is past or next, the Friday rules, the Hijri date. Plain Kotlin, without Android |
-| `data/` | Fetching and saving the prayer times, the settings, the background update |
-| `alerts/` | Athan and reminder: planning, alarms, vibration, sound, notifications, the list of the last alerts |
-| `glances/` | What the tile and the complications share: what they show in the next 48 hours, and when they ask for an update |
-| `tile/` | The tile |
-| `complication/` | The three complications |
-| `ui/` | Screens, with Compose for Wear OS. Here: the list of all pages, the language of the app, how it writes a time |
-| `ui/main/` | The main screen: countdown, ring and today's times |
-| `ui/settings/` | The settings, one page for each |
-| `ui/alert/` | The alert screen |
-| `ui/test/` | The page to test the alerts |
-| `ui/theme/` | Colours |
+Menu names can differ a little between watch versions.
 
-Texts are in `app/src/main/res/values` (English) and `values-ar` (Arabic). Library versions are in `gradle/libs.versions.toml`.
+1. On the watch, open **Settings > About watch > Software information** and tap **Software version** seven times. This turns on developer mode.
+2. Open **Settings > Developer options** and turn on **ADB debugging**, then **Wireless debugging**.
+3. In **Wireless debugging**, tap **Pair new device**. The watch shows a code, an IP address and a pairing port. Use them on the computer, and type the code when asked:
+
+   ```bash
+   adb pair WATCH_IP:PAIRING_PORT
+   ```
+
+4. Go back to the **Wireless debugging** screen. It shows the same IP address with a **different port**. Connect to that one:
+
+   ```bash
+   adb connect WATCH_IP:PORT
+   ```
+
+5. Download [kelowna-prayer-times-watch.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-watch.apk) and install it from the folder it is in.
+
+   ```bash
+   adb install -r kelowna-prayer-times-watch.apk
+   ```
+
+6. Turn **Wireless debugging** off again. It drains the battery.
+
+You pair only once. For the next version, repeat steps 4 to 6. The port can change each time.
+
+If `adb` reports more than one device, add `-s WATCH_IP:PORT` after `adb`.
+
+### Recommended: always open the alert screen
+
+This lets the app open the alert screen by itself when an alert starts. Without it, some watches show only a dot for a new notification, and you have to swipe up to reach **Stop**. The watch has no setting for it. Run the command once while the watch is connected, after step 5:
+
+```bash
+adb shell appops set com.kelownamasjid.kelowna_islamic_center.wear SYSTEM_ALERT_WINDOW allow
+```
+
+Android calls this permission "display over other apps", but the app never does that. Updates keep it; after you uninstall the app, run the command again.
+
+### If the update is refused
+
+If `adb` shows `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the installed version is signed with another key. This happens once when changing to the [permanent key](#permanent-key). Without a permanent key it can happen again and again, because GitHub deletes the test key after about a week without a build. Uninstall the app first, then install it again. This deletes its settings.
+
+```bash
+adb uninstall com.kelownamasjid.kelowna_islamic_center.wear
+```
 
 ## Main screen
 
@@ -67,19 +119,23 @@ Scroll down on the main screen, below today's times. **Pause alerts** comes firs
 - The first version had one reminder time for all prayers. After the update every prayer has that time, and Jumuah is on if Duhr was.
 - If Android doesn't allow something that alerts need, a yellow button shows above the settings while an alert is on. Tap it to open the watch's setting for it.
 
-## How the prayer times are fetched and kept
+## Tile and complications
 
-- The watch fetches the times of today and tomorrow itself, over any internet connection it has.
-- It checks every 8 hours, and again when the calculation method (Hanafi or Hanbali) changes. It downloads only if something is missing. Android can delay this while the watch saves battery.
-- If an answer is missing the time of an athan, the app ignores it, keeps the saved times and tries again later.
-- It keeps the times of the last week. Without a connection for longer, it uses the latest times it has.
-- Times and settings can be read after a restart, before the watch is unlocked.
+- **Tile:** swipe from the watch face to the end of the tiles, add a tile and choose **Next prayer**. It shows the next prayer, the time left and the five times of the day. On Fridays Jumuah takes the place of Duhr.
+- **Complications:** hold the watch face, customize it, tap a place for a complication and choose **Past athan**, **Next athan** or **Countdown to athan**. They show athans, so on Fridays it is Duhr. Most places show the time without AM or PM. They show no warning when the saved times are old. A tap opens the app, which does.
+- **Countdown to athan** shows the time left, and where the watch face has room also the name of the prayer, an icon and a ring that fills up from the last athan to the next.
+- A yellow warning sign on the tile means that the times aren't the right ones for today, for example after more than a day without a connection, or while Asr is still for the other calculation. It goes away after an update.
+- Tap any of them to open the app.
 
-### Dates and time zone
+The watch gets the next 48 hours at once and changes them at the prayer by itself. The app also asks for an update at every prayer and when the times, the language or the clock change. This works with all alerts off. Some watch faces only use these updates.
 
-- Kelowna stays on UTC-7 all year since March 2026. The app has this rule built in, because the time zone data on a watch may be older. The time zone set on the watch doesn't matter.
-- The server doesn't know this rule yet. In winter its day starts an hour late, at 1:00 AM in Kelowna. The app takes this into account, so times are saved under the right date. It fetches the new day after 1:00 AM.
-- If the server is corrected, change the zone in `data/ServerDay.kt`.
+The watch counts down by itself, without waking the app:
+
+- **Tile:** this needs a watch with a newer version of tiles. An older one shows the tile without the countdown. If the watch's language is Arabic, some watches write the countdown with Arabic digits.
+- **Countdown to athan:** the watch face writes the time left, in the language of the watch. If that is English it is "1h 24m". Other languages are too long for hours and minutes, so there it is "in 1:24", with the "in" in the language of the app.
+- **Ring:** the watch face gets 20 steps from each athan to the next. For watch faces that can't use them, the watch also asks the app for the ring about every 30 minutes.
+
+If they ask you to open the app, there are no saved times, or the app couldn't update them for two days, for example after a force stop.
 
 ## How alerts work
 
@@ -131,23 +187,40 @@ Open the app and scroll down to **Test alert**.
 - **Last alerts** has the last 20, the newest first, with the planned time and how late the vibration or sound started. A few seconds are normal. **Missed** means that an alert didn't come, for example because the watch was off or a newer alert took its place. **Only a notification** means that a reminder came during an athan, or that Android didn't let the alert start.
 - A yellow line at the top shows what Android doesn't allow the app. Tap it to open the setting.
 
-## Tile and complications
+## How the prayer times are fetched and kept
 
-- **Tile:** swipe from the watch face to the end of the tiles, add a tile and choose **Next prayer**. It shows the next prayer, the time left and the five times of the day. On Fridays Jumuah takes the place of Duhr.
-- **Complications:** hold the watch face, customize it, tap a place for a complication and choose **Past athan**, **Next athan** or **Countdown to athan**. They show athans, so on Fridays it is Duhr. Most places show the time without AM or PM. They show no warning when the saved times are old. A tap opens the app, which does.
-- **Countdown to athan** shows the time left, and where the watch face has room also the name of the prayer, an icon and a ring that fills up from the last athan to the next.
-- A yellow warning sign on the tile means that the times aren't the right ones for today, for example after more than a day without a connection, or while Asr is still for the other calculation. It goes away after an update.
-- Tap any of them to open the app.
+- The watch fetches the times of today and tomorrow itself, over any internet connection it has.
+- It checks every 8 hours, and again when the calculation method (Hanafi or Hanbali) changes. It downloads only if something is missing. Android can delay this while the watch saves battery.
+- If an answer is missing the time of an athan, the app ignores it, keeps the saved times and tries again later.
+- It keeps the times of the last week. Without a connection for longer, it uses the latest times it has.
+- Times and settings can be read after a restart, before the watch is unlocked.
 
-The watch gets the next 48 hours at once and changes them at the prayer by itself. The app also asks for an update at every prayer and when the times, the language or the clock change. This works with all alerts off. Some watch faces only use these updates.
+### Dates and time zone
 
-The watch counts down by itself, without waking the app:
+- Kelowna stays on UTC-7 all year since March 2026. The app has this rule built in, because the time zone data on a watch may be older. The time zone set on the watch doesn't matter.
+- The server doesn't know this rule yet. In winter its day starts an hour late, at 1:00 AM in Kelowna. The app takes this into account, so times are saved under the right date. It fetches the new day after 1:00 AM.
+- If the server is corrected, change the zone in `data/ServerDay.kt`.
 
-- **Tile:** this needs a watch with a newer version of tiles. An older one shows the tile without the countdown. If the watch's language is Arabic, some watches write the countdown with Arabic digits.
-- **Countdown to athan:** the watch face writes the time left, in the language of the watch. If that is English it is "1h 24m". Other languages are too long for hours and minutes, so there it is "in 1:24", with the "in" in the language of the app.
-- **Ring:** the watch face gets 20 steps from each athan to the next. For watch faces that can't use them, the watch also asks the app for the ring about every 30 minutes.
+## How the code is organised
 
-If they ask you to open the app, there are no saved times, or the app couldn't update them for two days, for example after a force stop.
+`wear/` is a Gradle project of its own, separate from the Flutter app. All code is in the module `app`, in the package `com.kelownamasjid.wear`:
+
+| Folder | What it holds |
+| --- | --- |
+| `time/` | Prayers and times: Kelowna's time, which athan or prayer is past or next, the Friday rules, the Hijri date. Plain Kotlin, without Android |
+| `data/` | Fetching and saving the prayer times, the settings, the background update |
+| `alerts/` | Athan and reminder: planning, alarms, vibration, sound, notifications, the list of the last alerts |
+| `glances/` | What the tile and the complications share: what they show in the next 48 hours, and when they ask for an update |
+| `tile/` | The tile |
+| `complication/` | The three complications |
+| `ui/` | Screens, with Compose for Wear OS. Here: the list of all pages, the language of the app, how it writes a time |
+| `ui/main/` | The main screen: countdown, ring and today's times |
+| `ui/settings/` | The settings, one page for each |
+| `ui/alert/` | The alert screen |
+| `ui/test/` | The page to test the alerts |
+| `ui/theme/` | Colours |
+
+Texts are in `app/src/main/res/values` (English) and `values-ar` (Arabic). Library versions are in `gradle/libs.versions.toml`.
 
 ## Build and test
 
@@ -301,53 +374,3 @@ keyPassword=the text in password.txt
 On Windows, write the path with `/` too, for example `C:/Users/...`. Git ignores `key.properties`; never commit it or the key.
 
 The APK is then `app/build/outputs/apk/release/app-release.apk`.
-
-## Install on a watch over Wi-Fi
-
-You need `adb` on your computer. It is part of the [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools). The computer and the watch must be on the same Wi-Fi.
-
-Menu names can differ a little between watch versions.
-
-1. On the watch, open **Settings > About watch > Software information** and tap **Software version** seven times. This turns on developer mode.
-2. Open **Settings > Developer options** and turn on **ADB debugging**, then **Wireless debugging**.
-3. In **Wireless debugging**, tap **Pair new device**. The watch shows a code, an IP address and a pairing port. Use them on the computer, and type the code when asked:
-
-   ```bash
-   adb pair WATCH_IP:PAIRING_PORT
-   ```
-
-4. Go back to the **Wireless debugging** screen. It shows the same IP address with a **different port**. Connect to that one:
-
-   ```bash
-   adb connect WATCH_IP:PORT
-   ```
-
-5. Download [kelowna-prayer-times-watch.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-watch.apk) and install it from the folder it is in.
-
-   ```bash
-   adb install -r kelowna-prayer-times-watch.apk
-   ```
-
-6. Turn **Wireless debugging** off again. It drains the battery.
-
-You pair only once. For the next version, repeat steps 4 to 6. The port can change each time.
-
-If `adb` reports more than one device, add `-s WATCH_IP:PORT` after `adb`.
-
-### Recommended: always open the alert screen
-
-This lets the app open the alert screen by itself when an alert starts. Without it, some watches show only a dot for a new notification, and you have to swipe up to reach **Stop**. The watch has no setting for it. Run the command once while the watch is connected, after step 5:
-
-```bash
-adb shell appops set com.kelownamasjid.kelowna_islamic_center.wear SYSTEM_ALERT_WINDOW allow
-```
-
-Android calls this permission "display over other apps", but the app never does that. Updates keep it; after you uninstall the app, run the command again.
-
-### If the update is refused
-
-If `adb` shows `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the installed version is signed with another key. This happens once when changing to the [permanent key](#permanent-key). Without a permanent key it can happen again and again, because GitHub deletes the test key after about a week without a build. Uninstall the app first, then install it again. This deletes its settings.
-
-```bash
-adb uninstall com.kelownamasjid.kelowna_islamic_center.wear
-```

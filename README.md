@@ -6,6 +6,21 @@ The full documentation for this repository can be found on the [**Official Docum
 
 [![Read the Documentation](https://img.shields.io/badge/Read%20the%20Full%20Documentation-4CAF50?style=for-the-badge)](https://kelowna-islamic-center.github.io/documentation/mobile-app/)
 
+## Contents
+
+- [Features](#features)
+- [What This Branch Adds](#what-this-branch-adds)
+  - [1. Athan reminders and flip clock](#1-athan-reminders-and-flip-clock)
+    - [Where to find it](#where-to-find-it)
+    - [Test build](#test-build)
+  - [2. Galaxy Watch app](#2-galaxy-watch-app)
+- [Prerequisites](#prerequisites)
+- [Getting Started](#getting-started)
+- [Environment Setup](#environment-setup)
+- [Build & Distribution](#build--distribution)
+- [Project Source Structure](#project-source-structure)
+- [License](#license)
+
 ## Features
 
 - Fully Cross-platform (Android & iOS)
