@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -36,13 +37,15 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val running by AlertService.running.collectAsStateWithLifecycle()
+            // Keeps the open page and its place while an alert shows instead
+            val savedPages = rememberSaveableStateHolder()
             InAppLanguage {
                 PrayerTimesTheme {
                     // The alert screen doesn't open by itself without notifications, or while the app is in use
                     running?.let {
                         BackHandler(onBack = AlertService::stop)
                         AlertScreen(it, onStop = AlertService::stop)
-                    } ?: MainScreen()
+                    } ?: savedPages.SaveableStateProvider("pages") { AppPages() }
                 }
             }
         }

@@ -2,6 +2,7 @@ package com.kelownamasjid.wear.ui
 
 import android.app.Application
 import android.provider.Settings
+import com.kelownamasjid.wear.alerts.DEC_30
 import com.kelownamasjid.wear.alerts.at
 import com.kelownamasjid.wear.data.Language
 import java.util.TimeZone
@@ -56,5 +57,20 @@ class TimeFormatTest {
         assertEquals("15:19", format("15:19", Language.ENGLISH))
         RuntimeEnvironment.setQualifiers("+en-rUS")
         assertEquals("3:19 م", format("15:19", Language.ARABIC))
+    }
+
+    @Test
+    fun `the clock is the watch's own`() {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Toronto"))
+        set24Hours(false)
+        assertEquals("3:55", context.formatClock(at("13:55")))
+        set24Hours(true)
+        assertEquals("15:55", context.formatClock(at("13:55")))
+    }
+
+    @Test
+    fun `dates have Western digits in both languages`() {
+        assertEquals("Wed 30 Dec", context.inLanguage(Language.ENGLISH).formatWeekdayAndDate(DEC_30))
+        assertEquals("الأربعاء 30 ديسمبر", context.inLanguage(Language.ARABIC).formatWeekdayAndDate(DEC_30))
     }
 }

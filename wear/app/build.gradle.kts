@@ -80,6 +80,7 @@ roborazzi {
 dependencies {
     implementation(libs.wear.compose.material3)
     implementation(libs.wear.compose.foundation)
+    implementation(libs.wear.compose.navigation)
     implementation(libs.activity.compose)
     implementation(libs.work.runtime)
     implementation(libs.tiles)
@@ -87,6 +88,7 @@ dependencies {
     implementation(libs.protolayout.material3)
     implementation(libs.complications.data.source.ktx)
 
+    testImplementation(libs.compose.ui.test)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)

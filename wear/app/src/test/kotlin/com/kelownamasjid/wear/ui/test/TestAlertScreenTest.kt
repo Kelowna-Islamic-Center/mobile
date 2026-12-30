@@ -10,7 +10,6 @@ import com.kelownamasjid.wear.alerts.alerts
 import com.kelownamasjid.wear.alerts.at
 import com.kelownamasjid.wear.alerts.shownNotifications
 import com.kelownamasjid.wear.alerts.useWinterTimes
-import com.kelownamasjid.wear.data.AlertType
 import com.kelownamasjid.wear.time.PrayerId
 import com.kelownamasjid.wear.ui.roundScreenshots
 import org.junit.Assert.assertEquals
@@ -37,7 +36,7 @@ class TestAlertScreenTest {
 
     @Test
     fun `a test athan is planned for the next prayer`() {
-        TestAlerts(app, AlertType.VIBRATE, emptyList(), next = null, log = emptyList()).athanIn(15)
+        TestAlerts(app, emptyList(), next = null, log = emptyList()).athanIn(15)
         assertEquals(Alert(AlertKind.ATHAN, PrayerId.ASR, at("14:10"), isTest = true), app.alerts.plan.value.first())
     }
 
@@ -51,7 +50,7 @@ class TestAlertScreenTest {
     }
 
     @Test
-    fun buttons() = roundScreenshots("test-buttons") { TestAlertScreen(rememberTransformingLazyColumnState(4)) }
+    fun buttons() = roundScreenshots("test-buttons") { TestAlertScreen(rememberTransformingLazyColumnState(2)) }
 
     @Test
     fun log() {
@@ -59,7 +58,7 @@ class TestAlertScreenTest {
         log.addMissed(Alert(AlertKind.ATHAN, PrayerId.FAJR, at("06:57")))
         log.add(Alert(AlertKind.REMINDER, PrayerId.DUHR, at("13:01"), at("12:51")), AlertResult.VIBRATED, at("12:51:01"))
         log.add(Alert(AlertKind.ATHAN, PrayerId.DUHR, at("13:01"), isTest = true), AlertResult.NOTIFICATION, at("13:03"))
-        roundScreenshots("test-next") { TestAlertScreen(rememberTransformingLazyColumnState(7)) }
-        roundScreenshots("test-log") { TestAlertScreen(rememberTransformingLazyColumnState(9)) }
+        roundScreenshots("test-next") { TestAlertScreen(rememberTransformingLazyColumnState(5)) }
+        roundScreenshots("test-log") { TestAlertScreen(rememberTransformingLazyColumnState(7)) }
     }
 }

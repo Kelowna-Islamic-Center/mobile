@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,13 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -36,6 +35,7 @@ import androidx.wear.compose.material3.Text
 import com.kelownamasjid.wear.R
 import com.kelownamasjid.wear.alerts.AlertKind
 import com.kelownamasjid.wear.alerts.RunningAlert
+import com.kelownamasjid.wear.ui.FixedLine
 import com.kelownamasjid.wear.ui.formatTime
 import com.kelownamasjid.wear.ui.nameId
 
@@ -112,25 +112,11 @@ private fun AlertTexts(label: String, prayer: String, detail: String, detailSize
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         // Pushes the texts down, where the round screen is wider
         Spacer(Modifier.weight(1f))
-        Line(label, MaterialTheme.colorScheme.onSurfaceVariant, size = 14, height = 20)
-        Line(prayer, MaterialTheme.colorScheme.primary, size = 34, height = 46, FontWeight.Bold)
-        Line(detail, MaterialTheme.colorScheme.onBackground, detailSize, height = 36, FontWeight.Medium)
+        FixedLine(AnnotatedString(label), MaterialTheme.colorScheme.onSurfaceVariant, size = 14, height = 20)
+        FixedLine(AnnotatedString(prayer), MaterialTheme.colorScheme.primary, size = 34, height = 46, FontWeight.Bold)
+        FixedLine(AnnotatedString(detail), MaterialTheme.colorScheme.onBackground, detailSize, height = 36, FontWeight.Medium)
         Spacer(Modifier.weight(0.9f))
     }
-}
-
-/** The [height] is fixed, because Arabic letters would take more and push the first line out of the round screen. */
-@Composable
-private fun Line(text: String, color: Color, size: Int, height: Int, weight: FontWeight = FontWeight.Normal) {
-    val lineHeight = with(LocalDensity.current) { height.sp.toDp() }
-    Text(
-        text = text,
-        modifier = Modifier.height(lineHeight).wrapContentHeight(unbounded = true),
-        color = color,
-        fontSize = size.sp,
-        fontWeight = weight,
-        maxLines = 1,
-    )
 }
 
 private const val MAX_FONT_SCALE = 1.1f

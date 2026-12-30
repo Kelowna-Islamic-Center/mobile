@@ -4,6 +4,7 @@ import android.util.Log
 import com.kelownamasjid.wear.time.DayTimes
 import java.io.IOException
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,14 @@ class PrayerTimesRepository(
     /** Sorted by date, up to a week back. They stay usable while an update fails. */
     val days: StateFlow<List<DayTimes>> = savedDays.asStateFlow()
 
+    private val updating = MutableStateFlow(false)
+
+    /** Whether a download is running, by whoever asked for it. */
+    val isUpdating: StateFlow<Boolean> = updating.asStateFlow()
+
+    /** The method that the saved times of [date] were calculated with. Another one than in the settings until an update. */
+    fun methodOf(date: LocalDate): CalculationMethod? = saved.find { it.day.date == date }?.method
+
     /**
      * Whether the times of the server's today or tomorrow are missing or were calculated with another method.
      * With Kelowna's date it would ask in vain while the server is still on the day before, see [serverDate].
@@ -51,8 +60,19 @@ class PrayerTimesRepository(
 
     /** Downloads and saves the times, or waits for a download that is already running. Returns whether it worked. */
     suspend fun update(): Boolean = synchronized(this) {
-        running?.takeIf { it.isActive } ?: scope.async { download() }.also { running = it }
+        running?.takeIf { it.isActive } ?: start().also { running = it }
     }.await()
+
+    private fun start(): Deferred<Boolean> {
+        updating.value = true
+        return scope.async {
+            try {
+                download()
+            } finally {
+                updating.value = false
+            }
+        }
+    }
 
     private fun download(): Boolean {
         // Once more if the day or the method changed meanwhile

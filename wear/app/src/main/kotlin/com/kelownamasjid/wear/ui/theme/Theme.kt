@@ -11,6 +11,9 @@ private val HighlightedRow = Color(0xFF0E5A30)
 private val Card = Color(0xFF1E2621)
 private val Text = Color(0xFFEEF3EE)
 val WarningText = Color(0xFFFFC857)
+val PastText = Color(0xFF8B978E)
+val SettingValue = Color(0xFFA9DFBD)
+val RingTrack = Color(0xFF1F2A23)
 private val MutedText = Color(0xFFA3B0A6)
 
 private val Colors = ColorScheme(

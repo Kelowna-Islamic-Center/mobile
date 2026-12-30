@@ -6,14 +6,14 @@ A standalone Wear OS app that shows the Kelowna prayer times and alerts you. It 
 
 The app is in development. **Working now:**
 
-- The app shows the next athan and today's times, in English or Arabic, and saves them for offline use. The final design comes later
+- Main screen with the next prayer and a countdown, and below it today's times. On Fridays with Jumuah
+- Settings, in English or Arabic
+- The times are saved for offline use
 - Athan and reminder alerts with vibration or sound, also after a restart
 - A page to test the alerts
 
 **Not built yet:**
 
-- Main screen with the next prayer and a countdown
-- Settings. Until then every athan is on, reminders are off, and only the alert type can be changed, on the test page
 - A tile with the next prayer
 - Two complications for the watch face: the past athan and the next athan
 
@@ -26,12 +26,37 @@ The app is in development. **Working now:**
 | `time/` | Prayers and times: Kelowna's time, which athan or prayer is past or next, the Friday rules. Plain Kotlin, without Android |
 | `data/` | Fetching and saving the prayer times, the settings, the background update |
 | `alerts/` | Athan and reminder: planning, alarms, vibration, sound, notifications, the list of the last alerts |
-| `ui/` | Screens, with Compose for Wear OS. Also the language of the app and how it writes a time |
+| `ui/` | Screens, with Compose for Wear OS. Here: the list of all pages, the language of the app, how it writes a time |
+| `ui/main/` | The main screen: countdown, ring and today's times |
+| `ui/settings/` | The settings, one page for each |
 | `ui/alert/` | The screen that opens when an alert starts |
 | `ui/test/` | The page to test the alerts |
 | `ui/theme/` | Colours |
 
 Texts are in `app/src/main/res/values` (English) and `values-ar` (Arabic). Library versions are in `gradle/libs.versions.toml`.
+
+## Main screen
+
+- The countdown shows minutes, and seconds in the last minute. The ring fills from the previous prayer to the next.
+- On Fridays it counts down to Jumuah instead of Duhr.
+- In summer, Isha can be after midnight. The list then stays on the evening before until Isha has come.
+- If the saved times are from another date, or Asr is still for the other calculation, a yellow text above the list says so.
+- The small time at the top is the watch's own clock. Prayer times are always in Kelowna's time.
+
+## Settings
+
+Scroll down on the main screen, below today's times. Changes are saved at once. Swipe right to go back.
+
+| Setting | Choices | At first |
+| --- | --- | --- |
+| Athan | On or off for each prayer | All on |
+| Reminder | On or off for each prayer, and 5, 10, 15, 20 or 30 minutes before for all of them | All off, 10 minutes |
+| Alert type | Vibrate or sound, for athan and reminder | Vibrate |
+| Calculation | Hanafi or Hanbali. Only changes Asr, and needs a connection | Hanafi |
+| Language | The watch's language, English or Arabic | The watch's language, or English if it is neither |
+
+- Shurooq has no alert. On Fridays the athan is at Duhr, not at Jumuah, so the switch for Duhr counts.
+- If Android doesn't allow something that alerts need, a yellow button shows above the settings while an alert is on. Tap it to open the watch's setting for it.
 
 ## How the prayer times are fetched and kept
 

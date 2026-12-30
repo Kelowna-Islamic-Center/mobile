@@ -1,0 +1,113 @@
+package com.kelownamasjid.wear.ui.main
+
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import com.kelownamasjid.wear.PrayerTimesApp
+import com.kelownamasjid.wear.alerts.DEC_30
+import com.kelownamasjid.wear.alerts.FullScreenNotificationManager
+import com.kelownamasjid.wear.alerts.at
+import com.kelownamasjid.wear.alerts.day
+import com.kelownamasjid.wear.alerts.shownNotifications
+import com.kelownamasjid.wear.alerts.useWinterTimes
+import com.kelownamasjid.wear.data.AppData
+import com.kelownamasjid.wear.data.CalculationMethod
+import com.kelownamasjid.wear.data.PrayerApi
+import com.kelownamasjid.wear.data.PrayerTimesStore
+import com.kelownamasjid.wear.data.SavedDay
+import com.kelownamasjid.wear.data.appData
+import com.kelownamasjid.wear.ui.roundScreenshots
+import java.time.LocalDate
+import java.util.TimeZone
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
+
+/** Pictures of the main screen, scrolled to a different place in each. */
+@RunWith(RobolectricTestRunner::class)
+@Config(shadows = [FullScreenNotificationManager::class])
+class MainScreenTest {
+    private val app = RuntimeEnvironment.getApplication() as PrayerTimesApp
+    private val zone = TimeZone.getDefault()
+
+    @Before
+    fun setUp() {
+        TimeZone.setDefault(TimeZone.getTimeZone("GMT-7"))
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        FullScreenNotificationManager.isAllowed = true
+        app.useWinterTimes { at("13:55") }
+    }
+
+    @After
+    fun tearDown() = TimeZone.setDefault(zone)
+
+    private fun screenshots(name: String, item: Int = 0, fontScale: Float = 1f) = roundScreenshots(name, fontScale) {
+        MainScreen(openPage = {}, rememberTransformingLazyColumnState(item))
+    }
+
+    private fun useTimesFrom(date: LocalDate, now: String) {
+        val saved = SavedDay(day(date), CalculationMethod.HANAFI)
+        PrayerTimesStore(app).save(saved, saved.copy(day = day(date.plusDays(1))))
+        app.useData(AppData(app, PrayerApi("http://127.0.0.1:1")) { at(now) })
+    }
+
+    @Test
+    fun nextPrayer() = screenshots("main")
+
+    @Test
+    fun lastMinute() {
+        app.useWinterTimes { at("15:18:18") }
+        screenshots("main-last-minute")
+    }
+
+    /** The widest countdown. */
+    @Test
+    fun largeLetters() {
+        app.useWinterTimes { at("18:45") }
+        screenshots("main-large-letters", fontScale = 1.24f)
+        screenshots("list-large-letters", item = 4, fontScale = 1.24f)
+    }
+
+    @Test
+    fun list() = screenshots("list", item = 4)
+
+    @Test
+    fun friday() {
+        useTimesFrom(LocalDate.of(2027, 1, 1), now = "2027-01-01T12:00")
+        screenshots("list-friday", item = 4)
+    }
+
+    @Test
+    fun oldTimes() {
+        useTimesFrom(DEC_30.minusDays(3), now = "13:55")
+        screenshots("list-old", item = 3)
+    }
+
+    @Test
+    fun otherMethod() {
+        app.appData.settings.update { it.copy(calculationMethod = CalculationMethod.HANBALI) }
+        screenshots("list-other-method", item = 3)
+    }
+
+    @Test
+    fun noTimes() {
+        roundScreenshots("no-times") { NoTimes(isLoading = false, onRetry = {}) }
+        roundScreenshots("no-times-large-letters", fontScale = 1.24f) { NoTimes(isLoading = false, onRetry = {}) }
+        roundScreenshots("loading") { NoTimes(isLoading = true, onRetry = {}) }
+    }
+
+    @Test
+    fun settings() {
+        screenshots("settings", item = 10)
+        screenshots("settings-end", item = 14)
+    }
+
+    @Test
+    fun problem() {
+        app.shownNotifications().setNotificationsEnabled(false)
+        screenshots("main-problem", item = 8)
+    }
+}

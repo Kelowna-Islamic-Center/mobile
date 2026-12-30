@@ -49,4 +49,81 @@
     <string name="missed">فائت</string>
     <string name="delay_seconds">متأخر %1$s ث</string>
     <string name="only_notification">%1$s، إشعار فقط</string>
+
+    <!-- Main screen -->
+    <string name="countdown_hours">%1$s س %2$s د</string>
+    <string name="countdown_minutes">%1$s د</string>
+    <string name="countdown_seconds">%1$s ث</string>
+    <string name="next_athan_at">الأذان %1$s</string>
+    <string name="next_jumuah_at">الساعة %1$s</string>
+    <string name="spoken_next">%1$s بعد %2$s، %3$s</string>
+    <string name="spoken_and">%1$s و%2$s</string>
+    <string name="spoken_next_row">الصلاة القادمة</string>
+    <string name="weekday_and_date">%1$s %2$s</string>
+    <string name="day_and_month">%1$s %2$s</string>
+    <string name="loading_times">جارٍ تحميل المواقيت…</string>
+    <string name="check_connection">تحقق من الاتصال</string>
+    <string name="try_again">إعادة المحاولة</string>
+    <string name="times_from">مواقيت %1$s</string>
+    <string name="asr_still">العصر حتى الآن: %1$s</string>
+    <string name="connect_to_update">اتصل بالإنترنت للتحديث</string>
+    <string name="updating">جارٍ التحديث…</string>
+    <plurals name="hours">
+        <item quantity="zero">%1$s ساعة</item>
+        <item quantity="one">ساعة واحدة</item>
+        <item quantity="two">ساعتين</item>
+        <item quantity="few">%1$s ساعات</item>
+        <item quantity="many">%1$s ساعة</item>
+        <item quantity="other">%1$s ساعة</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="zero">%1$s دقيقة</item>
+        <item quantity="one">دقيقة واحدة</item>
+        <item quantity="two">دقيقتين</item>
+        <item quantity="few">%1$s دقائق</item>
+        <item quantity="many">%1$s دقيقة</item>
+        <item quantity="other">%1$s دقيقة</item>
+    </plurals>
+    <plurals name="seconds">
+        <item quantity="zero">%1$s ثانية</item>
+        <item quantity="one">ثانية واحدة</item>
+        <item quantity="two">ثانيتين</item>
+        <item quantity="few">%1$s ثوانٍ</item>
+        <item quantity="many">%1$s ثانية</item>
+        <item quantity="other">%1$s ثانية</item>
+    </plurals>
+
+    <!-- Settings -->
+    <string name="settings">الإعدادات</string>
+    <string name="off">متوقف</string>
+    <plurals name="athan_on">
+        <item quantity="zero">مفعّل لـ%1$s صلاة</item>
+        <item quantity="one">مفعّل لصلاة واحدة</item>
+        <item quantity="two">مفعّل لصلاتين</item>
+        <item quantity="few">مفعّل لـ%1$s صلوات</item>
+        <item quantity="many">مفعّل لـ%1$s صلاة</item>
+        <item quantity="other">مفعّل لـ%1$s صلاة</item>
+    </plurals>
+    <plurals name="prayers">
+        <item quantity="zero">%1$s صلاة</item>
+        <item quantity="one">صلاة واحدة</item>
+        <item quantity="two">صلاتان</item>
+        <item quantity="few">%1$s صلوات</item>
+        <item quantity="many">%1$s صلاة</item>
+        <item quantity="other">%1$s صلاة</item>
+    </plurals>
+    <string name="reminder_on">قبل %1$s، %2$s</string>
+    <string name="minutes_before">الدقائق قبل الأذان</string>
+    <string name="duhr_note">يشمل الظهر يوم الجمعة أيضًا. ليس لصلاة الجمعة تنبيه خاص.</string>
+    <string name="alert_type">نوع التنبيه</string>
+    <string name="default_choice">الافتراضي</string>
+    <string name="uses_alarm_volume">بمستوى صوت المنبّه</string>
+    <string name="calculation">طريقة الحساب</string>
+    <string name="hanafi">حنفي</string>
+    <string name="hanbali">حنبلي</string>
+    <string name="hanbali_others">والشافعي والمالكي</string>
+    <string name="calculation_note">يغيّر وقت العصر فقط</string>
+    <string name="language">اللغة</string>
+    <string name="language_of_watch">لغة الساعة</string>
+    <string name="try_it_now">جرّبه الآن</string>
 </resources>

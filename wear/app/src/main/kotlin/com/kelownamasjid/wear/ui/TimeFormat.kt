@@ -5,18 +5,43 @@ import android.text.format.DateFormat
 import com.kelownamasjid.wear.R
 import com.kelownamasjid.wear.time.KelownaTime
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
 
 /**
  * The time in Kelowna in the language of this context, such as "3:19 PM", "3:19 م" or "15:19".
  * With 12 or 24 hours as set on the watch, and always with Western digits.
  */
 fun Context.formatTime(instant: Instant): String {
-    val time = KelownaTime.toLocal(instant)
+    val time = KelownaTime.toLocal(instant).toLocalTime()
+    val digits = formatDigits(time)
+    if (is24Hours()) return digits
+    return getString(if (time.hour < 12) R.string.time_am else R.string.time_pm, digits)
+}
+
+/** What the watch's own clock shows, in the watch's time zone and without AM or PM. */
+fun Context.formatClock(now: Instant): String = formatDigits(now.atZone(ZoneId.systemDefault()).toLocalTime())
+
+/** Such as "Wed 30 Dec". */
+fun Context.formatWeekdayAndDate(date: LocalDate): String =
+    getString(R.string.weekday_and_date, date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale), formatDate(date))
+
+/** Such as "30 Dec". */
+fun Context.formatDate(date: LocalDate): String =
+    getString(R.string.day_and_month, date.dayOfMonth.toString(), date.month.getDisplayName(TextStyle.SHORT, locale))
+
+private val Context.locale: Locale get() = resources.configuration.locales[0]
+
+private fun Context.is24Hours(): Boolean =
     // Without the setting Android decides by the language, and that must be the watch's, not the app's
-    val is24Hours = DateFormat.is24HourFormat(applicationContext)
+    DateFormat.is24HourFormat(applicationContext)
+
+private fun Context.formatDigits(time: LocalTime): String {
     // Not a formatter for the language, it could use Arabic digits
     val minute = time.minute.toString().padStart(2, '0')
-    if (is24Hours) return "${time.hour}:$minute"
-    val hour = (time.hour + 11) % 12 + 1
-    return getString(if (time.hour < 12) R.string.time_am else R.string.time_pm, "$hour:$minute")
+    val hour = if (is24Hours()) time.hour else (time.hour + 11) % 12 + 1
+    return "$hour:$minute"
 }
