@@ -154,7 +154,7 @@ If they ask you to open the app, there are no saved times, or the app couldn't u
 
 The sound uses the alarm volume. If that is 0 or the sound can't be played, the watch vibrates instead. A reminder shows for 15 seconds, then a quiet notification stays until the athan or Jumuah.
 
-When an alert starts, the display turns on and there is a notification with a **Stop** button (**OK** for a reminder). Depending on the watch, the notification shows at once, or you have to swipe up on the watch face. On some watches the alert screen opens instead. It always opens if you allow it with the [command below](#recommended-always-open-the-alert-screen). If the Prayer Times app itself is open, the alert shows in it.
+When an alert starts, the display turns on and there is a notification with a **Stop** button (**OK** for a reminder). Depending on the watch, the notification shows at once, or you have to swipe up on the watch face. On some watches the alert screen opens instead. It always opens if you allow it with [this command](#recommended-always-open-the-alert-screen). If the Prayer Times app itself is open, the alert shows in it.
 
 While the alert is on the screen, its notification is a quiet one. Otherwise the watch would show it over the **Stop** button for a moment. If the alert screen hasn't opened after 3 seconds, the app posts a normal one.
 
@@ -172,7 +172,7 @@ Wear OS shows a notification at once only if it has a sound or a vibration. That
 ### Without permission
 
 - **Notifications off:** alerts still vibrate or play, but the watch may not show them. Open the app to stop the alert.
-- **Alert screen not allowed to open by itself** (Android 14 and newer): there is only the notification with its button, unless you used the command below.
+- **Alert screen not allowed to open by itself** (Android 14 and newer): there is only the notification with its button, unless you used [this command](#recommended-always-open-the-alert-screen).
 - **Exact alarms off** (only possible on Android 12): alerts can be late, and there is only a notification that vibrates.
 
 If the app is force-stopped in the watch's settings, Android removes its alarms. Open the app once to set them again.
