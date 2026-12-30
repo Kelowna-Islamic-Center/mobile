@@ -394,8 +394,12 @@ restart() {
   check "sets its alarms again without being opened" until_true 120 has_alarms
   say INFO "$((at - $(clock))) s before the athan"
   # A slow start of the watch may take longer than the athan's time
-  expect ATHAN "$at" VIBRATED 120
-  screenshot restart
+  if expect ATHAN "$at" VIBRATED 120; then
+    check "the alert screen opens" until_true 20 shows AlertActivity
+    check "the display is on" until_true 5 is_awake
+    check "Stop shows" until_true 10 has_stop
+    screenshot restart
+  fi
   until_true 40 is_stopped
   end
 }
@@ -409,7 +413,11 @@ update() {
   sleep 2
   check "the update installs" adbt install -r "$APK"
   check "sets its alarms again without being opened" until_true 60 has_alarms
-  expect ATHAN "$at" VIBRATED
+  if expect ATHAN "$at" VIBRATED; then
+    check "the alert screen opens" until_true 20 shows AlertActivity
+    check "Stop shows" until_true 10 has_stop
+    screenshot update
+  fi
   until_true 40 is_stopped
   end
 }
