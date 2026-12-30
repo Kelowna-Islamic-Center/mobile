@@ -291,7 +291,11 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
             onTap: _toggleMenu,
-            child: WallClockView(settings: widget.settings),
+            child: WallClockView(
+              settings: widget.settings,
+              // The alert icons come and go with the menu, using one keeps both a little longer
+              onAlertChanged: isMenuVisible ? () => _setMenuVisible(true) : null,
+            ),
           ),
         ),
         Align(

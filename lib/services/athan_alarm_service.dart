@@ -19,6 +19,9 @@ class AthanAlarmService {
   // Audio preference value and native sound name meaning "play the phone's default notification sound".
   static const String systemNotificationAudio = "system_notification";
   static const String defaultAthanAudio = "athan_default";
+  // Volume preference values: which of the phone's volumes an alert uses. The alarm volume also works while the phone is muted.
+  static const String alarmVolume = "alarm";
+  static const String notificationVolume = "notification";
 
   // Handled by the plugin in packages/athan_alarm, so it also works in background tasks.
   static const MethodChannel _channel = MethodChannel("com.kelownamasjid.kelowna_islamic_center/athan_alarm");
@@ -92,6 +95,7 @@ class AthanAlarmService {
     required String body,
     required String soundResName,
     String? soundFilePath,
+    String soundVolume = alarmVolume,
   }) async {
     if (!Platform.isAndroid) {
       return;
@@ -104,6 +108,7 @@ class AthanAlarmService {
       "body": body,
       "soundResName": soundResName,
       "soundFilePath": soundFilePath,
+      "soundVolume": soundVolume,
     });
   }
 
@@ -147,6 +152,7 @@ class AthanAlarmService {
     required String body,
     required String soundResName,
     String? soundFilePath,
+    String soundVolume = alarmVolume,
   }) async {
     if (!Platform.isAndroid) {
       return;
@@ -157,6 +163,7 @@ class AthanAlarmService {
       "body": body,
       "soundResName": soundResName,
       "soundFilePath": soundFilePath,
+      "soundVolume": soundVolume,
     });
   }
 

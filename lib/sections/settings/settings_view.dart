@@ -79,6 +79,31 @@ class _SettingsWidgetState extends State<SettingsView> {
     }).toList();
   }
 
+  // Which of the phone's volumes an alert uses
+  Widget _buildVolumeTile(AppLocalizations l10n, {required String settingKey, required bool enabled}) {
+    String volume = settings[settingKey] ?? AthanAlarmService.alarmVolume;
+
+    return ListTile(
+        enabled: enabled,
+        leading: const Icon(Icons.volume_up_rounded),
+        // Wraps the dropdown below the label when large text doesn't fit on one line
+        title: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(l10n.alertVolume),
+            DropdownButton<String>(
+                value: volume,
+                items: [
+                  DropdownMenuItem<String>(value: AthanAlarmService.alarmVolume, child: Text(l10n.alarmVolume)),
+                  DropdownMenuItem<String>(value: AthanAlarmService.notificationVolume, child: Text(l10n.notificationVolume)),
+                ],
+                onChanged: enabled ? (value) => controller.updateValue(settingKey, value) : null),
+          ],
+        ),
+        subtitle: Text(volume == AthanAlarmService.alarmVolume ? l10n.alarmVolumeDescription : l10n.notificationVolumeDescription));
+  }
+
   @override
   void initState() {
     controller = SettingsController(onSettingsChanged: (newSettings) {
@@ -150,7 +175,7 @@ class _SettingsWidgetState extends State<SettingsView> {
       }
     } on PlatformException catch (error) {
       if (mounted && error.code != "busy") {
-        _showSoundFileError(error.code);
+        _showFileError(error.code);
       }
     } finally {
       if (mounted) {
@@ -159,10 +184,20 @@ class _SettingsWidgetState extends State<SettingsView> {
     }
   }
 
-  void _showSoundFileError(String code) {
+  Future<void> _pickWallClockPicture() async {
+    try {
+      await controller.pickWallClockPicture();
+    } on PlatformException catch (error) {
+      if (mounted && error.code != "busy") {
+        _showFileError(error.code, isPicture: true);
+      }
+    }
+  }
+
+  void _showFileError(String code, {bool isPicture = false}) {
     AppLocalizations l10n = AppLocalizations.of(context)!;
     String message = switch (code) {
-      "unsupported_file" => l10n.soundFileUnsupported,
+      "unsupported_file" => isPicture ? l10n.pictureUnsupported : l10n.soundFileUnsupported,
       "too_large" => l10n.soundFileTooLarge,
       _ => l10n.soundFileCopyFailed,
     };
@@ -239,7 +274,11 @@ class _SettingsWidgetState extends State<SettingsView> {
                     })),
 
             // The wall clock is not available on iOS yet
-            if (defaultTargetPlatform == TargetPlatform.android) WallClockSettingsRows(settings: settings, onChanged: controller.updateValue),
+            if (defaultTargetPlatform == TargetPlatform.android) WallClockSettingsRows(
+              settings: settings,
+              onChanged: controller.updateValue,
+              onChoosePicture: _pickWallClockPicture,
+            ),
 
             // Calculation Method
             ListTile(
@@ -382,6 +421,9 @@ class _SettingsWidgetState extends State<SettingsView> {
               onChooseFile: () => _pickSound(CustomAudioSlot.athan),
             ),
 
+            if (defaultTargetPlatform == TargetPlatform.android)
+              _buildVolumeTile(l10n, settingKey: "athanVolume", enabled: settings["athanTimeAlert"] ?? false),
+
             ListTile(
               leading: const Icon(Icons.play_circle_fill_rounded),
               title: Text(l10n.athanNotificationPreviewTitle),
@@ -449,6 +491,8 @@ class _SettingsWidgetState extends State<SettingsView> {
                 },
                 onChooseFile: () => _pickSound(CustomAudioSlot.reminder),
               ),
+
+              _buildVolumeTile(l10n, settingKey: "preAthanReminderVolume", enabled: reminderEnabled),
 
               ListTile(
                 leading: const Icon(Icons.play_circle_fill_rounded),
@@ -552,8 +596,11 @@ class _SettingsWidgetState extends State<SettingsView> {
 class WallClockSettingsRows extends StatelessWidget {
   final Map<String, dynamic> settings;
   final void Function(String key, dynamic value) onChanged;
+  final VoidCallback onChoosePicture;
 
-  const WallClockSettingsRows({super.key, required this.settings, required this.onChanged});
+  const WallClockSettingsRows({super.key, required this.settings, required this.onChanged, required this.onChoosePicture});
+
+  static const String _choosePictureAction = "choose_picture_action";
 
   // Settings row with a dropdown that wraps below the title when large text doesn't fit on one line
   Widget _buildDropdownTile({
@@ -590,7 +637,11 @@ class WallClockSettingsRows extends StatelessWidget {
                   ],
                   onChanged: enabled
                       ? (value) {
-                          onChanged(settingKey, value);
+                          if (value == _choosePictureAction) {
+                            onChoosePicture();
+                          } else {
+                            onChanged(settingKey, value);
+                          }
                         }
                       : null),
             ),
@@ -622,6 +673,9 @@ class WallClockSettingsRows extends StatelessWidget {
         options: {
           WallClockBackground.black.name: l10n.wallClockBackgroundBlack,
           WallClockBackground.image.name: l10n.wallClockBackgroundImage,
+          if ((settings[WallClockSettings.imagePathKey] ?? "").isNotEmpty)
+            WallClockBackground.custom.name: l10n.wallClockBackgroundCustom,
+          _choosePictureAction: l10n.choosePicture,
         },
       ),
 

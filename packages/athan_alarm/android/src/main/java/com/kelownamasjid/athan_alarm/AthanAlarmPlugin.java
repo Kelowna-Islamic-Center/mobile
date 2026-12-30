@@ -61,6 +61,7 @@ public class AthanAlarmPlugin implements FlutterPlugin, MethodChannel.MethodCall
         String body = call.argument("body");
         String soundResName = call.argument("soundResName");
         String soundFilePath = call.argument("soundFilePath");
+        String soundVolume = call.argument("soundVolume");
 
         if (id == null || triggerAtMillis == null || title == null || body == null) {
           result.error("bad_args", "Missing required scheduleAthanAlarm arguments", null);
@@ -74,7 +75,8 @@ public class AthanAlarmPlugin implements FlutterPlugin, MethodChannel.MethodCall
           title,
           body,
           soundResName == null ? "athan_default" : soundResName,
-          soundFilePath
+          soundFilePath,
+          soundVolume
         );
 
         result.success(null);
@@ -118,6 +120,7 @@ public class AthanAlarmPlugin implements FlutterPlugin, MethodChannel.MethodCall
         String body = call.argument("body");
         String soundResName = call.argument("soundResName");
         String soundFilePath = call.argument("soundFilePath");
+        String soundVolume = call.argument("soundVolume");
 
         AthanAlarmScheduler.startAthanAudioNow(
           context,
@@ -125,7 +128,8 @@ public class AthanAlarmPlugin implements FlutterPlugin, MethodChannel.MethodCall
           title == null ? "Athan Reminder" : title,
           body == null ? "Test Athan alert" : body,
           soundResName == null ? "athan_default" : soundResName,
-          soundFilePath
+          soundFilePath,
+          soundVolume
         );
 
         result.success(null);

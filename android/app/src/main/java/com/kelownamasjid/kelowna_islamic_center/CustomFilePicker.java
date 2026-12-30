@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.BitmapFactory;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
@@ -20,19 +21,22 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import io.flutter.plugin.common.MethodChannel;
 
 /**
- * Lets the user pick an audio file and keeps a private copy of it at a fixed path per slot.
+ * Lets the user pick an audio file or a picture and keeps a private copy of it: a sound at a fixed path per slot,
+ * a picture at a new path each time, because Flutter remembers the pictures it has shown by their path.
  * Except for the copy itself, everything here runs on the main thread, including the final swap,
  * so a pick that was abandoned (see dispose) can never replace the earlier file.
  */
-final class CustomAudioPicker {
+final class CustomFilePicker {
   static final int REQUEST_CODE = 0x4B49;
 
   private static final long MAX_BYTES = 50L * 1024 * 1024;
   private static final String TEMP_SUFFIX = ".tmp";
+  private static final String SLOT_BACKGROUND = "background";
 
   private final Activity activity;
   private final Context appContext;
@@ -45,7 +49,7 @@ final class CustomAudioPicker {
 
   private volatile boolean disposed;
 
-  CustomAudioPicker(Activity activity) {
+  CustomFilePicker(Activity activity) {
     this.activity = activity;
     appContext = activity.getApplicationContext();
     // No-backup storage, since a large file could exceed the auto-backup size limit.
@@ -53,20 +57,29 @@ final class CustomAudioPicker {
     deleteStaleTempFiles();
   }
 
-  void pick(String slot, MethodChannel.Result result) {
+  void pickAudio(String slot, MethodChannel.Result result) {
     if (!"athan".equals(slot) && !"reminder".equals(slot)) {
       result.error("bad_args", "Unknown custom audio slot", null);
       return;
     }
 
+    pick(slot, "audio/*", result);
+  }
+
+  void pickBackground(MethodChannel.Result result) {
+    pick(SLOT_BACKGROUND, "image/*", result);
+  }
+
+  private void pick(String slot, String type, MethodChannel.Result result) {
+
     if (pendingResult != null) {
-      result.error("busy", "An audio pick is already in progress", null);
+      result.error("busy", "A pick is already in progress", null);
       return;
     }
 
     Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
       .addCategory(Intent.CATEGORY_OPENABLE)
-      .setType("audio/*");
+      .setType(type);
 
     pendingResult = result;
     pendingSlot = slot;
@@ -91,8 +104,9 @@ final class CustomAudioPicker {
     }
 
     MethodChannel.Result request = pendingResult;
-    File target = new File(directory, pendingSlot);
-    new Thread(() -> copyInBackground(request, uri, target), "custom-audio-copy").start();
+    boolean isPicture = SLOT_BACKGROUND.equals(pendingSlot);
+    File target = new File(directory, isPicture ? SLOT_BACKGROUND + System.currentTimeMillis() : pendingSlot);
+    new Thread(() -> copyInBackground(request, uri, target, isPicture), "custom-file-copy").start();
   }
 
   /** Call before the Flutter engine goes away. An unfinished pick is reported as cancelled. */
@@ -110,17 +124,21 @@ final class CustomAudioPicker {
     return result;
   }
 
-  private void copyInBackground(MethodChannel.Result request, Uri uri, File target) {
+  private void copyInBackground(MethodChannel.Result request, Uri uri, File target, boolean isPicture) {
     File temp = null;
     try {
       directory.mkdirs();
       temp = File.createTempFile("pick", TEMP_SUFFIX, directory);
       copyToFile(uri, temp);
-      requirePlayableAudio(temp);
+      if (isPicture) {
+        requirePicture(temp);
+      } else {
+        requirePlayableAudio(temp);
+      }
       String name = readDisplayName(uri);
 
       File copied = temp;
-      mainHandler.post(() -> finishPick(request, copied, target, name));
+      mainHandler.post(() -> finishPick(request, copied, target, name, isPicture));
     } catch (PickException e) {
       failPick(request, temp, e.code, e.getMessage());
     } catch (IOException | RuntimeException e) {
@@ -128,7 +146,7 @@ final class CustomAudioPicker {
     }
   }
 
-  private void finishPick(MethodChannel.Result request, File temp, File target, String name) {
+  private void finishPick(MethodChannel.Result request, File temp, File target, String name, boolean isPicture) {
     if (pendingResult != request) {
       temp.delete();
       return;
@@ -139,6 +157,10 @@ final class CustomAudioPicker {
       temp.delete();
       takePendingResult().error("copy_failed", "Could not save the selected file", null);
       return;
+    }
+
+    if (isPicture) {
+      deleteFiles(fileName -> fileName.startsWith(SLOT_BACKGROUND) && !fileName.equals(target.getName()));
     }
 
     Map<String, Object> picked = new HashMap<>();
@@ -188,6 +210,15 @@ final class CustomAudioPicker {
     }
   }
 
+  private static void requirePicture(File file) throws PickException {
+    BitmapFactory.Options options = new BitmapFactory.Options();
+    options.inJustDecodeBounds = true;
+    BitmapFactory.decodeFile(file.getPath(), options);
+    if (options.outWidth <= 0 || options.outHeight <= 0) {
+      throw new PickException("unsupported_file", "The selected file is not a picture");
+    }
+  }
+
   private static void requirePlayableAudio(File file) throws PickException {
     MediaExtractor extractor = new MediaExtractor();
     MediaPlayer player = new MediaPlayer();
@@ -231,17 +262,21 @@ final class CustomAudioPicker {
       // The name is only a label, so a provider that fails here should not fail the pick.
     }
 
-    return "Custom audio";
+    return "Custom file";
   }
 
   /** Removes what a copy left behind if the app was killed in the middle of it. */
   private void deleteStaleTempFiles() {
-    File[] staleFiles = directory.listFiles((dir, name) -> name.endsWith(TEMP_SUFFIX));
-    if (staleFiles == null) {
+    deleteFiles(name -> name.endsWith(TEMP_SUFFIX));
+  }
+
+  private void deleteFiles(Predicate<String> isUnneeded) {
+    File[] files = directory.listFiles((dir, name) -> isUnneeded.test(name));
+    if (files == null) {
       return;
     }
 
-    for (File file : staleFiles) {
+    for (File file : files) {
       file.delete();
     }
   }

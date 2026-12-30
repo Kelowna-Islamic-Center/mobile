@@ -108,6 +108,43 @@
     },
     "preAthanReminderDescription": "عرض إشعار قبل دقائق من كل أذان.",
     "alertPrayers": "الصلوات",
+    "alertVolume": "مستوى الصوت",
+    "alarmVolume": "صوت المنبّه",
+    "notificationVolume": "صوت الإشعارات",
+    "alarmVolumeDescription": "يستخدم مستوى صوت المنبّه في الجهاز، ويعمل حتى عند كتم صوت الجهاز.",
+    "notificationVolumeDescription": "يستخدم مستوى صوت الإشعارات في الجهاز، ولا يُسمع عند كتم الصوت أو تفعيل وضع عدم الإزعاج.",
+    "prayerAthanOn": "{prayer}: الأذان مفعّل",
+    "@prayerAthanOn": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            }
+        }
+    },
+    "prayerAthanOff": "{prayer}: الأذان متوقف",
+    "@prayerAthanOff": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            }
+        }
+    },
+    "prayerReminderOn": "{prayer}: التذكير مفعّل",
+    "@prayerReminderOn": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            }
+        }
+    },
+    "prayerReminderOff": "{prayer}: التذكير متوقف",
+    "@prayerReminderOff": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            }
+        }
+    },
     "stopSound": "إيقاف",
     "preAthanReminderMinutes": "الوقت قبل الأذان",
     "preAthanReminderSound": "صوت التذكير",
@@ -201,7 +238,10 @@
     "landscapeDesignWallClock": "ساعة حائط",
     "wallClockBackground": "خلفية ساعة الحائط",
     "wallClockBackgroundBlack": "سوداء",
-    "wallClockBackgroundImage": "صورة",
+    "wallClockBackgroundImage": "الصورة الافتراضية",
+    "wallClockBackgroundCustom": "صورتي",
+    "choosePicture": "اختر صورة…",
+    "pictureUnsupported": "لا يمكن استخدام هذه الصورة. اختر صورة أخرى.",
     "wallClockSize": "حجم الساعة",
     "wallClockSizeSmall": "صغير",
     "wallClockSizeMedium": "متوسط",

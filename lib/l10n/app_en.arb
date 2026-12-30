@@ -108,6 +108,43 @@
     },
     "preAthanReminderDescription": "Show a notification a few minutes before each Athan.",
     "alertPrayers": "Prayers",
+    "alertVolume": "Volume",
+    "alarmVolume": "Alarm volume",
+    "notificationVolume": "Notification volume",
+    "alarmVolumeDescription": "Uses the device's alarm volume. Plays even when the device is muted.",
+    "notificationVolumeDescription": "Uses the device's notification volume. Silent when the device is muted or on Do Not Disturb.",
+    "prayerAthanOn": "{prayer}: athan is on",
+    "@prayerAthanOn": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            }
+        }
+    },
+    "prayerAthanOff": "{prayer}: athan is off",
+    "@prayerAthanOff": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            }
+        }
+    },
+    "prayerReminderOn": "{prayer}: reminder is on",
+    "@prayerReminderOn": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            }
+        }
+    },
+    "prayerReminderOff": "{prayer}: reminder is off",
+    "@prayerReminderOff": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            }
+        }
+    },
     "stopSound": "Stop",
     "preAthanReminderMinutes": "Time before Athan",
     "preAthanReminderSound": "Reminder Sound",
@@ -201,7 +238,10 @@
     "landscapeDesignWallClock": "Wall clock",
     "wallClockBackground": "Wall clock background",
     "wallClockBackgroundBlack": "Black",
-    "wallClockBackgroundImage": "Image",
+    "wallClockBackgroundImage": "Default picture",
+    "wallClockBackgroundCustom": "My picture",
+    "choosePicture": "Choose a picture…",
+    "pictureUnsupported": "This picture can't be used. Please choose another one.",
     "wallClockSize": "Clock size",
     "wallClockSizeSmall": "Small",
     "wallClockSizeMedium": "Medium",

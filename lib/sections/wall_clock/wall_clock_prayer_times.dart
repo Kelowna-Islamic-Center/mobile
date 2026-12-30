@@ -1,6 +1,10 @@
+import "dart:math";
+
 import "package:flutter/material.dart";
 
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
+import "package:kelowna_islamic_center/sections/prayer/prayer_alert_icons.dart";
+import "package:kelowna_islamic_center/services/prayer_alert_scheduler_service.dart";
 import "package:kelowna_islamic_center/structs/prayer_item.dart";
 
 // Athan and iqamah of one prayer in minutes since midnight, null when unknown
@@ -22,6 +26,8 @@ class WallClockPrayerTimes extends StatelessWidget {
   final bool is24Hour;
   final int daysOld;
   final double unit;
+  // Shows the icons to turn the athan and the reminder of each prayer on or off, if set. Called after a change.
+  final VoidCallback? onAlertChanged;
 
   const WallClockPrayerTimes({
     super.key,
@@ -30,6 +36,7 @@ class WallClockPrayerTimes extends StatelessWidget {
     required this.is24Hour,
     required this.daysOld,
     required this.unit,
+    this.onAlertChanged,
   });
 
   // Reads times such as "7:05 AM", null for anything else such as "No Internet"
@@ -131,15 +138,39 @@ class WallClockPrayerTimes extends StatelessWidget {
         _buildCell(iqamah, flex: 4, textDirection: timeDirection),
       ]));
 
+  // The icons go below the times, or in their place where the row is too low for a second line
+  Widget _addAlertIcons(String id, String name, Widget row) => LayoutBuilder(builder: (context, constraints) {
+        double iconSize = max(22, unit * 1.9);
+        bool hasSecondLine = constraints.maxHeight >= unit * 2.4 + 40;
+        Widget icons = PrayerAlertIcons(
+          prayerId: id,
+          color: DefaultTextStyle.of(context).style.color,
+          iconSize: iconSize,
+          height: min(hasSecondLine ? constraints.maxHeight - unit * 2.4 : constraints.maxHeight, max(48, iconSize + 16)),
+          onChanged: onAlertChanged,
+        );
+
+        return hasSecondLine
+            ? Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [row, icons])
+            : Padding(
+                padding: EdgeInsetsDirectional.only(start: unit * 0.8),
+                child: Row(children: [_buildCell(name, flex: 5), icons]));
+      });
+
   Widget _buildPrayer(AppLocalizations l10n, String id) {
     bool isNext = id == nextPrayerId;
-    Widget row = _buildRow(_getName(l10n, id), _formatTime(times[id]?.athan), _formatTime(times[id]?.iqamah),
-        timeDirection: TextDirection.ltr);
+    String name = _getName(l10n, id);
+    Widget row = MergeSemantics(
+        child: Semantics(
+            selected: isNext ? true : null,
+            child: _buildRow(name, _formatTime(times[id]?.athan), _formatTime(times[id]?.iqamah),
+                timeDirection: TextDirection.ltr)));
+    if (onAlertChanged != null && PrayerAlertSchedulerService.athanPrayerIds.contains(id)) {
+      row = _addAlertIcons(id, name, row);
+    }
 
     return Expanded(
-        child: MergeSemantics(child: Semantics(
-            selected: isNext ? true : null,
-            child: DecoratedBox(
+        child: DecoratedBox(
                 decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(unit * 0.8),
                     gradient: isNext
@@ -152,7 +183,7 @@ class WallClockPrayerTimes extends StatelessWidget {
                     ? DefaultTextStyle.merge(
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                         child: row)
-                    : row))));
+                    : row));
   }
 
   @override

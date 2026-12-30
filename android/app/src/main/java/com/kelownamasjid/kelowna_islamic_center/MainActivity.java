@@ -17,20 +17,20 @@ public class MainActivity extends FlutterActivity {
 	// The alarm channel is registered by packages/athan_alarm. This one needs an activity, so it lives here.
 	private static final String CUSTOM_AUDIO_CHANNEL = "com.kelownamasjid.kelowna_islamic_center/custom_audio";
 
-	// Screen handling for the wall clock, also needs the activity
+	// Screen handling and background picture for the wall clock, also need the activity
 	private static final String WALL_DISPLAY_CHANNEL = "com.kelownamasjid.kelowna_islamic_center/wall_display";
 
-	private CustomAudioPicker customAudioPicker;
+	private CustomFilePicker customFilePicker;
 
 	@Override
 	public void configureFlutterEngine(@NonNull FlutterEngine flutterEngine) {
 		super.configureFlutterEngine(flutterEngine);
-		customAudioPicker = new CustomAudioPicker(this);
+		customFilePicker = new CustomFilePicker(this);
 
 		new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CUSTOM_AUDIO_CHANNEL)
 			.setMethodCallHandler((MethodCall call, MethodChannel.Result result) -> {
 				if (call.method.equals("pickCustomAudio")) {
-					customAudioPicker.pick(call.argument("slot"), result);
+					customFilePicker.pickAudio(call.argument("slot"), result);
 				} else {
 					result.notImplemented();
 				}
@@ -48,6 +48,9 @@ public class MainActivity extends FlutterActivity {
 						setBarsHidden(enabled);
 						setDrawIntoCutout(enabled);
 						result.success(null);
+						break;
+					case "pickBackground":
+						customFilePicker.pickBackground(result);
 						break;
 					default:
 						result.notImplemented();
@@ -98,9 +101,9 @@ public class MainActivity extends FlutterActivity {
 
 	@Override
 	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-		if (requestCode == CustomAudioPicker.REQUEST_CODE) {
-			if (customAudioPicker != null) {
-				customAudioPicker.onActivityResult(resultCode, data);
+		if (requestCode == CustomFilePicker.REQUEST_CODE) {
+			if (customFilePicker != null) {
+				customFilePicker.onActivityResult(resultCode, data);
 			}
 			return;
 		}
@@ -111,8 +114,8 @@ public class MainActivity extends FlutterActivity {
 	@Override
 	protected void onDestroy() {
 		// Must run while the engine is still attached, so a waiting Dart call gets its answer.
-		if (customAudioPicker != null) {
-			customAudioPicker.dispose();
+		if (customFilePicker != null) {
+			customFilePicker.dispose();
 		}
 
 		super.onDestroy();

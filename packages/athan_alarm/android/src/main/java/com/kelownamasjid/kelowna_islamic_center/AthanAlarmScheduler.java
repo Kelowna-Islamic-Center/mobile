@@ -26,6 +26,8 @@ public final class AthanAlarmScheduler {
   public static final String EXTRA_BODY = "body";
   public static final String EXTRA_SOUND_RES = "sound_res";
   public static final String EXTRA_SOUND_FILE = "sound_file";
+  // "notification", or anything else for the alarm volume
+  public static final String EXTRA_SOUND_VOLUME = "sound_volume";
 
   private static final String TAG = "AthanAlarmScheduler";
   private static final String PREFS = "athan_alarm_prefs";
@@ -44,7 +46,8 @@ public final class AthanAlarmScheduler {
     String title,
     String body,
     String soundResName,
-    String soundFilePath
+    String soundFilePath,
+    String soundVolume
   ) {
     JSONObject alarm = new JSONObject();
     try {
@@ -53,6 +56,7 @@ public final class AthanAlarmScheduler {
       alarm.put("body", body);
       alarm.put("soundResName", soundResName);
       alarm.put("soundFilePath", soundFilePath);
+      alarm.put("soundVolume", soundVolume);
     } catch (JSONException e) {
       throw new IllegalArgumentException(e);
     }
@@ -93,7 +97,7 @@ public final class AthanAlarmScheduler {
   public static void cancelAthanAlarm(Context context, int id) {
     AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
     if (alarmManager != null) {
-      PendingIntent pendingIntent = buildAlarmPendingIntent(context, id, "", "", "athan_default", null);
+      PendingIntent pendingIntent = buildAlarmPendingIntent(context, id, "", "", "athan_default", null, null);
       alarmManager.cancel(pendingIntent);
       pendingIntent.cancel();
     }
@@ -122,14 +126,16 @@ public final class AthanAlarmScheduler {
     String title,
     String body,
     String soundResName,
-    String soundFilePath
+    String soundFilePath,
+    String soundVolume
   ) {
     Intent serviceIntent = new Intent(context, AthanAudioForegroundService.class)
       .putExtra(EXTRA_ALARM_ID, id)
       .putExtra(EXTRA_TITLE, title)
       .putExtra(EXTRA_BODY, body)
       .putExtra(EXTRA_SOUND_RES, soundResName)
-      .putExtra(EXTRA_SOUND_FILE, soundFilePath);
+      .putExtra(EXTRA_SOUND_FILE, soundFilePath)
+      .putExtra(EXTRA_SOUND_VOLUME, soundVolume);
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       context.startForegroundService(serviceIntent);
@@ -152,7 +158,8 @@ public final class AthanAlarmScheduler {
       alarm.optString("title"),
       alarm.optString("body"),
       alarm.optString("soundResName", "athan_default"),
-      alarm.has("soundFilePath") ? alarm.optString("soundFilePath") : null
+      alarm.has("soundFilePath") ? alarm.optString("soundFilePath") : null,
+      alarm.optString("soundVolume")
     );
 
     long triggerAtMillis = alarm.optLong("triggerAtMillis");
@@ -180,14 +187,16 @@ public final class AthanAlarmScheduler {
     String title,
     String body,
     String soundResName,
-    String soundFilePath
+    String soundFilePath,
+    String soundVolume
   ) {
     Intent receiverIntent = new Intent(context, AthanAlarmReceiver.class)
       .putExtra(EXTRA_ALARM_ID, id)
       .putExtra(EXTRA_TITLE, title)
       .putExtra(EXTRA_BODY, body)
       .putExtra(EXTRA_SOUND_RES, soundResName)
-      .putExtra(EXTRA_SOUND_FILE, soundFilePath);
+      .putExtra(EXTRA_SOUND_FILE, soundFilePath)
+      .putExtra(EXTRA_SOUND_VOLUME, soundVolume);
 
     return PendingIntent.getBroadcast(
       context,

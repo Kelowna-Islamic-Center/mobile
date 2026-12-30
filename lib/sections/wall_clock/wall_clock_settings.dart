@@ -1,6 +1,7 @@
 import "package:shared_preferences/shared_preferences.dart";
 
-enum WallClockBackground { black, image }
+// "image" is the picture that comes with the app, "custom" the user's own
+enum WallClockBackground { black, image, custom }
 
 enum WallClockSize {
   small(0.58),
@@ -20,6 +21,7 @@ enum WallClockTimeFormat { phone, h24, h12 }
 class WallClockSettings {
   static const String designKey = "landscapeDesign";
   static const String backgroundKey = "wallClockBackground";
+  static const String imagePathKey = "wallClockImagePath";
   static const String sizeKey = "wallClockSize";
   static const String timeFormatKey = "wallClockTimeFormat";
   static const String showSecondsKey = "wallClockShowSeconds";
@@ -32,6 +34,7 @@ class WallClockSettings {
   static const Map<String, dynamic> defaults = {
     designKey: standardDesign,
     backgroundKey: "black",
+    imagePathKey: "",
     sizeKey: "medium",
     timeFormatKey: "phone",
     showSecondsKey: true,
@@ -40,6 +43,8 @@ class WallClockSettings {
 
   final bool isEnabled;
   final WallClockBackground background;
+  // Of the user's own picture, empty if there is none
+  final String imagePath;
   final WallClockSize size;
   final WallClockTimeFormat timeFormat;
   final bool showSeconds;
@@ -48,6 +53,7 @@ class WallClockSettings {
   const WallClockSettings({
     this.isEnabled = false,
     this.background = WallClockBackground.black,
+    this.imagePath = "",
     this.size = WallClockSize.medium,
     this.timeFormat = WallClockTimeFormat.phone,
     this.showSeconds = true,
@@ -57,6 +63,7 @@ class WallClockSettings {
   factory WallClockSettings.fromPrefs(SharedPreferences prefs) => WallClockSettings(
         isEnabled: prefs.getString(designKey) == wallClockDesign,
         background: WallClockBackground.values.asNameMap()[prefs.getString(backgroundKey)] ?? WallClockBackground.black,
+        imagePath: prefs.getString(imagePathKey) ?? "",
         size: WallClockSize.values.asNameMap()[prefs.getString(sizeKey)] ?? WallClockSize.medium,
         timeFormat: WallClockTimeFormat.values.asNameMap()[prefs.getString(timeFormatKey)] ?? WallClockTimeFormat.phone,
         showSeconds: prefs.getBool(showSecondsKey) ?? true,

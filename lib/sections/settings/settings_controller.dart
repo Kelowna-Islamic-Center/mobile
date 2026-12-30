@@ -7,6 +7,7 @@ import "package:kelowna_islamic_center/services/api_fetch_service.dart";
 import "package:kelowna_islamic_center/services/athan_alarm_service.dart";
 import "package:kelowna_islamic_center/services/cloud_messaging_service.dart";
 import "package:kelowna_islamic_center/services/prayer_alert_scheduler_service.dart";
+import "package:kelowna_islamic_center/services/wall_display_service.dart";
 import "package:permission_handler/permission_handler.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
@@ -15,11 +16,13 @@ class SettingsController {
   static final Map<String, dynamic> _alertDefaults = {
     "athanCustomAudioPath": "",
     "athanCustomAudioName": "",
+    "athanVolume": AthanAlarmService.alarmVolume,
     "preAthanReminderAlert": false,
     "preAthanReminderTime": 10,
     "preAthanReminderAudio": AthanAlarmService.systemNotificationAudio,
     "preAthanReminderCustomAudioPath": "",
     "preAthanReminderCustomAudioName": "",
+    "preAthanReminderVolume": AthanAlarmService.alarmVolume,
     for (String alertKey in ["athanTimeAlert", "preAthanReminderAlert"])
       for (String prayerId in PrayerAlertSchedulerService.athanPrayerIds)
         PrayerAlertSchedulerService.prayerAlertKey(alertKey, prayerId): true,
@@ -68,15 +71,8 @@ class SettingsController {
   }
 
   Future<bool> updateValue(String key, dynamic value) async {
-    if ((key == "athanTimeAlert" || key == "preAthanReminderAlert") && value is bool && value && Platform.isAndroid) {
-      PermissionStatus status = await Permission.scheduleExactAlarm.status;
-      if (!status.isGranted) {
-        status = await Permission.scheduleExactAlarm.request();
-      }
-
-      if (!status.isGranted) {
-        return false;
-      }
+    if ((key == "athanTimeAlert" || key == "preAthanReminderAlert") && value == true && !await _requestExactAlarms()) {
+      return false;
     }
 
     // Not when the default is saved, there is no earlier value then
@@ -94,6 +90,41 @@ class SettingsController {
     // Notify the widget
     onSettingsChanged(settings);
     
+    return true;
+  }
+
+  static Future<bool> _requestExactAlarms() async {
+    if (!Platform.isAndroid) {
+      return true;
+    }
+
+    PermissionStatus status = await Permission.scheduleExactAlarm.status;
+    if (!status.isGranted) {
+      status = await Permission.scheduleExactAlarm.request();
+    }
+    return status.isGranted;
+  }
+
+  // Turns an alert on or off for a single prayer. Returns false if Android doesn't allow the alert.
+  static Future<bool> setPrayerAlert(String alertKey, String prayerId, bool value) async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+
+    if (value) {
+      if (!await _requestExactAlarms()) {
+        return false;
+      }
+
+      if (!PrayerAlertSchedulerService.isAlertOn(prefs, alertKey)) {
+        // The whole alert was off. Only this prayer should start, so the others are turned off one by one.
+        for (String otherId in PrayerAlertSchedulerService.athanPrayerIds) {
+          await prefs.setBool(PrayerAlertSchedulerService.prayerAlertKey(alertKey, otherId), false);
+        }
+        await prefs.setBool(alertKey, true);
+      }
+    }
+
+    await prefs.setBool(PrayerAlertSchedulerService.prayerAlertKey(alertKey, prayerId), value);
+    unawaited(PrayerAlertSchedulerService.reconcileSchedules(force: true));
     return true;
   }
 
@@ -119,6 +150,18 @@ class SettingsController {
     onSettingsChanged(settings);
 
     return true;
+  }
+
+  // Lets the user pick their own picture for the wall clock and switches to it. Errors are the same as in pickCustomSound.
+  Future<void> pickWallClockPicture() async {
+    String? path = await WallDisplayService.pickBackground();
+    if (path == null) {
+      return;
+    }
+
+    await _persistValue(WallClockSettings.imagePathKey, path);
+    await _persistValue(WallClockSettings.backgroundKey, WallClockBackground.custom.name);
+    onSettingsChanged(settings);
   }
 
   // Saves a value to SharedPreferences and the internal map

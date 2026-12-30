@@ -3,8 +3,8 @@ import "dart:async";
 import "package:flutter/foundation.dart";
 import "package:flutter/services.dart";
 
-// Android screen handling for the wall clock.
-// Nothing is awaited between calls, so they reach Android in order and the last one always wins.
+// Android screen handling and background picture for the wall clock.
+// For the screen nothing is awaited between calls, so they reach Android in order and the last one always wins.
 class WallDisplayService {
   // Handled by MainActivity
   static const MethodChannel _channel = MethodChannel("com.kelownamasjid.kelowna_islamic_center/wall_display");
@@ -22,6 +22,11 @@ class WallDisplayService {
   static void setKeepScreenOn(bool isOn) {
     unawaited(_logErrors("keep screen on", _channel.invokeMethod<void>("setKeepScreenOn", {"enabled": isOn})));
   }
+
+  // Opens the system file picker and copies the chosen picture into the app's private storage. Returns its path, or null if the
+  // user cancelled. Throws a PlatformException with the same codes as AthanAlarmService.pickCustomAudio if it can't be used.
+  static Future<String?> pickBackground() async =>
+      (await _channel.invokeMapMethod<String, dynamic>("pickBackground"))?["path"] as String?;
 
   // The clock works without any of this, so a failure is only logged
   static Future<void> _logErrors(String name, Future<void> call) async {

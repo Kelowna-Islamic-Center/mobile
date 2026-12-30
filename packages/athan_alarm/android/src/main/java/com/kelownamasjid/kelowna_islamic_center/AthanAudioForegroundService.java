@@ -35,11 +35,7 @@ public class AthanAudioForegroundService extends Service {
   private static final String CHANNEL_NAME = "Athan Playback";
   static final String SOUND_SYSTEM_NOTIFICATION = "system_notification";
   private static final String FINISHED_REMINDER_TAG = "finished_reminder";
-  // Everything plays at the alarm volume
-  private static final AudioAttributes AUDIO_ATTRIBUTES = new AudioAttributes.Builder()
-    .setUsage(AudioAttributes.USAGE_ALARM)
-    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-    .build();
+  private static final String VOLUME_NOTIFICATION = "notification";
 
   // The app and the background engine each listen. Main thread only, like the service itself.
   private static final List<PlaybackListener> playbackListeners = new ArrayList<>();
@@ -48,6 +44,8 @@ public class AthanAudioForegroundService extends Service {
   private MediaPlayer mediaPlayer;
   private AudioManager audioManager;
   private AudioFocusRequest audioFocusRequest;
+  // Decides which volume of the phone applies
+  private AudioAttributes audioAttributes;
 
   public interface PlaybackListener {
     void onPlaybackChanged(boolean isPlaying);
@@ -100,6 +98,13 @@ public class AthanAudioForegroundService extends Service {
     String body = intent.getStringExtra(AthanAlarmScheduler.EXTRA_BODY);
     String soundResName = intent.getStringExtra(AthanAlarmScheduler.EXTRA_SOUND_RES);
     String soundFilePath = intent.getStringExtra(AthanAlarmScheduler.EXTRA_SOUND_FILE);
+
+    audioAttributes = new AudioAttributes.Builder()
+      .setUsage(VOLUME_NOTIFICATION.equals(intent.getStringExtra(AthanAlarmScheduler.EXTRA_SOUND_VOLUME))
+        ? AudioAttributes.USAGE_NOTIFICATION
+        : AudioAttributes.USAGE_ALARM)
+      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+      .build();
 
     title = title == null ? "Athan Reminder" : title;
     body = body == null ? "Prayer time" : body;
@@ -208,7 +213,7 @@ public class AthanAudioForegroundService extends Service {
   private MediaPlayer createPlayerFromUri(Uri uri) {
     MediaPlayer player = new MediaPlayer();
     try {
-      player.setAudioAttributes(AUDIO_ATTRIBUTES);
+      player.setAudioAttributes(audioAttributes);
       player.setDataSource(this, uri);
       player.prepare();
       return player;
@@ -238,7 +243,7 @@ public class AthanAudioForegroundService extends Service {
     }
 
     audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-      .setAudioAttributes(AUDIO_ATTRIBUTES)
+      .setAudioAttributes(audioAttributes)
       .build();
 
     audioManager.requestAudioFocus(audioFocusRequest);

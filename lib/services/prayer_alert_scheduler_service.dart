@@ -43,6 +43,12 @@ class PrayerAlertSchedulerService {
       if (!(prefs.getBool(prayerAlertKey(alertKey, prayerId)) ?? true)) prayerId,
   };
 
+  static bool isAlertOn(SharedPreferences prefs, String alertKey) => prefs.getBool(alertKey) ?? (alertKey == "athanTimeAlert");
+
+  // Whether the alert will go off for this prayer
+  static bool isPrayerAlertOn(SharedPreferences prefs, String alertKey, String prayerId) =>
+      isAlertOn(prefs, alertKey) && (prefs.getBool(prayerAlertKey(alertKey, prayerId)) ?? true);
+
   // Same as Platform.isAndroid, but can be changed in tests
   static bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
 
@@ -98,7 +104,7 @@ class PrayerAlertSchedulerService {
     bool exactAlarmsAllowed = await _canScheduleExactAlarms();
     bool useNativeAlarms = exactAlarmsAllowed && await AthanAlarmService.isAvailable();
 
-    bool athanEnabled = prefs.getBool("athanTimeAlert") ?? true;
+    bool athanEnabled = isAlertOn(prefs, "athanTimeAlert");
     bool iqamahEnabled = prefs.getBool("iqamahTimeAlert") ?? true;
     int iqamahOffsetMinutes = prefs.getInt("iqamahTimeAlertTime") ?? 15;
     Set<String> athanPrayersOff = _readPrayersOff(prefs, "athanTimeAlert");
@@ -107,13 +113,15 @@ class PrayerAlertSchedulerService {
     String athanAudio = prefs.getString("athanAudio") ?? AthanAlarmService.defaultAthanAudio;
     String athanCustomAudioPath = prefs.getString("athanCustomAudioPath") ?? "";
     String athanCustomAudioName = prefs.getString("athanCustomAudioName") ?? "";
+    String athanVolume = prefs.getString("athanVolume") ?? AthanAlarmService.alarmVolume;
 
     // Not available on iOS yet
-    bool reminderEnabled = _isAndroid && (prefs.getBool("preAthanReminderAlert") ?? false);
+    bool reminderEnabled = _isAndroid && isAlertOn(prefs, "preAthanReminderAlert");
     int reminderOffsetMinutes = prefs.getInt("preAthanReminderTime") ?? 10;
     String reminderAudio = prefs.getString("preAthanReminderAudio") ?? AthanAlarmService.systemNotificationAudio;
     String reminderCustomAudioPath = prefs.getString("preAthanReminderCustomAudioPath") ?? "";
     String reminderCustomAudioName = prefs.getString("preAthanReminderCustomAudioName") ?? "";
+    String reminderVolume = prefs.getString("preAthanReminderVolume") ?? AthanAlarmService.alarmVolume;
     String? reminderSoundFilePath = AthanAlarmService.resolveReminderSoundFile(
       audio: reminderAudio,
       customPath: reminderCustomAudioPath,
@@ -155,6 +163,8 @@ class PrayerAlertSchedulerService {
       athanAudio: athanAudio,
       athanCustomAudioPath: athanCustomAudioPath,
       athanCustomAudioName: athanCustomAudioName,
+      athanVolume: athanVolume,
+      reminderVolume: reminderVolume,
       reminderEnabled: reminderEnabled,
       reminderOffsetMinutes: reminderOffsetMinutes,
       reminderAudio: reminderAudio,
@@ -202,6 +212,8 @@ class PrayerAlertSchedulerService {
       iqamahOffsetMinutes: iqamahOffsetMinutes,
       athanAudio: athanAudio,
       athanCustomAudioPath: athanCustomAudioPath,
+      athanVolume: athanVolume,
+      reminderVolume: reminderVolume,
       reminderEnabled: reminderEnabled,
       reminderOffsetMinutes: reminderOffsetMinutes,
       reminderSoundFilePath: reminderSoundFilePath,
@@ -228,6 +240,8 @@ class PrayerAlertSchedulerService {
         iqamahOffsetMinutes: iqamahOffsetMinutes,
         athanAudio: athanAudio,
         athanCustomAudioPath: athanCustomAudioPath,
+        athanVolume: athanVolume,
+        reminderVolume: reminderVolume,
         reminderEnabled: reminderEnabled,
         reminderOffsetMinutes: reminderOffsetMinutes,
         reminderSoundFilePath: reminderSoundFilePath,
@@ -324,6 +338,8 @@ class PrayerAlertSchedulerService {
     required int iqamahOffsetMinutes,
     required String athanAudio,
     required String athanCustomAudioPath,
+    required String athanVolume,
+    required String reminderVolume,
     required bool reminderEnabled,
     required int reminderOffsetMinutes,
     required String? reminderSoundFilePath,
@@ -372,6 +388,7 @@ class PrayerAlertSchedulerService {
               body: body,
               soundResName: athanSound.soundResName,
               soundFilePath: athanSound.soundFilePath,
+              soundVolume: athanVolume,
             )) {
               return;
             }
@@ -381,6 +398,7 @@ class PrayerAlertSchedulerService {
               athanId: athanId,
               athanTime: athanTime,
               athanAudio: athanSound.soundResName,
+              volume: athanVolume,
               title: title,
               body: body,
               scheduleMode: scheduleMode,
@@ -412,6 +430,7 @@ class PrayerAlertSchedulerService {
               reminderOffsetMinutes,
             ),
             soundFilePath: useNativeAlarms ? reminderSoundFilePath : null,
+            volume: reminderVolume,
             scheduleMode: scheduleMode,
           ));
 
@@ -539,6 +558,7 @@ class PrayerAlertSchedulerService {
     required String body,
     required String soundResName,
     required String? soundFilePath,
+    required String soundVolume,
   }) async {
     try {
       await AthanAlarmService.scheduleAthanAlarm(
@@ -548,6 +568,7 @@ class PrayerAlertSchedulerService {
         body: body,
         soundResName: soundResName,
         soundFilePath: soundFilePath,
+        soundVolume: soundVolume,
       );
       return true;
     } catch (error) {
@@ -563,6 +584,7 @@ class PrayerAlertSchedulerService {
     required String title,
     required String body,
     required String? soundFilePath,
+    required String volume,
     required AndroidScheduleMode scheduleMode,
   }) async {
     if (soundFilePath != null && await _tryScheduleNativeAlarm(
@@ -572,6 +594,7 @@ class PrayerAlertSchedulerService {
       body: body,
       soundResName: AthanAlarmService.systemNotificationAudio,
       soundFilePath: soundFilePath,
+      soundVolume: volume,
     )) {
       return;
     }
@@ -581,17 +604,21 @@ class PrayerAlertSchedulerService {
       title: title,
       body: body,
       scheduledDate: _toUtc(reminderTime),
-      notificationDetails: _preAthanNotificationDetails(),
+      notificationDetails: _preAthanNotificationDetails(volume),
       payload: "prayer_alert_v2:pre_athan:$reminderId",
       androidScheduleMode: scheduleMode,
     );
   }
 
-  static NotificationDetails _preAthanNotificationDetails() {
+  static NotificationDetails _preAthanNotificationDetails(String volume) {
+    bool isAlarmVolume = volume != AthanAlarmService.notificationVolume;
+
     return NotificationDetails(
       android: AndroidNotificationDetails(
-        Config.preAthanAlertChannel.id,
-        Config.preAthanAlertChannel.name,
+        // The volume belongs to the channel and can't be changed later, so each has its own
+        isAlarmVolume ? "${Config.preAthanAlertChannel.id}_alarm_volume" : Config.preAthanAlertChannel.id,
+        isAlarmVolume ? "${Config.preAthanAlertChannel.name} (alarm volume)" : Config.preAthanAlertChannel.name,
+        audioAttributesUsage: isAlarmVolume ? AudioAttributesUsage.alarm : AudioAttributesUsage.notification,
         channelDescription: Config.preAthanAlertChannel.description,
         importance: Importance.high,
         priority: Priority.high,
@@ -611,10 +638,12 @@ class PrayerAlertSchedulerService {
     required int athanId,
     required DateTime athanTime,
     required String athanAudio,
+    required String volume,
     required String title,
     required String body,
     required AndroidScheduleMode scheduleMode,
   }) async {
+    bool isAlarmVolume = volume != AthanAlarmService.notificationVolume;
     String iosSoundFileName = "${athanAudio}_short.caf";
 
     await _notifications.zonedSchedule(
@@ -626,15 +655,15 @@ class PrayerAlertSchedulerService {
         android: AndroidNotificationDetails(
           // Android 8+ takes the sound and its volume from the channel, which can't be changed later. So each sound has its own
           // channel, created by the plugin when the alert is shown.
-          "${Config.athanAlertChannel.id}_$athanAudio",
-          "${Config.athanAlertChannel.name} (${athanAudio.replaceFirst("athan_", "")})",
+          "${Config.athanAlertChannel.id}_$athanAudio${isAlarmVolume ? "" : "_notification_volume"}",
+          "${Config.athanAlertChannel.name} (${athanAudio.replaceFirst("athan_", "")}${isAlarmVolume ? "" : ", notification volume"})",
           channelDescription: Config.athanAlertChannel.description,
           importance: Importance.max,
           priority: Priority.high,
           category: AndroidNotificationCategory.alarm,
           fullScreenIntent: true,
           sound: RawResourceAndroidNotificationSound(athanAudio),
-          audioAttributesUsage: AudioAttributesUsage.alarm,
+          audioAttributesUsage: isAlarmVolume ? AudioAttributesUsage.alarm : AudioAttributesUsage.notification,
         ),
         iOS: DarwinNotificationDetails(
           presentAlert: true,
@@ -728,6 +757,8 @@ class PrayerAlertSchedulerService {
     required int iqamahOffsetMinutes,
     required String athanAudio,
     required String athanCustomAudioPath,
+    required String athanVolume,
+    required String reminderVolume,
     required String athanCustomAudioName,
     required bool reminderEnabled,
     required int reminderOffsetMinutes,
@@ -752,6 +783,8 @@ class PrayerAlertSchedulerService {
       athanAudio,
       athanCustomAudioPath,
       athanCustomAudioName,
+      athanVolume,
+      reminderVolume,
       reminderEnabled,
       reminderOffsetMinutes,
       reminderAudio,
@@ -797,12 +830,15 @@ class PrayerAlertSchedulerService {
       customPath: prefs.getString("athanCustomAudioPath") ?? "",
     );
 
+    String volume = prefs.getString("athanVolume") ?? AthanAlarmService.alarmVolume;
+
     if (_isAndroid && await AthanAlarmService.isAvailable()) {
       await AthanAlarmService.triggerTestAthanNow(
         title: title,
         body: body,
         soundResName: athanSound.soundResName,
         soundFilePath: athanSound.soundFilePath,
+        soundVolume: volume,
       );
       return;
     }
@@ -812,6 +848,7 @@ class PrayerAlertSchedulerService {
       athanId: id,
       athanTime: DateTime.now().add(const Duration(seconds: 1)),
       athanAudio: athanSound.soundResName,
+      volume: volume,
       title: title,
       body: body,
       scheduleMode: await _canScheduleExactAlarms() ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
@@ -830,12 +867,15 @@ class PrayerAlertSchedulerService {
       customPath: prefs.getString("preAthanReminderCustomAudioPath") ?? "",
     );
 
+    String volume = prefs.getString("preAthanReminderVolume") ?? AthanAlarmService.alarmVolume;
+
     if (soundFilePath != null && await AthanAlarmService.isAvailable()) {
       await AthanAlarmService.triggerTestAthanNow(
         title: title,
         body: body,
         soundResName: AthanAlarmService.systemNotificationAudio,
         soundFilePath: soundFilePath,
+        soundVolume: volume,
       );
       return;
     }
@@ -844,7 +884,7 @@ class PrayerAlertSchedulerService {
       id: DateTime.now().millisecondsSinceEpoch & 0x7fffffff,
       title: title,
       body: body,
-      notificationDetails: _preAthanNotificationDetails(),
+      notificationDetails: _preAthanNotificationDetails(volume),
     );
   }
 }

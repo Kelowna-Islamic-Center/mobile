@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:io";
 import "dart:math";
 
 import "package:flutter/material.dart";
@@ -13,6 +14,8 @@ import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
 // Full screen flip clock with the prayer times beside it, made to be read from across a room.
 class WallClockView extends StatefulWidget {
   final WallClockSettings settings;
+  // Shows the alert icons of each prayer, if set. Called after a change.
+  final VoidCallback? onAlertChanged;
 
   // Replaced in tests
   final DateTime Function() now;
@@ -21,6 +24,7 @@ class WallClockView extends StatefulWidget {
   const WallClockView({
     super.key,
     required this.settings,
+    this.onAlertChanged,
     this.now = KelownaTimezone.now,
     this.fetchPrayerTimes = PrayerController.fetchPrayerTimes,
   });
@@ -195,7 +199,7 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
       FlipCard(
           value: value,
           width: cardUnit * FlipCard.widthUnits,
-          color: widget.settings.background == WallClockBackground.image
+          color: widget.settings.background != WallClockBackground.black
               ? const Color.fromRGBO(28, 28, 28, 0.82)
               : const Color(0xFF232323),
           isAnimated: _isFlipAllowed && !MediaQuery.disableAnimationsOf(context)),
@@ -282,7 +286,8 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
                   nextPrayerId: WallClockPrayerTimes.findNextPrayer(_prayerTimes, now),
                   is24Hour: is24Hour,
                   daysOld: _daysOld,
-                  unit: unit)),
+                  unit: unit,
+                  onAlertChanged: widget.onAlertChanged)),
           Expanded(
               child: Center(
                   child: _buildClock(now,
@@ -292,20 +297,37 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
         ]));
   }
 
-  Widget _buildBackground() => widget.settings.background == WallClockBackground.black
-      ? const ColoredBox(color: Colors.black)
-      : const RepaintBoundary(
-          child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              // Dimmed to keep the times readable
-              decoration: BoxDecoration(color: Color(0xAA000000)),
-              child: ColoredBox(
-                  color: Colors.black,
-                  child: Image(
-                      image: AssetImage("assets/images/welcome_back.jpg"),
-                      fit: BoxFit.cover,
-                      alignment: Alignment(0, 0.2),
-                      excludeFromSemantics: true))));
+  Widget _buildBackground() {
+    if (widget.settings.background == WallClockBackground.black) {
+      return const ColoredBox(color: Colors.black);
+    }
+
+    const Widget defaultPicture = Image(
+        image: AssetImage("assets/images/welcome_back.jpg"),
+        fit: BoxFit.cover,
+        alignment: Alignment(0, 0.2),
+        excludeFromSemantics: true);
+    bool isCustom = widget.settings.background == WallClockBackground.custom && widget.settings.imagePath.isNotEmpty;
+    // Large enough for the screen either way up. A photo in full size would take a lot of memory.
+    int size = (MediaQuery.sizeOf(context).longestSide * MediaQuery.devicePixelRatioOf(context)).ceil();
+
+    return RepaintBoundary(
+        child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            // Dimmed to keep the times readable
+            decoration: const BoxDecoration(color: Color(0xAA000000)),
+            child: ColoredBox(
+                color: Colors.black,
+                child: !isCustom
+                    ? defaultPicture
+                    : Image(
+                        image: ResizeImage(FileImage(File(widget.settings.imagePath)),
+                            width: size, height: size, policy: ResizeImagePolicy.fit),
+                        fit: BoxFit.cover,
+                        excludeFromSemantics: true,
+                        gaplessPlayback: true,
+                        errorBuilder: (context, error, stackTrace) => defaultPicture))));
+  }
 
   @override
   Widget build(BuildContext context) => MediaQuery(

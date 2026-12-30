@@ -3,6 +3,7 @@ import "package:flutter/material.dart";
 import "package:intl/intl.dart";
 import "package:skeletonizer/skeletonizer.dart";
 
+import "package:kelowna_islamic_center/sections/prayer/prayer_alert_icons.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_controller.dart";
 import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
 import "package:kelowna_islamic_center/structs/prayer_item.dart";
@@ -214,10 +215,21 @@ class _PrayerListState extends State<PrayerList> with WidgetsBindingObserver {
                             ? data[index].startTime
                             : data[index].iqamahTime;
 
+                        return LayoutBuilder(builder: (context, constraints) {
+                        // Too narrow for the name, the time and the icons on one line, more so with large text
+                        bool hasIconsBelow = widget.isAthanTimesActive &&
+                            constraints.maxWidth < 52 + MediaQuery.textScalerOf(context).scale(20) * 13.5;
+                        Widget icons = PrayerAlertIcons(
+                            prayerId: data[index].id.toLowerCase(),
+                            color: isItemActive(index) ? Colors.white : null);
+
                         return ListTile(
                             minVerticalPadding: 4,
                             title: Container(
-                                padding: const EdgeInsets.all(16),
+                                // The icons are higher than the text, so less padding gives the same row height
+                                padding: widget.isAthanTimesActive && !hasIconsBelow
+                                    ? const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4)
+                                    : const EdgeInsets.all(16),
                                 decoration: BoxDecoration(
                                   gradient: isItemActive(index)
                                       ? AppTheme.gradient
@@ -242,7 +254,7 @@ class _PrayerListState extends State<PrayerList> with WidgetsBindingObserver {
                                   borderRadius:
                                       BorderRadius.circular(10),
                                 ),
-                                child: Row(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Row(
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
@@ -260,8 +272,12 @@ class _PrayerListState extends State<PrayerList> with WidgetsBindingObserver {
                                             color: isItemActive(index)
                                                 ? Colors.white
                                                 : null)),
+                                    if (widget.isAthanTimesActive && !hasIconsBelow) icons,
                                   ],
-                                )));
+                                ),
+                                if (hasIconsBelow) icons,
+                                ])));
+                        });
                       } // Load as many prayer widgets as required
                       )
                 )

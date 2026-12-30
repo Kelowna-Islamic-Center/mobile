@@ -17,6 +17,7 @@ import "package:kelowna_islamic_center/sections/home_screen_view.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_view.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_controller.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_view.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/flip_card.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_view.dart";
 import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
@@ -35,6 +36,8 @@ void main() {
   late bool screenKeptOn;
   late bool nativeFullScreen;
   late int displayCalls;
+  // What the user picks as the background
+  String? pickedPicture;
 
   setUp(() async {
     barsHidden = screenKeptOn = nativeFullScreen = false;
@@ -50,6 +53,9 @@ void main() {
     mock("flutter_timezone", (call) async => {"identifier": "America/Vancouver"});
     mock("flutter.baseflow.com/permissions/methods", (call) async => 1);
     mock("com.kelownamasjid.kelowna_islamic_center/wall_display", (call) async {
+      if (call.method == "pickBackground") {
+        return pickedPicture == null ? null : {"path": pickedPicture, "name": "photo.jpg"};
+      }
       displayCalls++;
       bool enabled = call.arguments["enabled"];
       if (call.method == "setKeepScreenOn") {
@@ -346,6 +352,40 @@ void main() {
     });
   });
 
+  group("Alert icons", () {
+    for (Size size in const [Size(1480, 924), landscape, Size(640, 300)]) {
+      for (Locale locale in AppLocalizations.supportedLocales) {
+        testWidgets("come with the menu and change one prayer ($size, $locale)", (tester) async {
+          await pumpApp(tester, size: size, locale: locale);
+          Finder athanOn = find.descendant(of: find.byType(WallClockView), matching: find.byIcon(Icons.volume_up_rounded));
+          expect(athanOn, findsNothing);
+
+          await tester.tapAt(tester.getCenter(find.byType(FlipCard).first));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(athanOn, findsNWidgets(5));
+          expect(tester.takeException(), isNull);
+          // The times stay where there is room for a second line
+          expect(find.descendant(of: find.byType(WallClockView), matching: find.text("1:15")), findsNWidgets(size.width > 1000 ? 6 : 1));
+
+          // Not in reach of the menu's timer without this tap
+          await tester.pump(const Duration(seconds: 3));
+          await tester.tap(athanOn.first);
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 2));
+          expect(athanOn, findsNWidgets(4));
+          SharedPreferences prefs = await SharedPreferences.getInstance();
+          expect(prefs.getBool("athanTimeAlert_fajr"), isFalse);
+          expect(prefs.getBool("athanTimeAlert_duhr"), isNull);
+
+          await tester.pump(const Duration(seconds: 3));
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(athanOn, findsNothing);
+        });
+      }
+    }
+  });
+
   group("Settings", () {
     List<bool> rowsEnabled(WidgetTester tester) => [
           for (String title in ["Wall clock background", "Clock size", "Time format"])
@@ -353,6 +393,49 @@ void main() {
           for (String title in ["Show seconds", "Show date and weekday"])
             tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title)).onChanged != null,
         ];
+
+    testWidgets("the user can pick a picture for the background", (tester) async {
+      await pumpApp(tester, home: const SettingsView());
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+
+      Future<void> choosePicture() async {
+        await tester.tap(find.text(WallClockSettings.fromPrefs(prefs).imagePath.isEmpty ? "Black" : "My picture"));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text("Choose a picture…").last);
+        await tester.pumpAndSettle();
+      }
+
+      // Cancelled
+      pickedPicture = null;
+      await choosePicture();
+      expect(WallClockSettings.fromPrefs(prefs).background, WallClockBackground.black);
+
+      pickedPicture = "/missing/background1";
+      await choosePicture();
+      expect(WallClockSettings.fromPrefs(prefs).background, WallClockBackground.custom);
+      expect(find.text("My picture"), findsOneWidget);
+
+      pickedPicture = "/missing/background2";
+      await choosePicture();
+      expect(WallClockSettings.fromPrefs(prefs).imagePath, "/missing/background2");
+    });
+
+    testWidgets("the default picture is shown if the user's own is gone", (tester) async {
+      await tester.runAsync(() async {
+        await pumpApp(tester, preferences: {
+          ...wallClockOn,
+          WallClockSettings.backgroundKey: WallClockBackground.custom.name,
+          WallClockSettings.imagePathKey: "/missing/background1",
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await tester.pump();
+      });
+      expect(
+          find.byWidgetPredicate((widget) =>
+              widget is Image && widget.image is AssetImage && (widget.image as AssetImage).assetName.endsWith("welcome_back.jpg")),
+          findsOneWidget);
+      tester.takeException();
+    });
 
     testWidgets("are saved, and the rows depend on the design", (tester) async {
       await pumpApp(tester, preferences: {}, home: const SettingsView());
@@ -387,7 +470,7 @@ void main() {
               textScale: textScale,
               home: Scaffold(
                 body: SingleChildScrollView(
-                  child: WallClockSettingsRows(settings: WallClockSettings.defaults, onChanged: (key, value) {}),
+                  child: WallClockSettingsRows(settings: WallClockSettings.defaults, onChoosePicture: () {}, onChanged: (key, value) {}),
                 ),
               ));
           expect(find.byType(DropdownButton<String>), findsNWidgets(4));
