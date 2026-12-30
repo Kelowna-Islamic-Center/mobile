@@ -98,6 +98,29 @@ class GlanceTimelineTest {
     }
 
     @Test
+    fun `the entries of days also change at midnight`() {
+        val entries = winter.nextPrayerEntriesOfDays(at("20:00"))
+        assertEquals(entries.map { it.until }.dropLast(1), entries.map { it.from }.drop(1))
+        assertEquals(
+            listOf("2026-12-31T00:00", "2027-01-01T00:00", "2027-01-02T00:00").map(::at),
+            entries.map { it.from }.filter { it !in winter.nextPrayerEntries(at("20:00")).map { entry -> entry.from } },
+        )
+        for (time in listOf("23:59:59", "2026-12-31T00:00")) assertEquals(FAJR, entries.shownAt(at(time))?.prayer)
+    }
+
+    @Test
+    fun `the ring starts empty at every athan and is almost full before the next, across midnight too`() {
+        val night = winter.nextAthanEntries(at("23:00")).first()
+        val steps = night.steps(20)
+        assertEquals(at("18:44") to at("2026-12-31T06:57"), steps.first().from to steps.last().until)
+        steps.zipWithNext { one, next -> assertEquals(one.until, next.from) }
+        assertEquals(0f, steps.first().progress)
+        assertEquals(0.95f, steps.last().progress)
+        // 5 hours 16 minutes of 12 hours 13 minutes
+        assertEquals(0.4f, steps.single { it.from <= at("2026-12-31T00:00") && at("2026-12-31T00:00") < it.until }.progress)
+    }
+
+    @Test
     fun `old times go on`() = assertRight(winter, at("2027-01-20T14:00"))
 
     @Test

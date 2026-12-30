@@ -6,4 +6,8 @@
     <string name="label_and_value">%1$s: %2$s</string>
     <string name="open_app">Open the app to update the prayer times</string>
     <string name="open_app_short">Open the app</string>
+    <string name="countdown_to_athan">Countdown to athan</string>
+    <string name="in_time">in %1$s</string>
+    <string name="prayer_in">%1$s in %2$s</string>
+    <string name="times_not_right">The times may be wrong. Open the app</string>
 </resources>

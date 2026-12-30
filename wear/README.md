@@ -8,8 +8,8 @@ A standalone Wear OS app that shows the Kelowna prayer times and alerts you. It 
 - Settings, in English or Arabic
 - The times are saved for offline use
 - Athan and reminder alerts with vibration or sound, also after a restart
-- A tile with the next prayer
-- Two complications for the watch face: **Past athan** and **Next athan**
+- A tile with the next prayer, a countdown and the five times of the day
+- Three complications for the watch face: **Past athan**, **Next athan** and **Countdown to athan**
 - A page to test the alerts
 
 ## How the code is organised
@@ -23,7 +23,7 @@ A standalone Wear OS app that shows the Kelowna prayer times and alerts you. It 
 | `alerts/` | Athan and reminder: planning, alarms, vibration, sound, notifications, the list of the last alerts |
 | `glances/` | What the tile and the complications share: what they show in the next 48 hours, and when they ask for an update |
 | `tile/` | The tile |
-| `complication/` | The two complications |
+| `complication/` | The three complications |
 | `ui/` | Screens, with Compose for Wear OS. Here: the list of all pages, the language of the app, how it writes a time |
 | `ui/main/` | The main screen: countdown, ring and today's times |
 | `ui/settings/` | The settings, one page for each |
@@ -115,11 +115,19 @@ Open the app and scroll down to **Test alert**.
 
 ## Tile and complications
 
-- **Tile:** swipe from the watch face to the end of the tiles, add a tile and choose **Next prayer**. On Fridays it shows Jumuah instead of Duhr.
-- **Complications:** hold the watch face, customize it, tap a place for a complication and choose **Past athan** or **Next athan**. They show athans, so on Fridays it is Duhr. Most places show the time without AM or PM.
+- **Tile:** swipe from the watch face to the end of the tiles, add a tile and choose **Next prayer**. It shows the next prayer, the time left and the five times of the day. On Fridays Jumuah takes the place of Duhr.
+- **Complications:** hold the watch face, customize it, tap a place for a complication and choose **Past athan**, **Next athan** or **Countdown to athan**. They show athans, so on Fridays it is Duhr. Most places show the time without AM or PM.
+- **Countdown to athan** shows the time left, and where the watch face has room also the name of the prayer, an icon and a ring that fills up from the last athan to the next.
+- A yellow warning sign on the tile means that the times aren't the right ones for today, for example after more than a day without a connection, or while Asr is still for the other calculation. It goes away after an update.
 - Tap any of them to open the app.
 
 The watch gets the next 48 hours at once and changes them at the prayer by itself. The app also asks for an update at every prayer and when the times, the language or the clock change. This works with all alerts off. Some watch faces only use these updates.
+
+The watch counts down by itself, without waking the app:
+
+- **Tile:** this needs a watch with a newer version of tiles. An older one shows the tile without the countdown. If the watch's language is Arabic, some watches write the countdown with Arabic digits.
+- **Countdown to athan:** the watch face writes the time left, in the language of the watch. If that is English it is "1h 24m". Other languages are too long for hours and minutes, so there it is "in 1:24", with the "in" in the language of the app.
+- **Ring:** the watch face gets 20 steps from each athan to the next. For watch faces that can't use them, the watch also asks the app for the ring about every 30 minutes.
 
 If they ask you to open the app, there are no saved times, or the app couldn't update them for two days, for example after a force stop.
 

@@ -7,6 +7,7 @@ import android.text.format.DateFormat
 import androidx.wear.tiles.TileService
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import com.kelownamasjid.wear.R
+import com.kelownamasjid.wear.complication.AthanCountdownService
 import com.kelownamasjid.wear.complication.NextAthanService
 import com.kelownamasjid.wear.complication.PastAthanService
 import com.kelownamasjid.wear.data.appData
@@ -37,17 +38,22 @@ class GlanceUpdates(private val context: Context) {
             context.getSystemService(UserManager::class.java).isUserUnlocked,
         )
 
-        val prayers = basis + timetable.nextPrayer(now)
+        // The method decides whether the tile warns
+        val prayers = basis + data.settings.current.calculationMethod + timetable.nextPrayer(now)
         if (prayers != requestedPrayers) {
             TileService.getUpdater(context).requestUpdate(NextPrayerTileService::class.java)
             requestedPrayers = prayers
         }
         val athans = basis + timetable.nextAthan(now)
         if (athans != requestedAthans) {
-            for (service in listOf(PastAthanService::class.java, NextAthanService::class.java)) {
+            for (service in COMPLICATIONS) {
                 ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, service)).requestUpdateAll()
             }
             requestedAthans = athans
         }
+    }
+
+    private companion object {
+        val COMPLICATIONS = listOf(PastAthanService::class.java, NextAthanService::class.java, AthanCountdownService::class.java)
     }
 }
