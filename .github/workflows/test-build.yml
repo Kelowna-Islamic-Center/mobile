@@ -74,12 +74,11 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Test build"
           fi
           printf 'storeFile=%s\nstorePassword=android\nkeyAlias=test\nkeyPassword=android\n' "$KEYSTORE" > android/key.properties
-      - name: Create placeholder Firebase files
+      - name: Create placeholder Firebase files and test build settings
         run: |
           bash .github/create-placeholder-firebase.sh
-          # There is no Crashlytics project to upload to
           mkdir -p ~/.gradle/init.d
-          echo 'allprojects { tasks.configureEach { if (name.startsWith("uploadCrashlytics")) { enabled = false } } }' > ~/.gradle/init.d/no-crashlytics-upload.gradle
+          cp .github/test-build.init.gradle ~/.gradle/init.d/
       - name: Build
         shell: bash
         run: |
