@@ -1,5 +1,7 @@
 package com.kelownamasjid.wear.ui
 
+import android.Manifest
+import android.app.AlarmManager
 import android.content.Intent
 import android.os.Looper
 import androidx.activity.compose.setContent
@@ -23,11 +25,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.wear.compose.foundation.LocalAmbientModeManager
 import com.kelownamasjid.wear.PrayerTimesApp
+import com.kelownamasjid.wear.alerts.AlarmReceiver
 import com.kelownamasjid.wear.alerts.Alert
 import com.kelownamasjid.wear.alerts.AlertKind
 import com.kelownamasjid.wear.alerts.AlertService
 import com.kelownamasjid.wear.alerts.FullScreenNotificationManager
 import com.kelownamasjid.wear.alerts.at
+import com.kelownamasjid.wear.alerts.deliver
 import com.kelownamasjid.wear.alerts.shownNotifications
 import com.kelownamasjid.wear.alerts.useWinterTimes
 import com.kelownamasjid.wear.data.AlertType
@@ -36,6 +40,7 @@ import com.kelownamasjid.wear.data.CalculationMethod
 import com.kelownamasjid.wear.data.FakeServer
 import com.kelownamasjid.wear.data.Language
 import com.kelownamasjid.wear.data.appData
+import com.kelownamasjid.wear.data.deviceProtectedPreferences
 import com.kelownamasjid.wear.time.ATHAN_PRAYERS
 import com.kelownamasjid.wear.time.PrayerId
 import com.kelownamasjid.wear.ui.main.MainScreen
@@ -291,6 +296,50 @@ class MainActivityTest {
         back()
         compose.onNodeWithText("Alert type").assertIsDisplayed()
         service.destroy()
+    }
+
+    @Test
+    fun `sets lost alarms again when Android brings the app back, without asking for notifications again`() {
+        open()
+        assertEquals(Manifest.permission.POST_NOTIFICATIONS, requestedPermission())
+        val alarmManager = app.getSystemService(AlarmManager::class.java)
+        shadowOf(alarmManager).scheduledAlarms.toList().forEach { alarmManager.cancel(it.operation!!) }
+        app.deviceProtectedPreferences("alert_plan").edit().clear().commit()
+        assertEquals(emptyList<Instant>(), alertTimes())
+
+        scenario.recreate()
+        assertEquals(listOf(at("15:19"), at("17:05")), alertTimes().take(2))
+        assertEquals(null, requestedPermission())
+    }
+
+    @Test
+    fun `bringing the app back disturbs neither a due nor a running alert`() {
+        open()
+        now = at("15:19:02")
+        scenario.recreate()
+        assertEquals("the due alarm is still set", at("15:19"), alertTimes().first())
+        assertEquals("only an alarm starts it", null, shadowOf(app).nextStartedService)
+
+        app.deliver(Intent(app, AlarmReceiver::class.java))
+        val service = Robolectric.buildService(AlertService::class.java).create()
+        service.get().onStartCommand(shadowOf(app).nextStartedService, 0, 1)
+        scenario.recreate()
+        compose.onNodeWithText("Time for athan").assertIsDisplayed()
+        assertEquals(PrayerId.ASR, AlertService.running.value?.alert?.prayer)
+        assertEquals("doesn't come twice", null, shadowOf(app).nextStartedService)
+        assertEquals(at("17:05"), alertTimes().first())
+        service.destroy()
+    }
+
+    private fun alertTimes(): List<Instant> = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        .filter { it.alarmClockInfo != null }
+        .map { Instant.ofEpochMilli(it.triggerAtMs) }
+        .sorted()
+
+    private fun requestedPermission(): String? {
+        var permission: String? = null
+        scenario.onActivity { permission = shadowOf(it).lastRequestedPermission?.requestedPermissions?.single() }
+        return permission
     }
 
     @Test
