@@ -22,6 +22,7 @@ import com.kelownamasjid.wear.R
 import com.kelownamasjid.wear.data.AlertType
 import com.kelownamasjid.wear.data.Language
 import com.kelownamasjid.wear.time.PrayerId
+import com.kelownamasjid.wear.ui.MainActivity
 import com.kelownamasjid.wear.ui.alert.AlertActivity
 import java.io.IOException
 import java.time.Duration
@@ -97,6 +98,13 @@ class AlertServiceTest {
     private fun channel(of: Notification) = manager.getNotificationChannel(of.channelId)
 
     /** Wear OS shows a notification at once only if it makes itself noticed. */
+    private fun assertQuiet(notification: Notification) {
+        assertNull(notification.fullScreenIntent)
+        assertEquals(NotificationManager.IMPORTANCE_LOW, channel(notification).importance)
+        assertFalse(channel(notification).shouldVibrate())
+        assertEquals("Stop is still in the list", 1, notification.actions.size)
+    }
+
     private fun assertAlerts(notification: Notification) {
         assertNotNull(notification.fullScreenIntent)
         val channel = channel(notification)
@@ -427,6 +435,102 @@ class AlertServiceTest {
         // So the full-screen intent and a newer alert use the screen that is open
         val screen = app.packageManager.getActivityInfo(opened.component!!, 0)
         assertEquals(ActivityInfo.LAUNCH_SINGLE_INSTANCE, screen.launchMode)
+    }
+
+    private fun id() = service.lastForegroundNotificationId
+    private fun openScreen() = Robolectric.buildActivity(AlertActivity::class.java).setup()
+
+    @Test
+    fun `the notification is quiet while the alert screen shows, also for the next alert`() {
+        ShadowSettings.setCanDrawOverlays(true)
+        start(reminder)
+        assertQuiet(notification())
+        val id = id()
+        val screen = openScreen()
+        pass(5)
+        assertEquals("not posted again", id, id())
+
+        ShadowSettings.setCanDrawOverlays(false)
+        start(athan)
+        assertQuiet(notification())
+        assertNotEquals(id, id())
+        assertEquals("Time for athan", notification().text())
+        pass(5)
+        assertQuiet(notification())
+        screen.pause().stop().destroy()
+    }
+
+    @Test
+    fun `the notification alerts after all if the alert screen doesn't open`() {
+        ShadowSettings.setCanDrawOverlays(true)
+        start(athan)
+        val id = id()
+        pass(2)
+        assertQuiet(notification())
+        pass(1)
+        assertAlerts(notification())
+        assertNotEquals("Android alerts only for a new notification", id, id())
+        assertTrue(vibrator.isVibrating)
+        AlertService.stop()
+    }
+
+    @Test
+    fun `the check also comes if the sound breaks off, but not after Stop`() {
+        ShadowSettings.setCanDrawOverlays(true)
+        startWithSound(athan)
+        pass(1)
+        players.single().invokeErrorListener(1, 0)
+        pass(2)
+        assertAlerts(notification())
+
+        start(athan)
+        val id = id()
+        AlertService.stop()
+        pass(5)
+        assertEquals(id, id())
+    }
+
+    @Test
+    fun `a notification that already shows goes away when the screen opens`() {
+        start(athan)
+        assertAlerts(notification())
+        val id = id()
+        val screen = openScreen()
+        assertQuiet(notification())
+        assertNotEquals("a new one, so that Android removes the old one", id, id())
+        screen.pause().stop().destroy()
+    }
+
+    @Test
+    fun `an open screen doesn't count while the display is off or once it closes`() {
+        val screen = Robolectric.buildActivity(MainActivity::class.java).setup()
+        shadowOf(power).turnScreenOn(false)
+        start(athan)
+        assertAlerts(notification())
+        shadowOf(power).turnScreenOn(true)
+        pass(3)
+        assertQuiet(notification())
+
+        AlertService.stop()
+        screen.pause()
+        start(athan)
+        assertAlerts(notification())
+        screen.stop().destroy()
+    }
+
+    @Test
+    fun `without the permission the notification alerts at once and stays`() {
+        start(athan)
+        assertAlerts(notification())
+        val id = id()
+        pass(5)
+        assertEquals(id, id())
+    }
+
+    @Test
+    fun `asks the watch for no notifications over Stop`() {
+        val alertScreen = app.packageManager.getActivityInfo(ComponentName(app, AlertActivity::class.java), 0)
+        assertNotEquals(0, alertScreen.flags and ActivityInfo.FLAG_IMMERSIVE)
     }
 
     @Test

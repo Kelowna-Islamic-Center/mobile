@@ -1,6 +1,7 @@
 package com.kelownamasjid.wear.alerts
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -11,6 +12,8 @@ import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.ServiceCompat
+import com.kelownamasjid.wear.PrayerTimesApp
+import com.kelownamasjid.wear.alerts.AlertNotifications.Companion.FIRST_RUNNING_ID
 import com.kelownamasjid.wear.data.AlertType
 import com.kelownamasjid.wear.data.appData
 import java.time.Duration
@@ -31,7 +34,10 @@ class AlertService : Service() {
     private val sound by lazy { AlertSound(this) }
     private val display by lazy { AlertDisplay(this) }
     private val wakeLock by lazy { newWakeLock(this, "alert") }
+    private val app get() = applicationContext as PrayerTimesApp
     private var lastStartId = 0
+    private var notificationId = 0
+    private var isPostedQuietly = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -42,24 +48,11 @@ class AlertService : Service() {
         return START_NOT_STICKY
     }
 
-    @SuppressLint("InlinedApi") // ServiceCompat leaves out the type before Android 14
     private fun begin(alert: Alert) {
         silence()
         wakeLock.acquire((MAX_SOUND + Duration.ofSeconds(30)).toMillis())
         val new = RunningAlert(alert, minutesLeft(alert, appData.now()))
-        try {
-            // A new number for every alert. Android alerts for a new notification, not for a changed one.
-            ServiceCompat.startForeground(
-                this,
-                AlertNotifications.FIRST_RUNNING_ID + lastStartId % 2,
-                notifications.running(new),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
-            )
-        } catch (e: IllegalStateException) {
-            // Vibrates and plays anyway, as long as Android lets it
-            Log.e(TAG, "Android refused the foreground service", e)
-            notifications.showRefused(new)
-        }
+        post(new, isQuiet = display.canOpenAlertScreen || isOnScreen())
         service = this
         runningAlert.value = new
 
@@ -74,8 +67,39 @@ class AlertService : Service() {
             endAfter(REMINDER)
         }
         // Last, so that it can't delay the vibration or the sound
-        display.show()
+        display.show(::checkScreen)
         alerts.log.add(alert, if (playsSound) AlertResult.PLAYED else AlertResult.VIBRATED, appData.now())
+    }
+
+    /** [isQuiet] while the alert is on the screen anyway, because the watch would show the notification over Stop. */
+    @SuppressLint("InlinedApi") // ServiceCompat leaves out the type before Android 14
+    private fun post(alert: RunningAlert, isQuiet: Boolean) {
+        // A new number every time: Android alerts for a new notification, not for a changed one, and removes the old one
+        notificationId = if (notificationId == FIRST_RUNNING_ID) FIRST_RUNNING_ID + 1 else FIRST_RUNNING_ID
+        isPostedQuietly = isQuiet
+        try {
+            ServiceCompat.startForeground(
+                this, notificationId, notifications.running(alert, isQuiet), ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
+            )
+        } catch (e: IllegalStateException) {
+            // Vibrates and plays anyway, as long as Android lets it
+            Log.e(TAG, "Android refused the foreground service", e)
+            if (!isQuiet) notifications.showRefused(alert)
+        }
+    }
+
+    private fun isOnScreen() = display.isOn && app.screenInFront?.isFinishing == false
+
+    /** Android can refuse to open the alert screen without an error. Then the notification must show. */
+    private fun checkScreen() {
+        val alert = runningAlert.value ?: return
+        if (isPostedQuietly != isOnScreen()) post(alert, isQuiet = !isPostedQuietly)
+    }
+
+    /** Takes away the notification that may be showing over the screen. */
+    private fun onScreenOpened() {
+        val alert = runningAlert.value ?: return
+        if (!isPostedQuietly) post(alert, isQuiet = true)
     }
 
     private fun vibrate(alert: Alert) {
@@ -154,6 +178,17 @@ class AlertService : Service() {
         /** Stops the running alert, if there is one. */
         fun stop() {
             service?.end()
+        }
+
+        /** Every screen of the app shows a running alert. They call this in onResume and [screenClosed] in onPause. */
+        fun screenOpened(screen: Activity) {
+            (screen.application as PrayerTimesApp).screenInFront = screen
+            service?.onScreenOpened()
+        }
+
+        fun screenClosed(screen: Activity) {
+            val app = screen.application as PrayerTimesApp
+            if (app.screenInFront == screen) app.screenInFront = null
         }
 
         private fun minutesLeft(alert: Alert, now: Instant): Int {

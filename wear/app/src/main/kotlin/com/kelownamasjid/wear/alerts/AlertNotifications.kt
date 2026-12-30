@@ -31,12 +31,12 @@ class AlertNotifications(private val context: Context) {
         alerts.vibrationPattern = longArrayOf(0, 1)
         alerts.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
 
-        // Its own channel, because it must not turn the display on
-        val finished = NotificationChannel(
-            FINISHED_CHANNEL, texts.getString(R.string.channel_finished), NotificationManager.IMPORTANCE_LOW,
+        // For what must not turn the display on or show over the alert screen
+        val quiet = NotificationChannel(
+            QUIET_CHANNEL, texts.getString(R.string.channel_quiet), NotificationManager.IMPORTANCE_LOW,
         )
-        finished.setSound(null, null)
-        finished.enableVibration(false)
+        quiet.setSound(null, null)
+        quiet.enableVibration(false)
 
         val refused = NotificationChannel(
             REFUSED_CHANNEL, texts.getString(R.string.channel_refused), NotificationManager.IMPORTANCE_HIGH,
@@ -44,11 +44,14 @@ class AlertNotifications(private val context: Context) {
         refused.setSound(null, null)
         refused.vibrationPattern = longArrayOf(0, 800, 400, 800, 400, 800)
         refused.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        manager.createNotificationChannels(listOf(alerts, finished, refused))
+        manager.createNotificationChannels(listOf(alerts, quiet, refused))
     }
 
-    /** For the service. Some watches open the alert screen for it while the display is off, others only show it. */
-    fun running(running: RunningAlert): Notification {
+    /**
+     * For the service. Some watches open the alert screen for it while the display is off, others only show it.
+     * [isQuiet]: only in the list of notifications.
+     */
+    fun running(running: RunningAlert, isQuiet: Boolean): Notification {
         val alertScreen = activity(AlertActivity::class.java)
         val stop = PendingIntent.getBroadcast(
             context, 0,
@@ -56,9 +59,9 @@ class AlertNotifications(private val context: Context) {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val isAthan = running.alert.kind == AlertKind.ATHAN
-        return builder(CHANNEL, running)
+        return builder(if (isQuiet) QUIET_CHANNEL else CHANNEL, running)
             .setContentIntent(alertScreen)
-            .setFullScreenIntent(alertScreen, true)
+            .apply { if (!isQuiet) setFullScreenIntent(alertScreen, true) }
             .addAction(0, texts.getString(if (isAthan) R.string.stop else R.string.ok), stop)
             .setDeleteIntent(stop)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -73,7 +76,7 @@ class AlertNotifications(private val context: Context) {
     fun showFinishedReminder(alert: Alert) {
         val left = Duration.between(context.appData.now(), alert.athanAt).toMillis()
         if (left <= 0) return
-        val notification = NotificationCompat.Builder(context, FINISHED_CHANNEL)
+        val notification = NotificationCompat.Builder(context, QUIET_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(texts.getString(alert.prayer.nameId))
             .setContentText(texts.getString(R.string.athan_at, texts.formatTime(alert.athanAt)))
@@ -113,7 +116,7 @@ class AlertNotifications(private val context: Context) {
 
     companion object {
         const val CHANNEL = "alerts_running"
-        const val FINISHED_CHANNEL = "alerts_finished"
+        const val QUIET_CHANNEL = "alerts_finished"
         const val REFUSED_CHANNEL = "alerts_refused"
 
         /** The service uses this and the next one in turn. */

@@ -47,12 +47,14 @@
             </intent-filter>
         </activity>
 
-        <!-- directBootAware: works after a restart before the watch is unlocked -->
+        <!-- directBootAware: works after a restart before the watch is unlocked.
+             immersive: asks the watch not to show notifications over the Stop button. -->
         <activity
             android:name=".ui.alert.AlertActivity"
             android:directBootAware="true"
             android:excludeFromRecents="true"
             android:exported="false"
+            android:immersive="true"
             android:launchMode="singleInstance"
             android:showWhenLocked="true"
             android:taskAffinity=""

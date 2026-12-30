@@ -66,6 +66,16 @@ def screen_texts():
     return " | ".join(html.unescape(found_text) for found_text in found)
 
 
+def middle(label):
+    """Where to tap the first element with this text."""
+    for node in re.findall(r"<node [^>]*>", sys.stdin.read()):
+        bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+        if bounds and re.search(rf'(?:text|content-desc)="{label}"', node, re.I):
+            left, top, right, bottom = map(int, bounds.groups())
+            return f"{(left + right) // 2} {(top + bottom) // 2}"
+    return ""
+
+
 def small_png(source, target):
     """Half the size and fewer colours. Only for the kind of PNG that screencap makes: 8 bits, not interlaced."""
     data = open(source, "rb").read()
@@ -128,6 +138,8 @@ if __name__ == "__main__":
         print(result(*arguments))
     elif command == "texts":
         print(screen_texts())
+    elif command == "middle":
+        print(middle(*arguments))
     elif command == "small-png":
         small_png(*arguments)
     else:

@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.Lifecycle
@@ -36,6 +37,8 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val running by AlertService.running.collectAsStateWithLifecycle()
+            // Asks the watch not to show notifications over the Stop button, as the manifest does for AlertActivity
+            LaunchedEffect(running != null) { setImmersive(running != null) }
             // Keeps the open page and its place while an alert shows instead
             val savedPages = rememberSaveableStateHolder()
             InAppLanguage {
@@ -50,7 +53,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        AlertService.screenOpened(this)
+    }
+
     override fun onPause() {
+        AlertService.screenClosed(this)
         // Swiped away while it showed an alert. Not in onDestroy, that can come much later, during the next alert.
         if (isFinishing) AlertService.stop()
         super.onPause()

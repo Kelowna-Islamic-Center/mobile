@@ -1,5 +1,6 @@
 package com.kelownamasjid.wear
 
+import android.app.Activity
 import android.app.Application
 import androidx.work.Configuration
 import com.kelownamasjid.wear.alerts.AlertScheduler
@@ -18,6 +19,9 @@ class PrayerTimesApp : Application(), Configuration.Provider {
         private set
     lateinit var alerts: AlertScheduler
         private set
+
+    /** Null while the app is in the background. Every screen shows a running alert. */
+    var screenInFront: Activity? = null
 
     private val glances = GlanceUpdates(this)
 

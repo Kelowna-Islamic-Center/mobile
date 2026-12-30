@@ -33,7 +33,13 @@ class AlertActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        AlertService.screenOpened(this)
+    }
+
     override fun onPause() {
+        AlertService.screenClosed(this)
         // Closed with back or a swipe. After its own end a newer alert may run already.
         if (isFinishing && !hasEnded) AlertService.stop()
         super.onPause()

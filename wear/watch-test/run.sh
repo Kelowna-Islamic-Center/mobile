@@ -195,10 +195,29 @@ asleep_without_permission() {
     check "the notification is posted" has "NotificationRecord.*$APP.*" "$shown"
     screenshot asleep
     check_vibration
-    sleep 4
     screenshot asleep-later
+    # Some watches show only a dot for the notification
+    if tap_stop INFO; then
+      until_true 6 is_stopped
+      # By itself it ends after 30 seconds
+      check "Stop ends the alert, $(($(clock) - at)) s after its start" [ $(($(clock) - at)) -lt 28 ]
+      check "the service has ended" is_stopped
+    fi
   fi
   end
+}
+
+# tap_stop FAIL|INFO: taps the Stop button that is showing, the notification's or the alert screen's
+tap_stop() {
+  local place
+  place=$(screen_xml | python3 "$TOOLS" middle Stop)
+  if [ -z "$place" ]; then
+    say "$1" "no Stop button shows, in front: $(top_activity)"
+    return 1
+  fi
+  echo "Stop is at $place"
+  # shellcheck disable=SC2086
+  watch input tap $place
 }
 
 # Android lists a vibration once it has ended, so after the first round of three seconds
@@ -217,7 +236,6 @@ sound_and_stop() {
   begin stop
   local at size start
   watch appops set $APP SYSTEM_ALERT_WINDOW allow
-  watch "cmd media_session volume --stream 4 --set 5 || media volume --stream 4 --set 5" > /dev/null
   at=$(next_minute 60)
   arm SOUND "$at"
   sleep_watch
@@ -237,6 +255,28 @@ sound_and_stop() {
     say INFO "ended $((SECONDS - start)) s after the tap, the athan takes 176 s"
     check "the alert screen closes" until_true 5 no_alert_screen
     screenshot stop-after
+  fi
+  end
+}
+
+# The app is open and in use, and may not open the alert screen
+in_app() {
+  begin in-app
+  local at
+  watch appops set $APP SYSTEM_ALERT_WINDOW ignore
+  at=$(($(clock) + 45))
+  arm SOUND $(((at - 7200) / 60 * 60)) "ATHAN:$at"
+  say INFO "in front before: $(top_activity)"
+  if expect ATHAN "$at" PLAYED; then
+    sleep 1
+    screenshot in-app
+    say INFO "in front: $(top_activity)"
+    if tap_stop FAIL; then
+      check "Stop ends the service" until_true 10 is_stopped
+      check "Stop ends the sound" until_true 5 is_silent
+      check "the app is still open" shows "$APP/"
+    fi
+    screenshot in-app-after
   fi
   end
 }
@@ -292,7 +332,7 @@ restart() {
 update() {
   begin update
   local at
-  at=$(($(clock) + 90))
+  at=$(($(clock) + 60))
   arm VIBRATE $(((at - 7200) / 60 * 60)) "ATHAN:$at"
   watch input keyevent HOME
   sleep 2
@@ -305,31 +345,47 @@ update() {
 
 dimmed() {
   begin dimmed
-  local pid before after
+  local pid texts first="" changed=""
   watch settings put global ambient_enabled 1
   arm VIBRATE "$(next_minute 1800)"
   pid=$(watch pidof $APP)
   watch settings put system screen_off_timeout 10000
   if ! until_true 40 is_asleep; then watch input keyevent SLEEP; fi
   until_true 10 is_asleep
-  say INFO "dimmed: $(wakefulness), in front: $(top_activity)"
-  before=$(screen_texts)
-  screenshot dimmed-1
-  sleep 130
-  after=$(screen_texts)
-  screenshot dimmed-2
-  echo "before: $before"
-  echo "after:  $after"
+  for number in 1 2 3; do
+    if [ "$number" -gt 1 ]; then sleep 60; fi
+    # Before the texts, because reading them could wake the display
+    screenshot "dimmed-$number"
+    display_state
+    texts=$(screen_xml | python3 "$TOOLS" texts)
+    echo "texts: $texts"
+    if ! shows "$APP/" || ! has 'Duhr|Jumuah|Asr|Fajr|Isha|Maghrib' "$texts"; then
+      say INFO "picture $number isn't the app's: the watch shows $(top_activity)"
+    elif [ -z "$first" ]; then
+      first=$texts
+    elif [ "$texts" != "$first" ]; then
+      changed=yes
+    else
+      changed=${changed:-no}
+    fi
+  done
   check "the app still runs" [ "$pid" = "$(watch pidof $APP)" ]
-  if ! has 'Duhr|Jumuah|Asr|Fajr|Isha|Maghrib' "$before" || ! has 'Duhr|Jumuah|Asr|Fajr|Isha|Maghrib' "$after"; then
-    say INFO "the texts can't be read, compare the screenshots"
+  if [ -z "$changed" ]; then
+    say INFO "the app didn't stay in front long enough to see the minutes change"
   else
-    check "the minutes go on" [ "$before" != "$after" ]
+    check "the minutes go on" [ "$changed" = yes ]
   fi
   watch settings put system screen_off_timeout 30000
   end
 }
-screen_texts() { watch "uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml; rm -f /sdcard/screen.xml" | python3 "$TOOLS" texts; }
+
+# Tells a display that the watch turned off from an app that drew nothing
+display_state() {
+  say INFO "$(wakefulness), display $(watch dumpsys display | grep -oE 'm(Global)?(Display|Screen)State=[A-Z_]+' | sort -u | tr '\n' ' ')in front: $(top_activity)"
+  echo "always on: $(watch settings get secure doze_always_on), ambient: $(watch settings get global ambient_enabled)"
+  echo "focus: $(watch dumpsys window | grep mCurrentFocus | tr '\n' ' ')"
+}
+screen_xml() { watch "uiautomator dump /sdcard/screen.xml > /dev/null; cat /sdcard/screen.xml; rm -f /sdcard/screen.xml"; }
 
 # --- Start ---
 
@@ -355,12 +411,14 @@ if ! [[ $APP_UID =~ ^[0-9]+$ ]]; then
   say FAIL "run-as works: $APP_UID"
   exit 1
 fi
+watch "cmd media_session volume --stream 4 --set 5 || media volume --stream 4 --set 5" > /dev/null
 watch input keyevent HOME
 sleep 5
 screenshot start
 
 asleep_without_permission
 sound_and_stop
+in_app
 replaced
 restart
 update

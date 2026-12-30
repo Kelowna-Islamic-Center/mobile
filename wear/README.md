@@ -89,6 +89,8 @@ The sound uses the alarm volume. If that is 0 or the sound can't be played, the 
 
 When an alert starts, the display turns on and there is a notification with a **Stop** button (**OK** for a reminder). Depending on the watch, the notification shows at once, or you have to swipe up on the watch face. On some watches the alert screen opens instead. It always opens if you allow it with the [command below](#recommended-always-open-the-alert-screen). If the Prayer Times app itself is open, the alert shows in it.
 
+While the alert is on the screen, its notification is a quiet one. Otherwise the watch would show it over the **Stop** button for a moment. If the alert screen hasn't opened after 3 seconds, the app posts a normal one.
+
 If the display is still off after 2 seconds, the app turns it on itself. Android 13 doesn't let it, so there the display may stay off until you raise your wrist.
 
 Wear OS shows a notification at once only if it has a sound or a vibration. That is why the alerts' notification channel has a vibration of 1 ms, although the app does the real vibration itself. Android can't change a channel that exists, so changing its sound or vibration needs a new channel id.
@@ -156,7 +158,7 @@ The tile's pictures in `res/drawable-nodpi` and `res/drawable-ar-nodpi` are for 
 **Actions > Galaxy Watch alert test** tests the alerts on simulated watches with Wear OS 3, 4, 5 and 6. It runs on every push to `galaxy-watch-app` that changes the alerts, the manifest or the test itself. You can also start it by hand. It checks:
 
 - an athan while the watch sleeps and saves battery, and how late it comes
-- the alert screen and its **Stop** button
+- **Stop** on the alert screen, on the notification and in the open app
 - a reminder that an athan replaces
 - a restart of the watch, and an update of the app
 - on Wear OS 6, the app on a dimmed display
