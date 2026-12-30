@@ -28,6 +28,8 @@ This is the `athan-reminders-and-flip-clock` branch of a personal fork. It isn't
 - Alarm or notification volume for each. The alarm volume also works while the device is muted.
 - A stop button in the app while a sound plays
 
+![The wall clock with the prayer times, the moon phase and the Hijri date](docs/screenshots/wall-clock.jpg)
+
 **Settings page**
 
 - Divided into sections that open and close: general, athan, reminder, iqamah and announcements, wall clock, information
@@ -40,8 +42,6 @@ This is the `athan-reminders-and-flip-clock` branch of a personal fork. It isn't
 - A black background, the default picture or an own picture
 - The moon phase and the Hijri date. The date changes at Maghrib and can be corrected by a day.
 - Options for the time format, seconds, date and iqamah times
-
-![The wall clock with the prayer times, the moon phase and the Hijri date](docs/screenshots/wall-clock.jpg)
 
 Most of it can be changed with a tap on the wall clock itself. The same options are in the settings under *Wall clock (landscape)*.
 
