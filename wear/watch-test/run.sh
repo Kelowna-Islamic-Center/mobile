@@ -164,9 +164,18 @@ save_battery() {
     watch input keyevent SLEEP
     if ! until_true 20 is_asleep; then say INFO "the watch doesn't sleep: $(wakefulness)"; fi
   fi
-  watch dumpsys deviceidle force-idle deep
+  # Wear OS 4 leaves it off on simulated watches
+  watch dumpsys deviceidle enable deep
+  # Sometimes it goes on to the maintenance break at once
+  for _ in 1 2 3; do
+    watch dumpsys deviceidle force-idle deep
+    if is_deep_idle; then break; fi
+  done
+  check "the watch is in its deepest sleep and saves battery" saves_battery
   echo "deep idle: $(watch dumpsys deviceidle get deep), low power: $(watch settings get global low_power), $(wakefulness)"
 }
+is_deep_idle() { [ "$(watch dumpsys deviceidle get deep)" = IDLE ]; }
+saves_battery() { is_deep_idle && is_asleep && [ "$(watch settings get global low_power)" = 1 ]; }
 
 # Why the watch woke up, from its own log
 wake_ups() { watch logcat -b system -d -v time | grep -E 'PowerManagerService.*Waking up' | cut -c 1-200; }
