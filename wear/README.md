@@ -10,12 +10,11 @@ The app is in development. **Working now:**
 - Settings, in English or Arabic
 - The times are saved for offline use
 - Athan and reminder alerts with vibration or sound, also after a restart
+- A tile with the next prayer
+- Two complications for the watch face: **Past athan** and **Next athan**
 - A page to test the alerts
 
-**Not built yet:**
-
-- A tile with the next prayer
-- Two complications for the watch face: the past athan and the next athan
+The final review is still to come.
 
 ## How the code is organised
 
@@ -26,6 +25,9 @@ The app is in development. **Working now:**
 | `time/` | Prayers and times: Kelowna's time, which athan or prayer is past or next, the Friday rules. Plain Kotlin, without Android |
 | `data/` | Fetching and saving the prayer times, the settings, the background update |
 | `alerts/` | Athan and reminder: planning, alarms, vibration, sound, notifications, the list of the last alerts |
+| `glances/` | What the tile and the complications share: what they show in the next 48 hours, and when they ask for an update |
+| `tile/` | The tile |
+| `complication/` | The two complications |
 | `ui/` | Screens, with Compose for Wear OS. Here: the list of all pages, the language of the app, how it writes a time |
 | `ui/main/` | The main screen: countdown, ring and today's times |
 | `ui/settings/` | The settings, one page for each |
@@ -105,6 +107,16 @@ Open the app and scroll down to **Test alert**.
 - **Last alerts** has the last 20, the newest first, with the planned time and how late the vibration or sound started. A few seconds are normal. **Missed** means that an alert didn't come, for example because the watch was off or a newer alert took its place. **Only a notification** means that Android didn't let the alert start.
 - A yellow line at the top shows what Android doesn't allow the app. Tap it to open the setting.
 
+## Tile and complications
+
+- **Tile:** swipe from the watch face to the end of the tiles, add a tile and choose **Next prayer**. On Fridays it shows Jumuah instead of Duhr.
+- **Complications:** hold the watch face, customize it, tap a place for a complication and choose **Past athan** or **Next athan**. They show athans, so on Fridays it is Duhr. Most places show the time without AM or PM.
+- Tap any of them to open the app.
+
+The watch gets the next 48 hours at once and changes them at the prayer by itself. The app also asks for an update at every prayer and when the times, the language or the clock change. This works with all alerts off. Some watch faces only use these updates.
+
+If they ask you to open the app, there are no saved times, or the app couldn't update them for two days, for example after a force stop.
+
 ## Build and test
 
 You need:
@@ -132,6 +144,8 @@ After changing a screen on purpose, record the pictures again and look at them b
 ```
 
 For a new screen, call `roundScreenshots("name") { YourScreen() }` in a test, as in `AlertScreenTest`.
+
+The tile's pictures in `res/drawable-nodpi` and `res/drawable-ar-nodpi` are for the watch's list of tiles. If you change the tile, copy `tile-large-en.png` and `tile-large-ar.png` there as `tile_preview.png`.
 
 ### Signing
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="next_prayer">Next prayer</string>
+    <string name="past_athan">Past athan</string>
+    <string name="next_athan">Next athan</string>
+    <string name="label_and_value">%1$s: %2$s</string>
+    <string name="open_app">Open the app to update the prayer times</string>
+    <string name="open_app_short">Open the app</string>
+</resources>

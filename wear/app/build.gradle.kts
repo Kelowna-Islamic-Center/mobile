@@ -85,8 +85,11 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.tiles)
     implementation(libs.protolayout)
-    implementation(libs.protolayout.material3)
+    implementation(libs.concurrent.futures)
     implementation(libs.complications.data.source.ktx)
+
+    // Draws the tile in tests. Its resources are only found if it's part of the debug app, the release app is without it
+    debugImplementation(libs.tiles.renderer)
 
     testImplementation(libs.compose.ui.test)
     testImplementation(libs.junit)
@@ -95,4 +98,5 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.work.testing)
+    testImplementation(libs.tiles.testing)
 }

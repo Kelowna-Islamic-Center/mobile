@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="next_prayer">الصلاة القادمة</string>
+    <string name="past_athan">الأذان السابق</string>
+    <string name="next_athan">الأذان القادم</string>
+    <string name="label_and_value">%1$s: %2$s</string>
+    <string name="open_app">افتح التطبيق لتحديث مواقيت الصلاة</string>
+    <string name="open_app_short">افتح التطبيق</string>
+</resources>

@@ -5,6 +5,7 @@ import androidx.work.Configuration
 import com.kelownamasjid.wear.alerts.AlertScheduler
 import com.kelownamasjid.wear.data.AppData
 import com.kelownamasjid.wear.data.BackgroundUpdate
+import com.kelownamasjid.wear.glances.GlanceUpdates
 
 /**
  * Also starts before the watch is unlocked after a restart, so it may only use device-protected storage here.
@@ -17,6 +18,8 @@ class PrayerTimesApp : Application(), Configuration.Provider {
         private set
     lateinit var alerts: AlertScheduler
         private set
+
+    private val glances = GlanceUpdates(this)
 
     override val workManagerConfiguration = Configuration.Builder().build()
 
@@ -32,6 +35,7 @@ class PrayerTimesApp : Application(), Configuration.Provider {
         data = new
         new.onDataChanged {
             alerts.replan()
+            glances.requestIfChanged()
             // The calculation method may have changed
             BackgroundUpdate.requestNow(this)
         }
@@ -39,9 +43,10 @@ class PrayerTimesApp : Application(), Configuration.Provider {
 
     /**
      * Runs at every athan, reminder and prayer, even if all alerts are off, and after a restart, an app update or
-     * a change of the clock. The place to refresh whatever shows the past or next prayer without an open screen.
+     * a change of the clock or the language. Keeps the tile and the complications right.
      */
     fun onPrayerMoment() {
+        glances.requestIfChanged()
         // Every day needs new times
         BackgroundUpdate.requestNow(this)
     }
