@@ -87,6 +87,8 @@ Scroll down on the main screen, below today's times. Changes are saved at once. 
 
 The sound uses the alarm volume. If that is 0 or the sound can't be played, the watch vibrates instead. A reminder shows for 15 seconds, then a quiet notification stays until the athan.
 
+Wear OS turns the display on and opens the alert screen only for a notification that has a sound or a vibration. That is why the alerts' notification channel has a vibration of 1 ms, although the app does the real vibration itself. Android can't change a channel that exists, so changing its sound or vibration needs a new channel id.
+
 The alert screen opens by itself only while the watch isn't in use. If you are using the watch, Android may show just a pop-up with a **Stop** button. If the Prayer Times app itself is open, the alert screen shows in it.
 
 ### Without permission

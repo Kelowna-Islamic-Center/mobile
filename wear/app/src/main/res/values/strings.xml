@@ -26,6 +26,7 @@
     <string name="stop">Stop</string>
     <string name="ok">OK</string>
     <string name="channel_alerts">Athan and reminders</string>
+    <string name="channel_finished">Finished reminders</string>
     <string name="channel_refused">Alerts that couldn’t start</string>
 
     <string name="test_alert">Test alert</string>

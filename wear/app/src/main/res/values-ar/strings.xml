@@ -30,6 +30,7 @@
     <string name="stop">إيقاف</string>
     <string name="ok">حسنًا</string>
     <string name="channel_alerts">الأذان والتذكير</string>
+    <string name="channel_finished">تذكيرات منتهية</string>
     <string name="channel_refused">تنبيهات تعذّر تشغيلها</string>
 
     <string name="test_alert">تجربة التنبيه</string>

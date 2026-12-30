@@ -2,6 +2,7 @@ package com.kelownamasjid.wear.alerts
 
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
@@ -47,6 +48,7 @@ class AlertServiceTest {
     private val app = RuntimeEnvironment.getApplication() as PrayerTimesApp
     private val vibrator = shadowOf(app.getSystemService(Vibrator::class.java))
     private val audioManager = app.getSystemService(AudioManager::class.java)
+    private val manager = app.getSystemService(NotificationManager::class.java)
     private val controller = Robolectric.buildService(AlertService::class.java)
     private val service get() = shadowOf(controller.get())
     private val players = mutableListOf<ShadowMediaPlayer>()
@@ -88,13 +90,27 @@ class AlertServiceTest {
 
     private fun pass(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
     private fun notification(): Notification = service.lastForegroundNotification
+    private fun channel(of: Notification) = manager.getNotificationChannel(of.channelId)
+
+    /** Wear OS turns the display on and opens the alert screen only for a notification that makes itself noticed. */
+    private fun assertAlerts(notification: Notification) {
+        assertNotNull(notification.fullScreenIntent)
+        val channel = channel(notification)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertTrue(channel.shouldVibrate())
+        assertEquals(0, notification.flags and Notification.FLAG_ONLY_ALERT_ONCE)
+        assertEquals(Notification.GROUP_ALERT_ALL, notification.groupAlertBehavior)
+        assertNull(notification.group)
+    }
+
     private fun Notification.title() = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
     private fun Notification.text() = extras.getCharSequence(Notification.EXTRA_TEXT).toString()
 
     @Test
     fun `an athan vibrates as an alarm for 30 seconds`() {
         start(athan)
-        assertArrayEquals(longArrayOf(0, 800, 400, 800), vibrator.pattern)
+        assertArrayEquals(longArrayOf(0, 800, 400, 800, 1_000), vibrator.pattern)
+        assertEquals("only the pause repeats, so that no notification can end it on Android 11", 4, vibrator.repeat)
         assertEquals(VibrationAttributes.USAGE_ALARM, (vibrator.vibrationAttributesFromLastVibration as VibrationAttributes).usage)
         pass(28)
         assertTrue("a new round every 3 seconds", vibrator.isVibrating)
@@ -145,9 +161,12 @@ class AlertServiceTest {
     fun `a reminder vibrates twice, stays for 15 seconds and leaves a quiet notification until the athan`() {
         now = at("15:09:01")
         start(reminder)
-        assertArrayEquals(longArrayOf(0, 300, 200, 300), vibrator.pattern)
+        assertArrayEquals(longArrayOf(0, 300, 200, 300, 1_000), vibrator.pattern)
+        assertEquals("only the pause repeats", 4, vibrator.repeat)
         assertEquals("in 10 minutes", notification().text())
-        pass(14)
+        pass(2)
+        assertFalse(vibrator.isVibrating)
+        pass(12)
         assertNotNull(AlertService.running.value)
         now = at("15:09:16")
         pass(1)
@@ -158,6 +177,10 @@ class AlertServiceTest {
         assertEquals(Duration.between(now, reminder.athanAt).toMillis(), left.timeoutAfter)
         assertNull(left.fullScreenIntent)
         assertEquals("no sound or pop-up", Notification.GROUP_ALERT_SUMMARY, left.groupAlertBehavior)
+        val channel = channel(left)
+        assertEquals("doesn't turn the display on", NotificationManager.IMPORTANCE_LOW, channel.importance)
+        assertNull(channel.sound)
+        assertFalse(channel.shouldVibrate())
     }
 
     @Test
@@ -235,6 +258,7 @@ class AlertServiceTest {
         assertEquals(athan, AlertService.running.value?.alert)
         // Android opens the alert screen only for a new notification
         assertNotEquals(firstId, service.lastForegroundNotificationId)
+        assertAlerts(notification())
         pass(20)
         assertEquals("the reminder's limits are gone", athan, AlertService.running.value?.alert)
         assertTrue(players[1].isReallyPlaying)
@@ -263,7 +287,7 @@ class AlertServiceTest {
     }
 
     @Test
-    fun `the notification is silent itself and opens the alert screen`() {
+    fun `the notification opens the alert screen with a vibration that nobody feels`() {
         start(athan)
         assertEquals("Asr, 3:19 PM" to "Time for athan", notification().title() to notification().text())
         assertEquals(Notification.CATEGORY_ALARM, notification().category)
@@ -271,11 +295,19 @@ class AlertServiceTest {
         val screen: PendingIntent = notification().fullScreenIntent
         assertEquals(AlertActivity::class.java.name, shadowOf(screen).savedIntent.component?.className)
 
-        val channel = app.shownNotifications().notificationChannels.first { it.id == notification().channelId }
-        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertAlerts(notification())
+        val channel = channel(notification())
         assertNull(channel.sound)
-        assertFalse(channel.shouldVibrate())
+        assertArrayEquals(longArrayOf(0, 1), channel.vibrationPattern)
         assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED, controller.get().foregroundServiceType)
+    }
+
+    @Test
+    fun `replaces the channel of older versions, which had no vibration`() {
+        manager.createNotificationChannel(NotificationChannel("alerts", "Old", NotificationManager.IMPORTANCE_HIGH))
+        start(athan)
+        assertNull(manager.getNotificationChannel("alerts"))
+        assertNotEquals("alerts", notification().channelId)
     }
 
     @Test

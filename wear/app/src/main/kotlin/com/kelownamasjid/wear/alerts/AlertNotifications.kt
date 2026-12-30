@@ -21,11 +21,22 @@ class AlertNotifications(private val context: Context) {
     private val texts = context.inLanguage(context.appData.settings.current.language)
 
     init {
-        // Silent, because the service vibrates and plays itself: Android would use the volume for notifications
+        // A channel can't be changed once it exists. This one had no vibration.
+        manager.deleteNotificationChannel(OLD_CHANNEL)
+
+        // The service vibrates and plays itself, as an alarm. But Wear OS turns the display on and opens the alert
+        // screen only for a notification with a sound or a vibration, so this has one that is too short to feel.
         val alerts = NotificationChannel(CHANNEL, texts.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_HIGH)
         alerts.setSound(null, null)
-        alerts.enableVibration(false)
+        alerts.vibrationPattern = longArrayOf(0, 1)
         alerts.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+
+        // Its own channel, because it must not turn the display on
+        val finished = NotificationChannel(
+            FINISHED_CHANNEL, texts.getString(R.string.channel_finished), NotificationManager.IMPORTANCE_LOW,
+        )
+        finished.setSound(null, null)
+        finished.enableVibration(false)
 
         val refused = NotificationChannel(
             REFUSED_CHANNEL, texts.getString(R.string.channel_refused), NotificationManager.IMPORTANCE_HIGH,
@@ -33,7 +44,7 @@ class AlertNotifications(private val context: Context) {
         refused.setSound(null, null)
         refused.vibrationPattern = longArrayOf(0, 800, 400, 800, 400, 800)
         refused.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        manager.createNotificationChannels(listOf(alerts, refused))
+        manager.createNotificationChannels(listOf(alerts, finished, refused))
     }
 
     /** For the service. Opens the alert screen by itself if the watch isn't in use. */
@@ -62,7 +73,7 @@ class AlertNotifications(private val context: Context) {
     fun showFinishedReminder(alert: Alert) {
         val left = Duration.between(context.appData.now(), alert.athanAt).toMillis()
         if (left <= 0) return
-        val notification = NotificationCompat.Builder(context, CHANNEL)
+        val notification = NotificationCompat.Builder(context, FINISHED_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(texts.getString(alert.prayer.nameId))
             .setContentText(texts.getString(R.string.athan_at, texts.formatTime(alert.athanAt)))
@@ -101,12 +112,15 @@ class AlertNotifications(private val context: Context) {
     )
 
     companion object {
-        const val CHANNEL = "alerts"
+        const val CHANNEL = "alerts_running"
+        const val FINISHED_CHANNEL = "alerts_finished"
         const val REFUSED_CHANNEL = "alerts_refused"
 
         /** The service uses this and the next one in turn. */
         const val FIRST_RUNNING_ID = 1
         const val REFUSED_ID = 3
         const val FINISHED_REMINDER_ID = 4
+
+        private const val OLD_CHANNEL = "alerts"
     }
 }
