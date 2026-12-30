@@ -10,6 +10,7 @@ import "package:permission_handler/permission_handler.dart";
 import "package:url_launcher/url_launcher_string.dart";
 import "package:provider/provider.dart";
 
+import "package:kelowna_islamic_center/sections/prayer/iftar_countdown.dart";
 import "package:kelowna_islamic_center/sections/settings/admin/admin_page.dart";
 import "package:kelowna_islamic_center/sections/settings/admin/auth_guard.dart";
 import "package:kelowna_islamic_center/theme/theme.dart";
@@ -278,6 +279,32 @@ class _SettingsWidgetState extends State<SettingsView> {
                   selected: settings["launchDefaultIndex"],
                   options: {0: l10n.iqamahTimes, 1: l10n.athanTimes},
                   onChanged: (value) => controller.updateValue("launchDefaultIndex", value),
+                ),
+
+                SettingsDropdownTile<String>(
+                  icon: Icons.hourglass_bottom_rounded,
+                  title: l10n.iftarCountdown,
+                  subtitle: l10n.iftarCountdownDescription,
+                  selected: settings[IftarCountdown.settingKey] ?? IftarCountdown.ramadan.name,
+                  options: {
+                    IftarCountdown.off.name: l10n.iftarCountdownOff,
+                    IftarCountdown.ramadan.name: l10n.iftarCountdownRamadan,
+                    IftarCountdown.always.name: l10n.iftarCountdownAlways,
+                  },
+                  onChanged: (value) => controller.updateValue(IftarCountdown.settingKey, value),
+                ),
+
+                // For Ramadan in the setting above, and for the date on the wall clock
+                SettingsDropdownTile<String>(
+                  icon: Icons.edit_calendar_rounded,
+                  title: l10n.wallClockHijriCorrection,
+                  selected: settings[WallClockSettings.hijriCorrectionKey] ?? "0",
+                  options: {
+                    "-1": l10n.wallClockHijriEarlier,
+                    "0": l10n.wallClockHijriCalculated,
+                    "1": l10n.wallClockHijriLater,
+                  },
+                  onChanged: (value) => controller.updateValue(WallClockSettings.hijriCorrectionKey, value),
                 ),
               ],
             ),
@@ -898,18 +925,6 @@ class WallClockSettingsRows extends StatelessWidget {
               : null,
           secondary: const Icon(Icons.event_rounded),
           title: Text(l10n.wallClockShowHijriDate)),
-
-      _buildDropdownTile(
-        settingKey: WallClockSettings.hijriCorrectionKey,
-        icon: Icons.edit_calendar_rounded,
-        title: l10n.wallClockHijriCorrection,
-        enabled: isWallClock && (settings[WallClockSettings.showHijriDateKey] ?? true),
-        options: {
-          "-1": l10n.wallClockHijriEarlier,
-          "0": l10n.wallClockHijriCalculated,
-          "1": l10n.wallClockHijriLater,
-        },
-      ),
     ]);
   }
 }

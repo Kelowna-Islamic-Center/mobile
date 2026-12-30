@@ -14,10 +14,12 @@ void main() {
 
   setUp(() => requests = []);
 
-  // Times saved for a day, daysOld is also the number of days since the last update
-  Map<String, dynamic> times(String time, {int daysOld = 0}) {
+  // The times that the list reported last
+  Map<String, dynamic>? loaded;
+
+  Map<String, dynamic> times(String time, {int timeStampDiff = 0}) {
     List<PrayerItem> items = [PrayerItem(id: "fajr", name: "Fajr", startTime: time, iqamahTime: time)];
-    return {"timeStampDiff": daysOld, "daysOld": daysOld, "data": items, "dataForNextDay": items};
+    return {"timeStampDiff": timeStampDiff, "data": items, "dataForNextDay": items};
   }
 
   Future<void> pumpList(WidgetTester tester) => tester.pumpWidget(MaterialApp(
@@ -27,6 +29,7 @@ void main() {
           body: PrayerList(
             isAthanTimesActive: true,
             isTodayActive: true,
+            onLoaded: (result) => loaded = result,
             now: () => now,
             fetchPrayerTimes: () {
               requests.add(Completer<Map<String, dynamic>>());
@@ -83,10 +86,11 @@ void main() {
     await settle(tester);
 
     await tickAt(tester, DateTime(2026, 6, 2, 0, 1));
-    requests[1].complete(times("4:00 AM", daysOld: 1));
+    requests[1].complete(times("4:00 AM", timeStampDiff: 1));
     await settle(tester);
     expectShown("4:00 AM");
-    expect(find.byIcon(Icons.wifi_off_rounded), findsOneWidget);
+    expect(loaded!["timeStampDiff"], 1);
+    loaded = null;
 
     await tickAt(tester, DateTime(2026, 6, 2, 0, 15));
     expect(requests, hasLength(2));
@@ -97,11 +101,13 @@ void main() {
     requests[2].completeError(Exception("no connection"));
     await settle(tester);
     expectShown("4:00 AM");
+    // Reported again, as they may be outdated by now
+    expect(loaded!["timeStampDiff"], 1);
     await tickAt(tester, DateTime(2026, 6, 2, 0, 31));
     requests[3].complete(times("4:01 AM"));
     await settle(tester);
     expectShown("4:01 AM");
-    expect(find.byIcon(Icons.wifi_off_rounded), findsNothing);
+    expect(loaded!["timeStampDiff"], 0);
   });
 
   testWidgets("recovers when the very first request fails", (tester) async {
@@ -109,6 +115,7 @@ void main() {
     await pumpList(tester);
     requests[0].completeError(Exception("no connection"));
     await settle(tester);
+    expect(loaded, isNull);
     await tickAt(tester, DateTime(2026, 6, 1, 12, 15));
     requests[1].complete(times("4:00 AM"));
     await settle(tester);
@@ -124,8 +131,8 @@ void main() {
 
     requests[2].complete(times("4:02 AM"));
     await settle(tester);
-    requests[1].complete(times("4:01 AM", daysOld: 1));
-    requests[0].complete(times("4:00 AM", daysOld: 2));
+    requests[1].complete(times("4:01 AM", timeStampDiff: 1));
+    requests[0].complete(times("4:00 AM", timeStampDiff: 2));
     await settle(tester);
     expectShown("4:02 AM");
 
