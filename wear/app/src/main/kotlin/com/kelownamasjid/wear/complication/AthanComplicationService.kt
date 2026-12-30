@@ -14,6 +14,7 @@ import com.kelownamasjid.wear.data.appData
 import com.kelownamasjid.wear.glances.GlanceEntry
 import com.kelownamasjid.wear.glances.nextAthanEntries
 import com.kelownamasjid.wear.glances.pastAthanEntries
+import com.kelownamasjid.wear.glances.steps
 import com.kelownamasjid.wear.time.KelownaTime
 import com.kelownamasjid.wear.time.PrayerId
 import com.kelownamasjid.wear.time.PrayerMoment
@@ -34,6 +35,31 @@ class NextAthanService : AthanComplicationService(R.string.next_athan, example(P
     override fun Timetable.entries(now: Instant) = nextAthanEntries(now)
 }
 
+/** The time left to the next athan. The watch counts by itself, only the ring needs new data. */
+class AthanCountdownService : AthanComplicationService(R.string.countdown_to_athan, example(PrayerId.ASR, "15:19")) {
+    override fun Timetable.entries(now: Instant) = nextAthanEntries(now)
+
+    override fun Context.timeline(type: ComplicationType, entry: GlanceEntry, isLater: Boolean): List<TimelineEntry> {
+        val count = when {
+            type != ComplicationType.RANGED_VALUE -> 1
+            isLater -> LATER_RING_STEPS
+            else -> RING_STEPS
+        }
+        return entry.steps(count).map {
+            TimelineEntry(TimeInterval(it.from, it.until), countdownComplication(type, entry.moment, it.progress))
+        }
+    }
+
+    override fun Context.preview(type: ComplicationType, example: PrayerMoment) = countdownPreview(type, example)
+
+    private companion object {
+        const val RING_STEPS = 20
+
+        /** Every step takes 2 KB. The app sends new ones at every athan, so these only show if that fails. */
+        const val LATER_RING_STEPS = 4
+    }
+}
+
 /** A source of data for watch faces. They get the coming 48 hours at once and switch at the athan by themselves. */
 abstract class AthanComplicationService(
     @param:StringRes private val label: Int,
@@ -49,19 +75,22 @@ abstract class AthanComplicationService(
         val placeholder = context.placeholderComplication(type, label)
         // Older watch faces only show the default. Those with timelines would fall back to it after the last entry
         // and show an old athan, so the placeholder has an entry of its own.
-        val default = entries.firstOrNull()?.let { context.athanComplication(type, label, it.moment) } ?: placeholder
+        val timeline = entries.flatMapIndexed { index, entry -> context.timeline(type, entry, isLater = index > 1) }
+        val default = timeline.lastOrNull { it.validity.start <= now }?.complicationData ?: placeholder
         val afterwards = entries.lastOrNull()?.let {
             TimelineEntry(TimeInterval(it.until, it.until + LONG_TIME), placeholder)
         }
-        return ComplicationDataTimeline(
-            default,
-            entries.map { TimelineEntry(TimeInterval(it.from, it.until), context.athanComplication(type, label, it.moment)) } +
-                listOfNotNull(afterwards),
-        )
+        return ComplicationDataTimeline(default, timeline + listOfNotNull(afterwards))
     }
 
-    override fun getPreviewData(type: ComplicationType): ComplicationData =
-        localized().athanComplication(type, label, example)
+    /** What to show during [entry]. [isLater] is for all but the first two. */
+    protected open fun Context.timeline(type: ComplicationType, entry: GlanceEntry, isLater: Boolean): List<TimelineEntry> =
+        listOf(TimelineEntry(TimeInterval(entry.from, entry.until), athanComplication(type, label, entry.moment)))
+
+    override fun getPreviewData(type: ComplicationType): ComplicationData = localized().preview(type, example)
+
+    protected open fun Context.preview(type: ComplicationType, example: PrayerMoment): ComplicationData =
+        athanComplication(type, label, example)
 
     private fun localized(): Context = inLanguage(appData.settings.current.language)
 

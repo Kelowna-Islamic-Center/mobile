@@ -8,16 +8,16 @@ import "package:kelowna_islamic_center/services/alert_pause_service.dart";
 import "package:kelowna_islamic_center/services/prayer_alert_scheduler_service.dart";
 
 // Builds with the end of the pause, and again with null as soon as it is over
-class _PauseBuilder extends StatefulWidget {
+class AlertPauseBuilder extends StatefulWidget {
   final Widget Function(BuildContext context, DateTime? end) builder;
 
-  const _PauseBuilder({required this.builder});
+  const AlertPauseBuilder({super.key, required this.builder});
 
   @override
-  State<_PauseBuilder> createState() => _PauseBuilderState();
+  State<AlertPauseBuilder> createState() => _AlertPauseBuilderState();
 }
 
-class _PauseBuilderState extends State<_PauseBuilder> {
+class _AlertPauseBuilderState extends State<AlertPauseBuilder> {
   DateTime? _end;
   Timer? _timer;
 
@@ -39,7 +39,7 @@ class _PauseBuilderState extends State<_PauseBuilder> {
   void _update() {
     _timer?.cancel();
     DateTime now = PrayerAlertSchedulerService.currentTime();
-    DateTime? end = AlertPauseService.pausedUntil.value;
+    DateTime? end = AlertPauseService.ignoreTooFar(AlertPauseService.pausedUntil.value, now);
     if (end != null && !end.isAfter(now)) {
       end = null;
     }
@@ -78,7 +78,7 @@ class AlertPauseNotice extends StatelessWidget {
   const AlertPauseNotice({super.key});
 
   @override
-  Widget build(BuildContext context) => _PauseBuilder(builder: (context, end) {
+  Widget build(BuildContext context) => AlertPauseBuilder(builder: (context, end) {
         if (end == null) {
           return const SizedBox.shrink();
         }
@@ -108,41 +108,36 @@ class AlertPauseNotice extends StatelessWidget {
       });
 }
 
-// The same below the clock on the wall. The clock gets smaller if there is no room for both.
-class WallClockPauseNotice extends StatelessWidget {
+// The same below the clock on the wall
+class WallClockPauseLine extends StatelessWidget {
+  // With the space above it, in units
+  static const double heightUnits = 4;
+
+  final DateTime end;
   final double unit;
   final bool is24Hour;
-  final Widget child;
 
-  const WallClockPauseNotice({super.key, required this.unit, required this.is24Hour, required this.child});
+  const WallClockPauseLine({super.key, required this.end, required this.unit, required this.is24Hour});
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        Expanded(
-            child: Padding(
-                padding: EdgeInsets.symmetric(vertical: unit * 2.2),
-                child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: child)))),
-        _PauseBuilder(builder: (context, end) {
-          if (end == null) {
-            return const SizedBox.shrink();
-          }
+  Widget build(BuildContext context) {
+    AppLocalizations l10n = AppLocalizations.of(context)!;
+    const Color color = Color(0xFFD9B26A);
 
-          AppLocalizations l10n = AppLocalizations.of(context)!;
-          const Color color = Color(0xFFD9B26A);
-          return Padding(
-              padding: EdgeInsets.fromLTRB(unit * 2.2, 0, unit * 2.2, unit * 2.2),
-              child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(mainAxisSize: MainAxisSize.min, spacing: unit * 0.8, children: [
-                    Icon(Icons.notifications_paused_rounded, size: unit * 2.4, color: color),
-                    Text(
-                        _describePause(l10n, end,
-                            timeFormat: is24Hour ? DateFormat.Hm(l10n.localeName) : null, useNativeDigits: false),
-                        maxLines: 1,
-                        style: TextStyle(fontSize: unit * 2, height: 1.2, color: color)),
-                  ])));
-        }),
-      ]);
+    return Container(
+        height: unit * heightUnits,
+        padding: EdgeInsets.only(top: unit * 1.4, left: unit * 2.2, right: unit * 2.2),
+        child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, spacing: unit * 0.8, children: [
+              Icon(Icons.notifications_paused_rounded, size: unit * 2.4, color: color),
+              Text(
+                  _describePause(l10n, end,
+                      timeFormat: is24Hour ? DateFormat.Hm(l10n.localeName) : null, useNativeDigits: false),
+                  maxLines: 1,
+                  style: TextStyle(fontSize: unit * 2, height: 1.2, color: color)),
+            ])));
+  }
 }
 
 // How long to pause, and what is paused now
@@ -157,7 +152,7 @@ class AlertPauseChoices extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => _PauseBuilder(builder: (context, end) {
+  Widget build(BuildContext context) => AlertPauseBuilder(builder: (context, end) {
         AppLocalizations l10n = AppLocalizations.of(context)!;
 
         return Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 4, children: [

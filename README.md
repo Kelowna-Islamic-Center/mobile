@@ -18,7 +18,16 @@ The full documentation for this repository can be found on the [**Official Docum
 
 ## What This Branch Adds
 
-This is the `athan-reminders-and-flip-clock` branch of a personal fork. It isn't part of the official app. Most of the additions are for Android only.
+This is the `galaxy-watch-app` branch of a personal fork. It isn't part of the official app. Most of the additions are for Android only.
+
+There are two parts. They began as two branches:
+
+1. Athan reminders and flip clock, from `athan-reminders-and-flip-clock`
+2. Galaxy Watch app, from `galaxy-watch-app`
+
+`galaxy-watch-app` contains both, and all new work happens there. So work on part 2 also updates part 1. The branch `athan-reminders-and-flip-clock` no longer changes.
+
+### 1. Athan reminders and flip clock
 
 **Athan alerts and reminders**
 
@@ -33,6 +42,12 @@ This is the `athan-reminders-and-flip-clock` branch of a personal fork. It isn't
 
 ![The wall clock with the prayer times, the moon phase and the Hijri date](docs/screenshots/wall-clock.jpg)
 
+**Prayer times**
+
+- A warning when the times on the screen aren't those of today, for example "Times from Dec 28. Connect to the internet."
+- The time left until iftar, from Fajr to Maghrib. Choose *Off*, *Ramadan only* or *Always* in the settings under *General*.
+- Both are on the prayer screen and on the wall clock
+
 **Settings page**
 
 - Divided into sections that open and close: general, athan, reminder, iqamah and announcements, wall clock, information
@@ -43,7 +58,7 @@ This is the `athan-reminders-and-flip-clock` branch of a personal fork. It isn't
 
 - A flip clock beside the prayer times. Choose it in the settings under *Wall clock (landscape)*, *Landscape design*.
 - A black background, the default picture or an own picture
-- The moon phase and the Hijri date. The date changes at Maghrib and can be corrected by a day.
+- The moon phase and the Hijri date. The date changes at Maghrib and can be corrected by a day, in the settings under *General*. The correction also moves Ramadan for the iftar countdown.
 - Options for the time format, seconds, date and iqamah times
 
 Most of it can be changed with a tap on the wall clock itself. The same options are in the settings under *Wall clock (landscape)*.
@@ -60,7 +75,7 @@ Most of it can be changed with a tap on the wall clock itself. The same options 
 
 The other screens support landscape as well.
 
-### Where to find it
+#### Where to find it
 
 - `lib/services/prayer_alert_scheduler_service.dart` – Decides which alerts are due and schedules them
 - `lib/services/alert_pause_service.dart` – The pause
@@ -68,21 +83,27 @@ The other screens support landscape as well.
 - `packages/athan_alarm/` – Native Android alarms and sound playback, also after a restart
 - `lib/services/kelowna_timezone.dart` – Kelowna's time. It stays at UTC-7 all year since March 2026, which older time zone data doesn't know.
 - `lib/sections/wall_clock/` – The wall clock
+- `lib/sections/prayer/times_warning.dart` and `iftar_countdown.dart` – When the warning and the iftar countdown show
 
-### Test build
+#### Test build
 
-GitHub builds an APK for testing after each push to this branch: open the latest **Android test build** under *Actions* and download `kelowna-prayer-times-test`. It installs on Android 8 or newer.
+GitHub builds an APK for testing after each push to `galaxy-watch-app`, except when only the watch app changed. It installs on Android 8 or newer.
 
-The test build uses placeholder Firebase files (see `.github/`), so prayer times and alerts work, but announcements, admin sign-in and changing the language in the app don't. It can't be used for the Play Store, or to update the app from there.
+- **Download:** [kelowna-prayer-times-test.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-test.apk). The address is always the same, and you don't need to sign in. The [release page](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/tag/test-builds) says from which commit it is.
+- The address works once the owner of the fork has added a [permanent signing key](wear/README.md#permanent-key). Until then, sign in to GitHub, open the latest **Android test build** under *Actions* and download `kelowna-prayer-times-test`.
 
-### Galaxy Watch app
+The test build uses placeholder Firebase files (see `.github/`), so prayer times and alerts work, but announcements, admin sign-in and changing the language in the app don't. It can't be used for the Play Store, or to update the app from there: uninstall that one first.
 
-A standalone Wear OS app in the `wear/` folder, written in Kotlin. It doesn't need a phone. See [wear/README.md](wear/README.md) for what it does, and how to build and install it.
+### 2. Galaxy Watch app
 
-- Next prayer with a countdown, and the times of the day
-- Athan and reminder on or off for each prayer, with vibration or sound
-- A tile with the next prayer
-- Two complications for the watch face: the past athan and the next athan
+A standalone Wear OS app in the `wear/` folder, written in Kotlin. It doesn't need a phone. See [wear/README.md](wear/README.md) for what it does, and how to download, install and build it.
+
+- Next prayer with a countdown, the times of the day and the Hijri date
+- Athan and reminder on or off for each prayer, with vibration or sound. Each prayer has its own reminder time.
+- Alerts can be paused for an hour, until tomorrow, for 3 days or for a week
+- The time left until iftar, and a warning when the times are old
+- A tile with a countdown and the five times of the day
+- Three complications for the watch face: the past athan, the next athan and the countdown to it
 
 ## Prerequisites
 

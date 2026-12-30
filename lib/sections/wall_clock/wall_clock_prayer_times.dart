@@ -4,6 +4,7 @@ import "package:flutter/material.dart";
 
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_alert_icons.dart";
+import "package:kelowna_islamic_center/sections/prayer/times_warning.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/moon_phase.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_sky.dart";
@@ -27,7 +28,8 @@ class WallClockPrayerTimes extends StatelessWidget {
   final Map<String, PrayerMinutes> times;
   final String? nextPrayerId;
   final bool is24Hour;
-  final int daysOld;
+  // Why the times aren't right, null if they are
+  final String? warning;
   final double unit;
   final bool showIqamah;
   // Shown below or above the prayers if there is room, null hides them
@@ -52,7 +54,7 @@ class WallClockPrayerTimes extends StatelessWidget {
     required this.times,
     required this.nextPrayerId,
     required this.is24Hour,
-    required this.daysOld,
+    this.warning,
     required this.unit,
     this.showIqamah = true,
     this.moonPhase,
@@ -248,8 +250,8 @@ class WallClockPrayerTimes extends StatelessWidget {
 
   // What the prayers can spare for the moon and the date
   double _getSkyHeight(double height) {
-    // The title row, and the warning with up to four lines
-    double prayersHeight = height - unit * (daysOld > 0 ? 9 : 2.2);
+    // The title row, and the warning with up to three lines
+    double prayersHeight = height - unit * (warning != null ? 9.2 : 2.2);
     // Always leaves room for the icons on a large tablet, so that the moon doesn't change its size when they appear.
     // Smaller screens only do so while the icons are shown. One more than needed, against rounding.
     double spareHeight = prayersHeight - (_twoLineHeight + 1) * prayerIds.length;
@@ -270,6 +272,19 @@ class WallClockPrayerTimes extends StatelessWidget {
                       leading: onTitleTap != null && onAlertChanged != null
                           ? Icon(Icons.tune_rounded, size: unit * 1.45, color: style.color)
                           : null)))));
+
+  Widget _buildWarning(String text) => Container(
+      margin: EdgeInsets.only(top: unit * 0.6),
+      padding: EdgeInsets.symmetric(horizontal: unit * 0.8, vertical: unit * 0.6),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(unit * 0.8), color: TimesWarning.color),
+      child: Row(spacing: unit * 0.8, children: [
+        Icon(Icons.wifi_off_rounded, size: unit * 2, color: const Color(0xDD000000)),
+        Expanded(
+            child: Text(text,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: unit * 1.45, height: 1.2, color: const Color(0xDD000000), fontWeight: FontWeight.w600))),
+      ]));
 
   @override
   Widget build(BuildContext context) {
@@ -301,14 +316,8 @@ class WallClockPrayerTimes extends StatelessWidget {
                 if (hasSkyAbove) ...[SizedBox(height: margin), sky],
                 _buildTitle(l10n, style: smallStyle.copyWith(color: textColor.dimmed), top: hasSkyAbove ? unit * WallClockSky.marginUnits : margin),
                 for (String id in prayerIds) _buildPrayer(l10n, id),
+                if (warning != null) _buildWarning(warning!),
                 if (!hasSkyAbove) sky,
-                if (daysOld > 0)
-                  Padding(
-                      padding: EdgeInsets.fromLTRB(unit * 0.8, unit * 0.6, unit * 0.8, 0),
-                      child: Text(l10n.timesOutdatedWarning(daysOld),
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          style: smallStyle.copyWith(color: const Color(0xFFD9B26A)))),
               ]);
             })));
   }

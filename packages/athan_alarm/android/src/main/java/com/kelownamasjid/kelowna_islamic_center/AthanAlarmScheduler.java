@@ -40,6 +40,8 @@ public final class AthanAlarmScheduler {
   static final String FLUTTER_PREFS = "FlutterSharedPreferences";
   // pausedUntilKey in alert_pause_service.dart
   private static final String KEY_PAUSED_UNTIL = "flutter.alertsPausedUntil";
+  // An end further away was set while the clock was wrong. The same limit as in alert_pause_service.dart.
+  private static final long LONGEST_PAUSE_MILLIS = 8 * 24 * 60 * 60 * 1000L;
 
   private AthanAlarmScheduler() {}
 
@@ -125,7 +127,8 @@ public final class AthanAlarmScheduler {
    * go off before it has run, or that restoreAlarms brings back.
    */
   static boolean isPaused(Context context) {
-    return System.currentTimeMillis() < context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE).getLong(KEY_PAUSED_UNTIL, 0);
+    long remaining = context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE).getLong(KEY_PAUSED_UNTIL, 0) - System.currentTimeMillis();
+    return remaining > 0 && remaining <= LONGEST_PAUSE_MILLIS;
   }
 
   public static void markFired(Context context, int id) {

@@ -5,11 +5,13 @@ A standalone Wear OS app that shows the Kelowna prayer times and alerts you. It 
 ## What it does
 
 - Main screen with the next prayer and a countdown, and below it today's times. On Fridays with Jumuah
+- The Hijri date, and a countdown to iftar in Ramadan
 - Settings, in English or Arabic
 - The times are saved for offline use
-- Athan and reminder alerts with vibration or sound, also after a restart
-- A tile with the next prayer
-- Two complications for the watch face: **Past athan** and **Next athan**
+- Athan and reminder alerts with vibration or sound, also after a restart. Each prayer has its own reminder time
+- Alerts can be paused for an hour, until tomorrow, for 3 days or for a week
+- A tile with the next prayer, a countdown and the five times of the day
+- Three complications for the watch face: **Past athan**, **Next athan** and **Countdown to athan**
 - A page to test the alerts
 
 ## How the code is organised
@@ -18,12 +20,12 @@ A standalone Wear OS app that shows the Kelowna prayer times and alerts you. It 
 
 | Folder | What it holds |
 | --- | --- |
-| `time/` | Prayers and times: Kelowna's time, which athan or prayer is past or next, the Friday rules. Plain Kotlin, without Android |
+| `time/` | Prayers and times: Kelowna's time, which athan or prayer is past or next, the Friday rules, the Hijri date. Plain Kotlin, without Android |
 | `data/` | Fetching and saving the prayer times, the settings, the background update |
 | `alerts/` | Athan and reminder: planning, alarms, vibration, sound, notifications, the list of the last alerts |
 | `glances/` | What the tile and the complications share: what they show in the next 48 hours, and when they ask for an update |
 | `tile/` | The tile |
-| `complication/` | The two complications |
+| `complication/` | The three complications |
 | `ui/` | Screens, with Compose for Wear OS. Here: the list of all pages, the language of the app, how it writes a time |
 | `ui/main/` | The main screen: countdown, ring and today's times |
 | `ui/settings/` | The settings, one page for each |
@@ -38,23 +40,31 @@ Texts are in `app/src/main/res/values` (English) and `values-ar` (Arabic). Libra
 - The countdown shows minutes, and seconds in the last minute. The ring fills from the previous prayer to the next.
 - On Fridays it counts down to Jumuah instead of Duhr.
 - In summer, Isha can be after midnight. The list then stays on the evening before until Isha has come.
-- If the saved times are from another date, or Asr is still for the other calculation, a yellow text above the list says so.
+- The Hijri date is below the clock, and with the year above the list. It is from the Umm al-Qura calendar, as in the mobile app, and changes at Maghrib. The table in `time/HijriDate.kt` ends with the year 1500 (2077).
+- Below the countdown there are up to three lines, only when they are needed. With three, the Hijri date makes room:
+  1. In yellow, if the times aren't the right ones for today: the saved times are from another date, or Asr is still for the other calculation. The list says it too. It goes away after an update.
+  2. Until when the alerts are paused. Tap it to change that.
+  3. The countdown to iftar, from Fajr until Maghrib. It gives way to the other two. When Maghrib is the next prayer, there is no second countdown: the large one is for iftar too, and the line below it says "Iftar at" instead of "at".
 - The small time at the top is the watch's own clock. Prayer times are always in Kelowna's time. If the two differ, a line above the list says "Times are in Kelowna time". This happens while you travel, and in winter if the time zone data on the watch is old. The countdown is still right.
 - **While the display is dimmed:** on Wear OS 6 and newer the app stays visible. It then changes about once a minute, shows whole minutes instead of seconds, and draws only thin lines for the ring and the next prayer. On older versions the watch shows a blurred picture of the app with the time. When you raise your wrist, the countdown is right again at once.
 
 ## Settings
 
-Scroll down on the main screen, below today's times. Changes are saved at once. Swipe right to go back.
+Scroll down on the main screen, below today's times. **Pause alerts** comes first, see [below](#pause). Changes are saved at once. Swipe right to go back.
 
 | Setting | Choices | At first |
 | --- | --- | --- |
 | Athan | On or off for each prayer | All on |
-| Reminder | On or off for each prayer, and 5, 10, 15, 20 or 30 minutes before for all of them | All off, 10 minutes |
+| Reminder | For each prayer and for Jumuah: off, or 5, 10, 15, 20, 30, 45 or 60 minutes before | All off |
 | Alert type | Vibrate or sound, for athan and reminder | Vibrate |
 | Calculation | Hanafi or Hanbali. Only changes Asr, and needs a connection | Hanafi |
+| Iftar countdown | Off, Ramadan only or always | Ramadan only |
+| Hijri date | A day earlier, as calculated or a day later. Also decides when Ramadan is | As calculated |
 | Language | The watch's language, English or Arabic | The watch's language, or English if it is neither |
 
 - Shurooq has no alert. On Fridays the athan is at Duhr, not at Jumuah, so the switch for Duhr counts.
+- On Fridays there is no reminder before Duhr, but one before Jumuah. The entry for Jumuah does nothing on other days.
+- The first version had one reminder time for all prayers. After the update every prayer has that time, and Jumuah is on if Duhr was.
 - If Android doesn't allow something that alerts need, a yellow button shows above the settings while an alert is on. Tap it to open the watch's setting for it.
 
 ## How the prayer times are fetched and kept
@@ -78,14 +88,14 @@ Scroll down on the main screen, below today's times. Changes are saved at once. 
 - The app also wakes at every prayer without an alert, to keep its times up to date.
 - The alarms only wake the app. What it does then comes from the saved plan, so an alert doesn't come twice.
 - After a restart, an app update or a change of the clock, the app sets its alarms again. This works before the watch is unlocked.
-- If the watch was off or busy, an alert still comes up to 10 minutes late. After that it is skipped. If several are due, only the latest comes.
+- If the watch was off or busy, an alert still comes up to 10 minutes late. After that it is skipped. If several are due, only the latest comes, and an athan before a reminder for the same minute.
 
 | Alert | Vibrate | Sound |
 | --- | --- | --- |
 | Athan | 30 seconds | The athan once, about 3 minutes |
 | Reminder | Twice, briefly | The watch's notification sound, at most 10 seconds |
 
-The sound uses the alarm volume. If that is 0 or the sound can't be played, the watch vibrates instead. A reminder shows for 15 seconds, then a quiet notification stays until the athan.
+The sound uses the alarm volume. If that is 0 or the sound can't be played, the watch vibrates instead. A reminder shows for 15 seconds, then a quiet notification stays until the athan or Jumuah.
 
 When an alert starts, the display turns on and there is a notification with a **Stop** button (**OK** for a reminder). Depending on the watch, the notification shows at once, or you have to swipe up on the watch face. On some watches the alert screen opens instead. It always opens if you allow it with the [command below](#recommended-always-open-the-alert-screen). If the Prayer Times app itself is open, the alert shows in it.
 
@@ -94,6 +104,13 @@ While the alert is on the screen, its notification is a quiet one. Otherwise the
 If the display is still off after 2 seconds, the app turns it on itself. Android 13 doesn't let it, so there the display may stay off until you raise your wrist.
 
 Wear OS shows a notification at once only if it has a sound or a vibration. That is why the alerts' notification channel has a vibration of 1 ms, although the app does the real vibration itself. Android can't change a channel that exists, so changing its sound or vibration needs a new channel id.
+
+### Pause
+
+- A pause leaves out every athan and reminder whose own time is before its end. It doesn't change the switches, and it doesn't stop an alert that is already running. Test alerts still come.
+- The alerts after the end are planned like all others, so they come back without opening the app, also after a restart.
+- **1 hour** ends at a whole minute, and **Until tomorrow** at midnight in Kelowna.
+- An end more than 8 days away doesn't count. The watch's clock was wrong when it was set.
 
 ### Without permission
 
@@ -115,11 +132,19 @@ Open the app and scroll down to **Test alert**.
 
 ## Tile and complications
 
-- **Tile:** swipe from the watch face to the end of the tiles, add a tile and choose **Next prayer**. On Fridays it shows Jumuah instead of Duhr.
-- **Complications:** hold the watch face, customize it, tap a place for a complication and choose **Past athan** or **Next athan**. They show athans, so on Fridays it is Duhr. Most places show the time without AM or PM.
+- **Tile:** swipe from the watch face to the end of the tiles, add a tile and choose **Next prayer**. It shows the next prayer, the time left and the five times of the day. On Fridays Jumuah takes the place of Duhr.
+- **Complications:** hold the watch face, customize it, tap a place for a complication and choose **Past athan**, **Next athan** or **Countdown to athan**. They show athans, so on Fridays it is Duhr. Most places show the time without AM or PM.
+- **Countdown to athan** shows the time left, and where the watch face has room also the name of the prayer, an icon and a ring that fills up from the last athan to the next.
+- A yellow warning sign on the tile means that the times aren't the right ones for today, for example after more than a day without a connection, or while Asr is still for the other calculation. It goes away after an update.
 - Tap any of them to open the app.
 
 The watch gets the next 48 hours at once and changes them at the prayer by itself. The app also asks for an update at every prayer and when the times, the language or the clock change. This works with all alerts off. Some watch faces only use these updates.
+
+The watch counts down by itself, without waking the app:
+
+- **Tile:** this needs a watch with a newer version of tiles. An older one shows the tile without the countdown. If the watch's language is Arabic, some watches write the countdown with Arabic digits.
+- **Countdown to athan:** the watch face writes the time left, in the language of the watch. If that is English it is "1h 24m". Other languages are too long for hours and minutes, so there it is "in 1:24", with the "in" in the language of the app.
+- **Ring:** the watch face gets 20 steps from each athan to the next. For watch faces that can't use them, the watch also asks the app for the ring about every 30 minutes.
 
 If they ask you to open the app, there are no saved times, or the app couldn't update them for two days, for example after a force stop.
 
@@ -174,7 +199,7 @@ watch-test/run.sh app/build/outputs/apk/debug/app-debug.apk
 
 ### Signing
 
-Without a key, the release APK is unsigned and can't be installed. To sign it, create `wear/key.properties`. Git ignores this file; never commit it or the key.
+Without a key, the release APK is unsigned and can't be installed. To sign it, create `wear/key.properties`. Git ignores this file; never commit it or the key. For the builds on GitHub, see [Permanent key](#permanent-key).
 
 ```properties
 storeFile=/path/to/your.keystore
@@ -187,9 +212,78 @@ The APK is then `app/build/outputs/apk/release/app-release.apk`.
 
 ### Build on GitHub
 
-Every push to `galaxy-watch-app` that changes `wear/` runs the tests and builds a signed test APK. Open the run under **Actions > Galaxy Watch test build** and download `kelowna-prayer-times-watch` at the bottom of the page. You need to be signed in to GitHub. The APK is kept for 30 days.
+Every push to `galaxy-watch-app` that changes `wear/` runs the tests and builds a signed test APK. The mobile app has its own build, **Android test build**. It skips pushes that only change the watch app.
+
+- **With the [permanent key](#permanent-key):** each build replaces its app's file on the public [test-builds release](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/tag/test-builds). The addresses stay the same, and nobody needs to sign in to download:
+  - [kelowna-prayer-times-watch.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-watch.apk), the watch app
+  - [kelowna-prayer-times-test.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-test.apk), the mobile app
+- **Without it:** nothing is published, and the APK is signed with a test key that can change.
+
+In both cases the APK is also on the page of the build for 30 days: open the run under **Actions > Galaxy Watch test build** and download `kelowna-prayer-times-watch` at the bottom. For this you need to be signed in to GitHub, and the download is a ZIP file with the APK in it.
 
 If a screenshot test fails, the same page has `changed-screenshots` with the comparisons.
+
+### Permanent key
+
+Android installs an update only if it is signed with the same key as the version before. Without a permanent key, GitHub makes a test key and deletes it after about a week without a build. With a permanent key, every new version installs over the last one. Both apps use the same key.
+
+Only the owner of the fork can set this up, and only once.
+
+**1. Create the key on your own computer**
+
+Open a terminal: **Git Bash** on Windows (part of [Git for Windows](https://gitforwindows.org)), **Terminal** on macOS or Linux. Run these commands one after the other. They create the key in a new folder, `kelowna-test-signing` in your home folder:
+
+```bash
+mkdir -m 700 ~/kelowna-test-signing
+cd ~/kelowna-test-signing
+openssl rand -hex 16 > password.txt
+MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj "/CN=Kelowna prayer times test builds" -keyout key.pem -out cert.pem
+openssl pkcs12 -export -inkey key.pem -in cert.pem -name kelowna-test -passout file:password.txt -out kelowna-test-signing.p12
+openssl base64 -A -in kelowna-test-signing.p12 -out kelowna-test-signing.txt
+rm key.pem cert.pem
+```
+
+Don't change the name `kelowna-test`: the builds look for it. The text after `CN=` can be read by anyone who has the APK, so don't put your own name there.
+
+The folder now has three files:
+
+| File | What it is |
+| --- | --- |
+| `kelowna-test-signing.p12` | The key |
+| `password.txt` | Its password |
+| `kelowna-test-signing.txt` | The key as text, for GitHub |
+
+**2. Back up the key and the password**
+
+Save `kelowna-test-signing.p12` and the password in a safe place, for example a password manager. GitHub never shows a secret again. If you lose them, you can't make another update for the installed apps.
+
+Never put these files into the repository, an issue or a chat. The repository is public, and with the key and the password anyone can make an update that Android accepts for your apps.
+
+**3. Add the two secrets on GitHub**
+
+1. Open the fork on GitHub, then **Settings > Secrets and variables > Actions**.
+2. Click **New repository secret**. Name: `SIGNING_KEYSTORE_BASE64`. Secret: everything in `kelowna-test-signing.txt`, which is one long line. Click **Add secret**.
+3. Click **New repository secret** again. Name: `SIGNING_PASSWORD`. Secret: the text in `password.txt`. Click **Add secret**.
+
+These commands copy a file, so that you only have to paste it. Use the same command with `password.txt` for the second secret:
+
+| Computer | Command |
+| --- | --- |
+| Windows | `clip < kelowna-test-signing.txt` |
+| macOS | `pbcopy < kelowna-test-signing.txt` |
+| Linux | `cat kelowna-test-signing.txt`, then copy what it shows |
+
+Then delete `kelowna-test-signing.txt`. You don't need it again.
+
+**4. Build both apps again**
+
+Under **Actions**, open the latest run of **Galaxy Watch test build** on `galaxy-watch-app` and click **Re-run all jobs**. Do the same with **Android test build**. Both files are then on the release.
+
+If the key or the password is wrong, or only one secret is there, the build stops and says why. It doesn't use the test key instead.
+
+**5. Uninstall both test apps once**
+
+The installed versions have the old test key, so the first version with the permanent key can't replace them. Uninstall the mobile test app and the watch app, then install the new ones. This deletes their settings. After that, updates install normally.
 
 ## Install on a watch over Wi-Fi
 
@@ -211,7 +305,7 @@ Menu names can differ a little between watch versions.
    adb connect WATCH_IP:PORT
    ```
 
-5. Unzip the download from GitHub and install the APK:
+5. Download [kelowna-prayer-times-watch.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-watch.apk) and install it from the folder it is in. If the address doesn't work yet, use the ZIP file from the [page of the build](#build-on-github) and unzip it first.
 
    ```bash
    adb install -r kelowna-prayer-times-watch.apk
@@ -235,7 +329,7 @@ Android calls this permission "display over other apps", but the app never does 
 
 ### If the update is refused
 
-Android installs an update only if it is signed with the same key. GitHub deletes the test key after about a week without a build, and the next build then makes a new one. In that case `adb` shows `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Uninstall the app first, then install it again. This deletes its settings.
+If `adb` shows `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the installed version is signed with another key. This happens once when changing to the [permanent key](#permanent-key). Without a permanent key it can happen again and again, because GitHub deletes the test key after about a week without a build. Uninstall the app first, then install it again. This deletes its settings.
 
 ```bash
 adb uninstall com.kelownamasjid.kelowna_islamic_center.wear

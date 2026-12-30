@@ -1,5 +1,6 @@
 # Tests the Galaxy Watch app and builds an APK to install on a watch.
 # Signed with a test key, so it's not for the Play Store.
+# With the permanent key from the repository's secrets, the APK is also published on the release "test-builds".
 name: Galaxy Watch test build
 
 on:
@@ -8,23 +9,25 @@ on:
     paths:
       - wear/**
       - .github/workflows/wear-build.yml
+      - .github/permanent-signing.sh
+      - .github/publish-test-build.sh
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: wear-build-${{ github.ref }}
-  cancel-in-progress: true
-
-defaults:
-  run:
-    working-directory: wear
-
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    concurrency:
+      group: wear-build-${{ github.ref }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: wear
+    outputs:
+      permanent: ${{ steps.permanent.outputs.permanent }}
     steps:
       - uses: actions/checkout@v7
       # Robolectric needs Java 21 to run tests on Android 16
@@ -40,25 +43,33 @@ jobs:
             ~/.m2/repository/org/robolectric
           key: wear-gradle-${{ hashFiles('wear/**/*.gradle.kts', 'wear/gradle.properties', 'wear/gradle/**') }}
           restore-keys: wear-gradle-
-      # The same key for every build, otherwise a new version can't be installed over an older one.
+      - name: Prepare signing with the permanent key
+        id: permanent
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: bash ../.github/permanent-signing.sh key.properties
+      # Without a permanent key: the same test key for every build, otherwise a new version can't be installed over an older one.
       # A new key is saved right away, so that a failing or cancelled build can't lose it.
       - uses: actions/cache/restore@v6
         id: signing
+        if: steps.permanent.outputs.permanent != 'true'
         with:
           path: ~/wear-test-signing
           key: wear-test-signing-key-v1
       - name: Create test signing key
-        if: steps.signing.outputs.cache-hit != 'true'
+        if: steps.permanent.outputs.permanent != 'true' && steps.signing.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$HOME/wear-test-signing"
           keytool -genkeypair -keystore "$HOME/wear-test-signing/test.keystore" -storepass android -keypass android -alias test \
             -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Test build"
       - uses: actions/cache/save@v6
-        if: steps.signing.outputs.cache-hit != 'true'
+        if: steps.permanent.outputs.permanent != 'true' && steps.signing.outputs.cache-hit != 'true'
         with:
           path: ~/wear-test-signing
           key: wear-test-signing-key-v1
       - name: Prepare test signing
+        if: steps.permanent.outputs.permanent != 'true'
         run: printf 'storeFile=%s\nstorePassword=android\nkeyAlias=test\nkeyPassword=android\n' "$HOME/wear-test-signing/test.keystore" > key.properties
       - name: Test
         shell: bash
@@ -87,3 +98,26 @@ jobs:
           path: wear/kelowna-prayer-times-watch.apk
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    needs: build
+    if: needs.build.outputs.permanent == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/galaxy-watch-app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Never stopped halfway, the next one waits
+    concurrency:
+      group: publish-watch-test-build
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: kelowna-prayer-times-watch
+      - name: Publish on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/publish-test-build.sh kelowna-prayer-times-watch.apk

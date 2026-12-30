@@ -15,6 +15,7 @@ import "package:kelowna_islamic_center/l10n/app_localizations.dart";
 import "package:kelowna_islamic_center/locales/locale_provider.dart";
 import "package:kelowna_islamic_center/sections/announcements/announcements_view.dart";
 import "package:kelowna_islamic_center/sections/home_screen_view.dart";
+import "package:kelowna_islamic_center/sections/prayer/iftar_countdown.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_view.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_controller.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_view.dart";
@@ -642,7 +643,7 @@ void main() {
           for (String title in [
             "Screen background", "Clock size", "Time format", "Prayer times position", "Next prayer color",
             "Prayer times text color", "Moon and Hijri date position", "Moon and Hijri date size",
-            "Clock text color", "Clock background color", "Hijri date correction",
+            "Clock text color", "Clock background color",
           ])
             tester.widget<ListTile>(find.widgetWithText(ListTile, title)).enabled,
           for (Element tile in find.byType(TransparencyTile).evaluate()) (tile.widget as TransparencyTile).enabled,
@@ -721,6 +722,21 @@ void main() {
       expect((saved.isEnabled, saved.size, saved.showSeconds, saved.showDate), (true, WallClockSize.large, false, true));
     });
 
+    testWidgets("the iftar countdown and the Hijri correction don't need the wall clock", (tester) async {
+      await pumpApp(tester, size: const Size(400, 2000), preferences: {}, home: const SettingsView());
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      expect(WallClockSettings.fromPrefs(prefs).iftarCountdown, IftarCountdown.ramadan);
+      await openSection(tester, "General");
+      for ((String, String) change in const [("Ramadan only", "Always"), ("None", "1 day later"), ("Always", "Off")]) {
+        await tester.tap(find.text(change.$1));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(change.$2).last);
+        await tester.pumpAndSettle();
+      }
+      WallClockSettings saved = WallClockSettings.fromPrefs(prefs);
+      expect((saved.iftarCountdown, saved.hijriCorrection), (IftarCountdown.off, 1));
+    });
+
     testWidgets("are in sections that open one by one", (tester) async {
       await pumpApp(tester, size: const Size(320, 9000), textScale: 1.5, home: const SettingsView());
       const List<String> sections = [
@@ -749,7 +765,7 @@ void main() {
                   child: WallClockSettingsRows(settings: WallClockSettings.defaults, onChoosePicture: () {}, onChanged: (key, value) {}),
                 ),
               ));
-          expect(find.byType(DropdownButton<String>), findsNWidgets(12));
+          expect(find.byType(DropdownButton<String>), findsNWidgets(11));
           expect(tester.takeException(), isNull, reason: "$locale $textScale");
         }
       }

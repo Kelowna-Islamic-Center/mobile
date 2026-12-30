@@ -11,12 +11,15 @@ import com.kelownamasjid.wear.alerts.AlarmReceiver
 import com.kelownamasjid.wear.alerts.at
 import com.kelownamasjid.wear.alerts.deliver
 import com.kelownamasjid.wear.alerts.useWinterTimes
+import com.kelownamasjid.wear.complication.AthanCountdownService
 import com.kelownamasjid.wear.complication.NextAthanService
 import com.kelownamasjid.wear.complication.PastAthanService
 import com.kelownamasjid.wear.data.AlertType
 import com.kelownamasjid.wear.data.AppData
+import com.kelownamasjid.wear.data.CalculationMethod
 import com.kelownamasjid.wear.data.FakeServer
 import com.kelownamasjid.wear.data.Language
+import com.kelownamasjid.wear.time.PrayerId
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -27,6 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 
+private const val COUNTDOWN = "countdown"
 private const val PAST = "past"
 private const val NEXT = "next"
 private const val TILE = "tile"
@@ -58,6 +62,7 @@ class GlanceUpdatesTest {
                     when (intent.getParcelableExtra(extra, ComponentName::class.java)?.className) {
                         PastAthanService::class.java.name -> PAST
                         NextAthanService::class.java.name -> NEXT
+                        AthanCountdownService::class.java.name -> COUNTDOWN
                         else -> "unknown"
                     }
                 }
@@ -68,7 +73,7 @@ class GlanceUpdatesTest {
         return requests.sorted()
     }
 
-    private val all = listOf(NEXT, PAST, TILE)
+    private val all = listOf(COUNTDOWN, NEXT, PAST, TILE)
 
     private fun alarmArrives(time: String) {
         now = at(time)
@@ -85,9 +90,15 @@ class GlanceUpdatesTest {
 
     @Test
     fun `asks for nothing if nothing changed, such as at a reminder`() {
-        app.data.settings.update { it.copy(minutesBefore = 5, alertType = AlertType.SOUND) }
+        app.data.settings.update { it.copy(alertType = AlertType.SOUND).withReminder(PrayerId.FAJR, 5) }
         alarmArrives("15:09")
         assertEquals(emptyList<String>(), requests())
+    }
+
+    @Test
+    fun `asks for the tile when the method changes, because it then warns`() {
+        app.data.settings.update { it.copy(calculationMethod = CalculationMethod.HANBALI) }
+        assertEquals(listOf(TILE), requests())
     }
 
     @Test
@@ -95,7 +106,7 @@ class GlanceUpdatesTest {
         alarmArrives("2027-01-01T06:57")
         requests()
         alarmArrives("2027-01-01T13:01")
-        assertEquals(listOf(NEXT, PAST), requests())
+        assertEquals(listOf(COUNTDOWN, NEXT, PAST), requests())
         alarmArrives("2027-01-01T13:30")
         assertEquals(listOf(TILE), requests())
     }

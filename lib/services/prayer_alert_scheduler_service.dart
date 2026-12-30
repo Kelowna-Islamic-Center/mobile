@@ -153,10 +153,9 @@ class PrayerAlertSchedulerService {
       customPath: reminderCustomAudioPath,
     );
 
-    DateTime? pausedUntil = AlertPauseService.readEnd(prefs);
-
     // Also decides which alerts are still ahead
     tz.TZDateTime now = currentTime();
+    DateTime? pausedUntil = AlertPauseService.readEnd(prefs, now);
 
     ({List<PrayerItem> today, List<PrayerItem> nextDay}) cachedDays = resolveCachedDays(
       todayItems: _readPrayerItemsFromPrefs(prefs, key: "prayerTimes"),
@@ -787,8 +786,14 @@ class PrayerAlertSchedulerService {
       exactAlarmsAllowed,
       localeCode,
       pausedUntil?.millisecondsSinceEpoch,
-      athanSounds,
-      reminderMinutes,
+      [
+        for (String id in athanPrayerIds)
+          if (athanSounds[id] case (:String soundResName, :String? soundFilePath)) "$id=$soundResName|${soundFilePath ?? ""}",
+      ].join(";"),
+      [
+        for (String id in reminderPrayerIds)
+          if (reminderMinutes[id] case int minutes) "$id=$minutes",
+      ].join(";"),
       iqamahEnabled,
       iqamahOffsetMinutes,
       athanVolume,

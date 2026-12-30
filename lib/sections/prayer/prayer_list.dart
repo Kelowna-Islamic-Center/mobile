@@ -1,6 +1,5 @@
 import "dart:async";
 import "package:flutter/material.dart";
-import "package:intl/intl.dart";
 import "package:skeletonizer/skeletonizer.dart";
 
 import "package:kelowna_islamic_center/sections/prayer/prayer_alert_icons.dart";
@@ -8,11 +7,12 @@ import "package:kelowna_islamic_center/sections/prayer/prayer_controller.dart";
 import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
 import "package:kelowna_islamic_center/structs/prayer_item.dart";
 import "package:kelowna_islamic_center/theme/theme.dart";
-import "package:kelowna_islamic_center/l10n/app_localizations.dart";
 
 class PrayerList extends StatefulWidget {
   final bool isAthanTimesActive;
   final bool isTodayActive;
+  // After each try to load the times, with the ones that are shown now. Null if there are none.
+  final ValueChanged<Map<String, dynamic>?>? onLoaded;
 
   // Replaced in tests
   final DateTime Function() now;
@@ -22,6 +22,7 @@ class PrayerList extends StatefulWidget {
     super.key,
     required this.isAthanTimesActive,
     required this.isTodayActive,
+    this.onLoaded,
     this.now = KelownaTimezone.now,
     this.fetchPrayerTimes = PrayerController.fetchPrayerTimes,
   });
@@ -35,6 +36,7 @@ class _PrayerListState extends State<PrayerList> with WidgetsBindingObserver {
   Timer? timer;
   late Future<Map<String, dynamic>> fetchedData;
 
+  Map<String, dynamic>? _lastResult;
   late DateTime _lastRequest;
   int _requestCount = 0;
   bool _isRetryNeeded = true; // Until the latest request returns the times of the current day
@@ -87,11 +89,19 @@ class _PrayerListState extends State<PrayerList> with WidgetsBindingObserver {
     _lastRequest = widget.now();
     _isRetryNeeded = true;
 
-    Map<String, dynamic> result = await widget.fetchPrayerTimes();
-    if (request == _requestCount) {
-      _isRetryNeeded = result["timeStampDiff"] != 0;
+    try {
+      Map<String, dynamic> result = await widget.fetchPrayerTimes();
+      if (request == _requestCount) {
+        _lastResult = result;
+        _isRetryNeeded = result["timeStampDiff"] != 0;
+      }
+      return result;
+    } finally {
+      // Also after a failure, the times may have become outdated
+      if (mounted && request == _requestCount) {
+        widget.onLoaded?.call(_lastResult);
+      }
     }
-    return result;
   }
 
   // Loads the times again on a new day, or every now and then while they are missing or outdated.
@@ -127,7 +137,7 @@ class _PrayerListState extends State<PrayerList> with WidgetsBindingObserver {
   void updateHighlightedPrayer() {
     setState(() {
       fetchedData.then((value) {
-        _highlightedIndexes = PrayerController.getActivePrayer(value["data"]);
+        _highlightedIndexes = PrayerController.getActivePrayer(value["data"], widget.now());
       }).catchError((Object error) {
         debugPrint("Highlighting the next prayer failed: $error");
       });
@@ -158,49 +168,6 @@ class _PrayerListState extends State<PrayerList> with WidgetsBindingObserver {
               return Padding(
                 padding: const EdgeInsets.fromLTRB(0, 20, 0, 0),
                 child: Column(children: [
-                /* Offline message if offline */
-                if (snapshot.hasData)
-                  if (snapshot.data!["daysOld"] > 0)
-                    Container(
-                        margin:
-                            const EdgeInsets.fromLTRB(15, 17, 15, 17),
-                        child: SizedBox(
-                        width: double.infinity,
-                        child: Container(
-                            padding: const EdgeInsets.fromLTRB(
-                                15, 17, 15, 17),
-                            decoration: BoxDecoration(
-                                borderRadius:
-                                    BorderRadius.circular(10),
-                                color: Colors.yellow[800],
-                                boxShadow: [
-                                  BoxShadow(
-                                      color: Colors.black
-                                          .withAlpha((0.2 * 255).round()),
-                                      spreadRadius: 1,
-                                      blurRadius: 4,
-                                      offset: const Offset(0, 2))
-                                ]),
-                            child: Row(children: [
-                              const Icon(Icons.wifi_off_rounded,
-                                  color: Colors.white, size: 35),
-                              const SizedBox(width: 10),
-                              Flexible(
-                                  child: Text(
-                                      AppLocalizations.of(context)!.timesOutdatedWarning(
-                                        NumberFormat("###", 
-                                          (AppLocalizations.of(context)!.localeName == "ar") ? "ar_EG" : AppLocalizations.of(context)!.localeName
-                                        ).format(snapshot.data!["daysOld"])
-                                      ),
-                                      style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight:
-                                              FontWeight.bold,
-                                          fontSize: 13)))
-                            ])),
-                      )),
-
-
                 /* Prayer Times List */
                 Skeletonizer(
                   enabled: !snapshot.hasData,

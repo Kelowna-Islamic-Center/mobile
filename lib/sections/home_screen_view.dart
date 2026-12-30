@@ -175,6 +175,8 @@ class WallClockScreen extends StatefulWidget {
 
 class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingObserver {
   bool isMenuVisible = false;
+  final GlobalKey menuKey = GlobalKey();
+  double menuHeight = 0;
   Timer? menuTimer;
   _WallClockPanelType? panel;
   Timer? panelTimer;
@@ -236,6 +238,8 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
 
   void _setMenuVisible(bool isVisible) {
     menuTimer?.cancel();
+    // Already has its size while it's hidden
+    menuHeight = menuKey.currentContext?.size?.height ?? 0;
     setState(() => isMenuVisible = isVisible);
 
     // With a screen reader it takes longer to reach the menu, so it stays until it's closed
@@ -314,6 +318,7 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
     double width = MediaQuery.sizeOf(context).width;
 
     return Material(
+      key: menuKey,
       color: const Color(0xFF141A15),
       child: SafeArea(
         top: false,
@@ -372,6 +377,7 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
             onTap: _toggleMenu,
             child: WallClockView(
               settings: widget.settings,
+              menuHeight: isMenuVisible ? menuHeight : 0,
               // The alert icons come and go with the menu, using one keeps both a little longer
               onAlertChanged: isMenuVisible ? () => _setMenuVisible(true) : null,
               onClockTap: () => _setPanel(_WallClockPanelType.clock),

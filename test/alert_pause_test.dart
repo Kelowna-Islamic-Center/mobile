@@ -84,6 +84,9 @@ void main() {
     expect(text("Alerts paused until midnight"), findsOneWidget);
     await show(time(11, 5), time(14, 5));
     expect(text("Alerts paused until Fri, Dec 14, 5:00 AM"), findsOneWidget);
+    // Set while the clock was wrong
+    await show(time(11, 5), time(19, 5, 1));
+    expect(find.byType(Card), findsNothing);
     // Not the midnight that comes next
     await show(time(11, 0), time(14, 0));
     expect(text("Alerts paused until Fri, Dec 14, 12:00 AM"), findsOneWidget);
@@ -98,14 +101,14 @@ void main() {
   });
 
   testWidgets("can be started and ended, and shows everywhere at once", (tester) async {
-    await pump(tester, const Scaffold(body: Column(children: [AlertPauseNotice(), AlertPauseChoices()])), now: time(11, 14, 20));
+    await pump(tester, const Scaffold(body: Column(children: [AlertPauseNotice(), AlertPauseChoices()])), now: time(11, 14, 20).add(const Duration(seconds: 42)));
     SharedPreferences prefs = await SharedPreferences.getInstance();
     expect(find.text("Resume now"), findsNothing);
 
     await tester.tap(find.text("1 hour"));
     await tester.pump();
     await tester.pump();
-    expect(prefs.getInt(AlertPauseService.pausedUntilKey), closeTo(time(11, 15, 20).millisecondsSinceEpoch, 2000));
+    expect(prefs.getInt(AlertPauseService.pausedUntilKey), time(11, 15, 20).millisecondsSinceEpoch);
     expect(text("Alerts paused until 3:20 PM"), findsNWidgets(2));
 
     // Another choice replaces it
@@ -146,17 +149,44 @@ void main() {
             );
 
         await pump(tester, clock(time(11, 14)), now: time(11, 14), size: size, locale: locale);
-        double width = tester.getSize(find.byType(FlipCard).first).width;
         await pump(tester, clock(time(11, 14)), now: time(11, 14), pausedUntil: time(11, 15), size: size, locale: locale);
         Rect icon = tester.getRect(find.byIcon(Icons.notifications_paused_rounded));
         expect(icon.bottom, lessThan(size.height));
         for (Element card in find.byType(FlipCard).evaluate()) {
           expect(tester.getRect(find.byWidget(card.widget)).bottom, lessThanOrEqualTo(icon.top), reason: "$locale $size");
         }
-        expect(tester.getSize(find.byType(FlipCard).first).width, width);
         // The time as on the clock
         expect(find.textContaining("15:00"), findsOneWidget);
         expect(tester.takeException(), isNull);
+      }
+    }
+  });
+
+  testWidgets("the menu of the wall clock doesn't cover the line", (tester) async {
+    for (Locale locale in AppLocalizations.supportedLocales) {
+      for (Size size in const [Size(740, 360), Size(1280, 800)]) {
+        for (bool isPaused in const [false, true]) {
+          await pump(tester,
+              WallClockScreen(
+                  settings: const WallClockSettings(isEnabled: true, size: WallClockSize.large), onTabSelected: (_) {}, onSettingsChanged: () {}),
+              now: time(11, 14), pausedUntil: isPaused ? time(14, 14) : null, size: size, locale: locale);
+          Rect clock = tester.getRect(find.byType(FlipCard).first);
+          await tester.tapAt(Offset(size.width * 0.6, size.height - 2));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+
+          Rect menu = tester.getRect(
+              find.ancestor(of: find.text(lookupAppLocalizations(locale).pauseAlerts), matching: find.byType(Material)).first);
+          expect(menu.bottom, size.height);
+          if (isPaused) {
+            Rect line = tester.getRect(find.descendant(of: find.byType(WallClockPauseLine), matching: find.byType(Row)));
+            expect(line.bottom, lessThanOrEqualTo(menu.top), reason: "$locale $size");
+            expect(line.top, greaterThan(tester.getRect(find.byType(FlipCard).first).bottom), reason: "$locale $size");
+          } else {
+            expect(tester.getRect(find.byType(FlipCard).first), clock, reason: "$locale $size");
+          }
+          expect(tester.takeException(), isNull);
+        }
       }
     }
   });

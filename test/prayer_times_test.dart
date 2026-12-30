@@ -7,6 +7,7 @@ import "package:http/http.dart" as http;
 import "package:http/testing.dart";
 import "package:kelowna_islamic_center/config.dart";
 import "package:kelowna_islamic_center/sections/prayer/prayer_controller.dart";
+import "package:kelowna_islamic_center/sections/prayer/times_warning.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_controller.dart";
 import "package:kelowna_islamic_center/services/api_fetch_service.dart";
 import "package:kelowna_islamic_center/structs/prayer_item.dart";
@@ -69,7 +70,7 @@ void main() {
 
     Map<String, dynamic> result = await withServer(fetch);
     expect((fajrOf(result), fajrOf(result, "dataForNextDay")), ("4:00 AM", "4:01 AM"));
-    expect((result["timeStampDiff"], result["daysOld"]), (0, 0));
+    expect((result["timeStampDiff"], result["day"], result["isOtherMethod"]), (0, DateTime(2026, 6, 2), false));
     expect(store.writes.where((key) => key.startsWith("flutter.prayer")).take(4), [
       "flutter.prayerTimes",
       "flutter.prayerTimesNextDay",
@@ -147,12 +148,12 @@ void main() {
     }
   });
 
-  test("offline are those saved for the day, with their real age", () async {
-    // Saved on, times for today and tomorrow, days since the update, age
+  test("offline are those saved for the day, with the day they are for", () async {
+    // Saved on, times for today and tomorrow, days since the update, their day
     for ((String, String, String, int, int) step in const [
-      ("2026-06-02", "4:00 AM", "4:01 AM", 0, 0),
-      ("2026-06-01", "4:01 AM", "4:01 AM", 1, 0),
-      ("2026-05-30", "4:01 AM", "4:01 AM", 3, 2),
+      ("2026-06-02", "4:00 AM", "4:01 AM", 0, 2),
+      ("2026-06-01", "4:01 AM", "4:01 AM", 1, 2),
+      ("2026-05-30", "4:01 AM", "4:01 AM", 3, 0),
     ]) {
       SharedPreferences.setMockInitialValues({
         "prayerTimeStamp": step.$1,
@@ -162,9 +163,23 @@ void main() {
       requests.clear();
       Map<String, dynamic> result = await withServer(fetch, answer: (url) => throw http.ClientException("offline"));
       expect((fajrOf(result), fajrOf(result, "dataForNextDay")), (step.$2, step.$3), reason: step.$1);
-      expect((result["timeStampDiff"], result["daysOld"]), (step.$4, step.$5), reason: step.$1);
+      expect((result["timeStampDiff"], result["day"]), (step.$4, DateTime(2026, 6, step.$5)), reason: step.$1);
+      expect(TimesWarning.check(result, now)?.day, step.$5 == 2 ? null : DateTime(2026, 6, step.$5), reason: step.$1);
       expect(requests, hasLength(step.$4 == 0 ? 0 : 1));
     }
+  });
+
+  test("offline of another calculation method say so", () async {
+    SharedPreferences.setMockInitialValues({
+      "prayerTimeStamp": "2026-06-02",
+      "prayerTimes": saved("4:00 AM"),
+      "prayerTimesNextDay": saved("4:01 AM"),
+      "calculationMethod": "hanbali",
+    });
+    Map<String, dynamic> result = await withServer(fetch, answer: (url) => throw http.ClientException("offline"));
+    expect(TimesWarning.check(result, now)!.isOtherMethod, isTrue);
+    result = await withServer(fetch);
+    expect((fajrOf(result), TimesWarning.check(result, now)), ("5:00 AM", null));
   });
 
   test("saved without a date or unreadable are requested again", () async {

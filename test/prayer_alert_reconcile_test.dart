@@ -320,7 +320,8 @@ void main() {
     }
 
     test("ends an hour, at midnight in Kelowna, 3 or 7 days later", () {
-      tz.TZDateTime lastEvening = tz.TZDateTime(KelownaTimezone.location, 2035, 12, 31, 23, 30);
+      // Without the seconds
+      tz.TZDateTime lastEvening = tz.TZDateTime(KelownaTimezone.location, 2035, 12, 31, 23, 30, 42, 500);
       expect([for (AlertPause pause in AlertPause.values) pause.endFrom(lastEvening)], [
         tz.TZDateTime(KelownaTimezone.location, 2036, 1, 1, 0, 30),
         tz.TZDateTime(KelownaTimezone.location, 2036, 1, 1),
@@ -374,6 +375,16 @@ void main() {
       expect(pending, waiting);
     });
 
+    test("of more than 8 days comes from a wrong clock and is ignored", () async {
+      setAlerts();
+      await pauseUntil(on(11, 5).add(const Duration(days: 8)));
+      expect(pending, isEmpty);
+      await pauseUntil(on(11, 5).add(const Duration(days: 8, minutes: 1)));
+      expect(pending, hasLength(30));
+      // Still in the settings, the screens ignore it as well
+      expect(AlertPauseService.readEnd(await SharedPreferences.getInstance(), now), isNull);
+    });
+
     test("comes back at once with resume", () async {
       setAlerts();
       await AlertPauseService.pause(AlertPause.oneWeek);
@@ -424,6 +435,17 @@ void main() {
         "2035-12-11T13:00:00": "athan_makkah", "2035-12-12T01:00:00": "athan_medina",
         "2035-12-12T13:00:00": "athan_makkah", "2035-12-13T01:00:00": "athan_medina",
       });
+    });
+
+    test("the fingerprint has the sounds and minutes in a fixed form and order", () async {
+      setPreferences({
+        "athanAudio": "athan_makkah", "athanAudio_fajr": "custom", "athanCustomAudioPath_fajr": "/files/athanFajr",
+        "preAthanReminderAlert": true, "preAthanReminderTime": 12,
+      });
+      await reconcile();
+      String fingerprint = (await SharedPreferences.getInstance()).getString(PrayerAlertSchedulerService.scheduleFingerprintKey)!;
+      expect(fingerprint, contains("::fajr=athan_default|/files/athanFajr;duhr=athan_makkah|;asr=athan_makkah|;maghrib=athan_makkah|;isha=athan_makkah|::"));
+      expect(fingerprint, contains("::fajr=12;duhr=12;asr=12;maghrib=12;isha=12;jumuah=12::"));
     });
 
     test("an own file belongs to one prayer", () async {

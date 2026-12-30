@@ -23,37 +23,29 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.kelownamasjid.wear.R
 import com.kelownamasjid.wear.data.CalculationMethod
-import com.kelownamasjid.wear.data.appData
-import com.kelownamasjid.wear.ui.formatDate
+import com.kelownamasjid.wear.ui.formatHijriDate
 import com.kelownamasjid.wear.ui.formatTime
 import com.kelownamasjid.wear.ui.formatWeekdayAndDate
 import com.kelownamasjid.wear.ui.isDimmed
 import com.kelownamasjid.wear.ui.nameId
-import com.kelownamasjid.wear.ui.settings.nameId
 import com.kelownamasjid.wear.ui.theme.PastText
 import com.kelownamasjid.wear.ui.theme.WarningText
 
-/** The date, or a warning if the times aren't the right ones for it. */
+/** The dates of both calendars, or a warning if the times aren't the right ones for it. */
 @Composable
 fun ListTitle(state: MainState, isUpdating: Boolean, chosen: CalculationMethod) {
     val context = LocalContext.current
-    val problem = state.timesFrom?.let { stringResource(R.string.times_from, context.formatDate(it)) }
-        ?: otherMethod(state, chosen)?.let { stringResource(R.string.asr_still, stringResource(it.nameId)) }
-    val action = stringResource(if (isUpdating) R.string.updating else R.string.connect_to_update)
+    val warning = timesWarning(state, isUpdating, chosen)
+    val date = listOfNotNull(context.formatWeekdayAndDate(state.date), state.hijri?.let { context.formatHijriDate(it) })
     Text(
-        text = problem?.let { "$it\n$action" } ?: context.formatWeekdayAndDate(state.date),
+        text = (warning ?: date).joinToString("\n"),
         // The round screen is narrow at the top
         modifier = Modifier.fillMaxWidth(0.72f).padding(top = 8.dp, bottom = 4.dp),
-        color = if (problem != null) WarningText else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (warning != null) WarningText else MaterialTheme.colorScheme.onSurfaceVariant,
         fontSize = 13.sp,
         textAlign = TextAlign.Center,
     )
 }
-
-/** After the method was changed without a connection, the times stay as they were. */
-@Composable
-private fun otherMethod(state: MainState, chosen: CalculationMethod): CalculationMethod? =
-    LocalContext.current.appData.prayerTimes.methodOf(state.date)?.takeIf { it != chosen }
 
 /** The small time at the top is the watch's own. It differs while travelling, or in winter with old zone data. */
 @Composable
