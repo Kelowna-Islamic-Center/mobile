@@ -47,11 +47,11 @@ Most of it can be changed with a tap on the wall clock itself. The same options 
 
 | Tap on | What it does |
 | --- | --- |
-| The clock | Changes its size: small, medium, large. A long press shows more choices: text color, background color and its transparency, seconds and date. |
+| The clock | Shows the choices for it: size, text color, background color and its transparency, seconds and date on or off |
 | *Athan* above the prayer times | Shows the choices for the prayer times: left or right of the clock, text color, transparency, iqamah times, moon and Hijri date on or off |
 | The next prayer | Shows the colors for it |
 | The moon or the Hijri date | Shows the choices for them: above or below the prayer times, size up to extra large, on or off |
-| Anywhere else | Shows the menu, the icons to turn the athan and the reminder of each prayer on or off, and an icon for the choices of the clock |
+| Anywhere else | Shows the menu, and the icons to turn the athan and the reminder of each prayer on or off |
 
 ![The choices for the clock, with other colors and an extra large moon](docs/screenshots/wall-clock-choices.jpg)
 

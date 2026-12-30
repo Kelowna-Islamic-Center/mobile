@@ -280,7 +280,6 @@
     "wallClockClockTextColor": "لون نص الساعة",
     "wallClockCardColor": "لون خلفية الساعة",
     "wallClockCardTransparency": "شفافية خلفية الساعة",
-    "wallClockOptions": "خيارات الساعة",
     "colorName": "{name, select, gray{رمادي} white{أبيض} black{أسود} cream{كريمي} yellow{أصفر} gold{ذهبي} orange{برتقالي} coral{مرجاني} pink{وردي} red{أحمر} maroon{عنابي} brown{بني} lavender{خزامي} purple{بنفسجي} indigo{نيلي} navy{كحلي} slate{أردوازي} blue{أزرق} skyBlue{أزرق سماوي} turquoise{فيروزي} teal{أزرق مخضر} green{أخضر} lime{ليموني} olive{زيتوني} other{}}",
     "wallClockShowMoon": "إظهار طور القمر",
     "wallClockShowHijriDate": "إظهار التاريخ الهجري",

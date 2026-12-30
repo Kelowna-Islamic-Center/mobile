@@ -280,7 +280,6 @@
     "wallClockClockTextColor": "Clock text color",
     "wallClockCardColor": "Clock background color",
     "wallClockCardTransparency": "Clock background transparency",
-    "wallClockOptions": "Clock options",
     "colorName": "{name, select, gray{Gray} white{White} black{Black} cream{Cream} yellow{Yellow} gold{Gold} orange{Orange} coral{Coral} pink{Pink} red{Red} maroon{Maroon} brown{Brown} lavender{Lavender} purple{Purple} indigo{Indigo} navy{Navy} slate{Slate} blue{Blue} skyBlue{Sky blue} turquoise{Turquoise} teal{Teal} green{Green} lime{Lime} olive{Olive} other{}}",
     "@colorName": {"placeholders": {"name": {"type": "String"}}},
     "wallClockShowMoon": "Show moon phase",
