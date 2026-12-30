@@ -50,6 +50,3 @@ app.*.map.json
 /ios/*/GoogleService-Info.plist
 /lib/firebase_options.dart
 firebase.json
-
-# Config
-/lib/config.dart
