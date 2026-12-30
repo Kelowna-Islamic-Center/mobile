@@ -73,6 +73,15 @@ class AthanAlarmService {
     return (audio == customAudio && customPath.isNotEmpty) ? customPath : null;
   }
 
+  // Whether the native service should play the reminder. A notification can only play the default sound, and newer Android versions
+  // ignore the alarm volume for one that isn't an alarm.
+  static bool playsReminderItself({
+    required String? soundFilePath,
+    required String volume,
+  }) {
+    return soundFilePath != null || volume != notificationVolume;
+  }
+
   static Future<bool> isAvailable() async {
     if (!Platform.isAndroid) {
       return false;

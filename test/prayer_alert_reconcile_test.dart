@@ -158,6 +158,10 @@ void main() {
   });
 
   test("each alert uses the chosen volume, on a channel of its own", () async {
+    Set<String> reminderCategories() => {
+          for (Map<dynamic, dynamic> request in pending.values)
+            if (request["payload"].startsWith("prayer_alert_v2:pre_athan:")) request["platformSpecifics"]["category"]
+        };
     Set<(String, int)> channelsOf(String kind) => {
           for (Map<dynamic, dynamic> request in pending.values)
             if (request["payload"].startsWith("prayer_alert_v2:$kind:"))
@@ -170,6 +174,8 @@ void main() {
     await reconcile();
     expect(channelsOf("athan"), {("athan_alert_channel_athan_default", alarm)});
     expect(channelsOf("pre_athan"), {("pre_athan_alert_channel_alarm_volume", alarm)});
+    // Android only allows the alarm volume for alarms
+    expect(reminderCategories(), {"alarm"});
 
     // Also picked up by a run that isn't forced
     SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -178,6 +184,7 @@ void main() {
     await PrayerAlertSchedulerService.reconcileSchedules();
     expect(channelsOf("athan"), {("athan_alert_channel_athan_default_notification_volume", notification)});
     expect(channelsOf("pre_athan"), {("pre_athan_alert_channel", notification)});
+    expect(reminderCategories(), {"reminder"});
   });
 
   test("an alert that is about to go off is left alone first", () async {

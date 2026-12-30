@@ -429,8 +429,9 @@ class PrayerAlertSchedulerService {
               localizedPrayerName(l10n, prayerItem.id),
               reminderOffsetMinutes,
             ),
-            soundFilePath: useNativeAlarms ? reminderSoundFilePath : null,
+            soundFilePath: reminderSoundFilePath,
             volume: reminderVolume,
+            useNativeAlarm: useNativeAlarms,
             scheduleMode: scheduleMode,
           ));
 
@@ -577,7 +578,7 @@ class PrayerAlertSchedulerService {
     }
   }
 
-  // Schedules a reminder with the native alarm if it has a custom sound file, otherwise as a normal notification.
+  // Schedules a reminder with the native alarm if a normal notification can't play it as chosen, otherwise as a normal notification.
   static Future<void> _schedulePreAthanReminder({
     required int reminderId,
     required DateTime reminderTime,
@@ -585,9 +586,11 @@ class PrayerAlertSchedulerService {
     required String body,
     required String? soundFilePath,
     required String volume,
+    required bool useNativeAlarm,
     required AndroidScheduleMode scheduleMode,
   }) async {
-    if (soundFilePath != null && await _tryScheduleNativeAlarm(
+    bool playsItself = AthanAlarmService.playsReminderItself(soundFilePath: soundFilePath, volume: volume);
+    if (useNativeAlarm && playsItself && await _tryScheduleNativeAlarm(
       id: reminderId,
       triggerAt: reminderTime,
       title: title,
@@ -622,7 +625,8 @@ class PrayerAlertSchedulerService {
         channelDescription: Config.preAthanAlertChannel.description,
         importance: Importance.high,
         priority: Priority.high,
-        category: AndroidNotificationCategory.reminder,
+        // Newer Android versions only allow the alarm volume for alarms
+        category: isAlarmVolume ? AndroidNotificationCategory.alarm : AndroidNotificationCategory.reminder,
       ),
       iOS: const DarwinNotificationDetails(
         presentAlert: true,
@@ -771,6 +775,8 @@ class PrayerAlertSchedulerService {
     String encode(List<PrayerItem> items) => items.map((item) => "${item.id}|${item.startTime}|${item.iqamahTime}").join(";");
 
     return [
+      // Raise this when alerts are scheduled in a different way, so an app update replaces the ones that are already waiting
+      "v2",
       KelownaTimezone.id,
       "${date.year}-${date.month}-${date.day}",
       exactAlarmsAllowed,
@@ -855,7 +861,7 @@ class PrayerAlertSchedulerService {
     );
   }
 
-  // Runs a user-facing preview of the pre-athan reminder: native alarm for a custom sound, otherwise a normal notification.
+  // Runs a user-facing preview of the pre-athan reminder: played the same way as the scheduled one.
   static Future<void> triggerPreAthanReminderPreview({
     required String title,
     required String body,
@@ -869,7 +875,8 @@ class PrayerAlertSchedulerService {
 
     String volume = prefs.getString("preAthanReminderVolume") ?? AthanAlarmService.alarmVolume;
 
-    if (soundFilePath != null && await AthanAlarmService.isAvailable()) {
+    bool playsItself = AthanAlarmService.playsReminderItself(soundFilePath: soundFilePath, volume: volume);
+    if (playsItself && await AthanAlarmService.isAvailable()) {
       await AthanAlarmService.triggerTestAthanNow(
         title: title,
         body: body,

@@ -15,8 +15,11 @@ import android.media.MediaPlayer;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -36,11 +39,17 @@ public class AthanAudioForegroundService extends Service {
   static final String SOUND_SYSTEM_NOTIFICATION = "system_notification";
   private static final String FINISHED_REMINDER_TAG = "finished_reminder";
   private static final String VOLUME_NOTIFICATION = "notification";
+  // The reminder sound can be shorter than a second, and its pop-up disappears with the service.
+  private static final long MIN_REMINDER_MILLIS = 6000;
+  // Some phone sounds are marked to repeat, which Android does forever at alarm volume.
+  private static final long MAX_DEFAULT_REMINDER_MILLIS = 30000;
 
   // The app and the background engine each listen. Main thread only, like the service itself.
   private static final List<PlaybackListener> playbackListeners = new ArrayList<>();
   private static boolean playing;
 
+  private final Handler handler = new Handler(Looper.getMainLooper());
+  private long startedAt;
   private MediaPlayer mediaPlayer;
   private AudioManager audioManager;
   private AudioFocusRequest audioFocusRequest;
@@ -116,6 +125,7 @@ public class AthanAudioForegroundService extends Service {
 
     // If another alert is still showing, Android removes its notification when the id changes here.
     startForeground(alarmId, notification);
+    startedAt = SystemClock.elapsedRealtime();
     playSound(soundResName == null ? "athan_default" : soundResName, soundFilePath, startId, finishedNotification);
 
     return START_NOT_STICKY;
@@ -161,13 +171,28 @@ public class AthanAudioForegroundService extends Service {
     });
     mediaPlayer.start();
     setPlaying(true);
+
+    if (finishedNotification != null && (soundFilePath == null || soundFilePath.isEmpty())) {
+      handler.postDelayed(() -> finishAlert(startId, finishedNotification), MAX_DEFAULT_REMINDER_MILLIS);
+    }
   }
 
   /** Ignores callbacks from a player that has been replaced. */
   private void finishIfCurrent(MediaPlayer player, int startId, @Nullable Notification finishedNotification) {
-    if (player == mediaPlayer) {
-      finishAlert(startId, finishedNotification);
+    if (player != mediaPlayer) {
+      return;
     }
+
+    long remainingMillis = startedAt + MIN_REMINDER_MILLIS - SystemClock.elapsedRealtime();
+    if (finishedNotification == null || remainingMillis <= 0) {
+      finishAlert(startId, finishedNotification);
+      return;
+    }
+
+    // Nothing plays anymore, so let other sounds return to normal and hide the stop button in the app.
+    abandonAudioFocus();
+    setPlaying(false);
+    handler.postDelayed(() -> finishAlert(startId, finishedNotification), remainingMillis);
   }
 
   /**
@@ -225,6 +250,8 @@ public class AthanAudioForegroundService extends Service {
   }
 
   private void releasePlayer() {
+    handler.removeCallbacksAndMessages(null);
+
     if (mediaPlayer == null) {
       return;
     }

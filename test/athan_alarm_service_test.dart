@@ -40,4 +40,14 @@ void main() {
     expect(resolve("custom", ""), isNull);
     expect(resolve("system_notification", "/data/reminder_custom"), isNull);
   });
+
+  test("only the default reminder sound at notification volume is left to a notification", () {
+    bool playsItself(String? soundFilePath, String volume) =>
+        AthanAlarmService.playsReminderItself(soundFilePath: soundFilePath, volume: volume);
+
+    expect(playsItself(null, "alarm"), isTrue);
+    expect(playsItself("/data/reminder_custom", "alarm"), isTrue);
+    expect(playsItself("/data/reminder_custom", "notification"), isTrue);
+    expect(playsItself(null, "notification"), isFalse);
+  });
 }
