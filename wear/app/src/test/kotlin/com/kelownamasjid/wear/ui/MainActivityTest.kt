@@ -12,12 +12,14 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -30,7 +32,9 @@ import com.kelownamasjid.wear.alerts.Alert
 import com.kelownamasjid.wear.alerts.AlertKind
 import com.kelownamasjid.wear.alerts.AlertService
 import com.kelownamasjid.wear.alerts.FullScreenNotificationManager
+import com.kelownamasjid.wear.alerts.DEC_30
 import com.kelownamasjid.wear.alerts.at
+import com.kelownamasjid.wear.alerts.day
 import com.kelownamasjid.wear.alerts.deliver
 import com.kelownamasjid.wear.alerts.shownNotifications
 import com.kelownamasjid.wear.alerts.useWinterTimes
@@ -39,6 +43,8 @@ import com.kelownamasjid.wear.data.AppData
 import com.kelownamasjid.wear.data.CalculationMethod
 import com.kelownamasjid.wear.data.FakeServer
 import com.kelownamasjid.wear.data.Language
+import com.kelownamasjid.wear.data.PrayerTimesStore
+import com.kelownamasjid.wear.data.SavedDay
 import com.kelownamasjid.wear.data.appData
 import com.kelownamasjid.wear.data.deviceProtectedPreferences
 import com.kelownamasjid.wear.time.ATHAN_PRAYERS
@@ -117,7 +123,7 @@ class MainActivityTest {
     }
 
     private fun assertNext(description: String) {
-        compose.onNodeWithContentDescription(description).assertExists()
+        compose.onNode(hasContentDescription(description, substring = true)).assertExists()
     }
 
     private val settings get() = app.appData.settings.current
@@ -208,15 +214,82 @@ class MainActivityTest {
         scrollTo("On for 4 prayers")
 
         tap("Reminder")
-        tap("Fajr")
-        tap("Minutes before")
-        tap("15 minutes")
-        compose.onNodeWithText("15 minutes").assertIsSelected()
-        assertEquals(setOf(PrayerId.FAJR), settings.reminders)
-        assertEquals(15, settings.minutesBefore)
+        tap("Jumuah")
+        compose.onNodeWithText("Off").assertIsSelected()
+        tap("45 minutes")
+        compose.onNodeWithText("45 minutes").assertIsSelected()
+        assertEquals(setOf(PrayerId.JUMUAH), settings.reminders)
+        assertEquals(45, settings.minutesBefore(PrayerId.JUMUAH))
         back()
+        scrollTo("45 minutes before")
         back()
-        scrollTo("15 minutes before, 1 prayer")
+        scrollTo("On for 1 prayer")
+    }
+
+    @Test
+    fun `pauses the alerts and resumes them, and the line on the main screen goes away by itself`() {
+        val line = "Alerts paused until 2:55 PM"
+        open()
+        tap("Pause alerts")
+        tap("1 hour")
+        assertEquals(at("14:55"), settings.pausedUntil)
+        scrollTo("Until 2:55 PM")
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        compose.onNodeWithContentDescription(line).assertHeightIsAtLeast(48.dp).performClick()
+        compose.waitForIdle()
+        tap("Resume now")
+        compose.onNodeWithContentDescription(line).assertDoesNotExist()
+        assertEquals(null, settings.pausedUntil)
+
+        compose.runOnIdle { app.appData.settings.update { it.copy(pausedUntil = at("14:55")) } }
+        compose.waitForIdle()
+        now = at("14:54:59")
+        app.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+        shadowOf(Looper.getMainLooper()).idle()
+        compose.onNodeWithContentDescription(line).assertExists()
+        pass(1)
+        compose.onNodeWithContentDescription(line).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the warning about old times shows at once and goes away after an update`() {
+        val old = SavedDay(day(DEC_30.minusDays(2)), CalculationMethod.HANAFI)
+        PrayerTimesStore(app).save(old, old.copy(day = day(DEC_30.minusDays(1))))
+        server.answer = { 500 to "" }
+        app.useData(AppData(app, server.api()) { now })
+        open()
+        wait { !app.appData.prayerTimes.isUpdating.value }
+        compose.waitForIdle()
+        assertNext("Asr in 1 hour and 24 minutes, at 3:19 PM. Times from 29 Dec. Connect to the internet. 21 Rajab")
+        server.answer = server::usualAnswer
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        wait { !app.appData.prayerTimes.needsUpdate() }
+        compose.waitForIdle()
+        assertNext("Asr in 3 hours and 5 minutes, at 5:00 PM. 21 Rajab")
+    }
+
+    @Test
+    fun `the iftar and Hijri settings change the main screen`() {
+        open()
+        tap("Iftar countdown")
+        tap("Always")
+        back()
+        tap("Hijri date")
+        tap("1 day later")
+        back()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        assertNext("Asr in 1 hour and 24 minutes, at 3:19 PM. Iftar in 3 hours and 10 minutes. 22 Rajab")
+        now = at("15:19")
+        app.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+        shadowOf(Looper.getMainLooper()).idle()
+        compose.waitForIdle()
+        assertNext("Maghrib in 1 hour and 46 minutes, Iftar at 5:05 PM. 22 Rajab")
+        now = at("17:05")
+        app.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+        shadowOf(Looper.getMainLooper()).idle()
+        compose.waitForIdle()
+        assertNext("Isha in 1 hour and 39 minutes, at 6:44 PM. 23 Rajab")
     }
 
     @Test
@@ -262,9 +335,9 @@ class MainActivityTest {
         tap("Calculation")
         tap("Hanbali")
         wait { !app.appData.prayerTimes.isUpdating.value }
-        scrollTo("Connect to update")
+        scrollTo("Connect to the internet")
         back()
-        scrollTo("Asr is still Hanafi\nConnect to update")
+        scrollTo("Asr is still Hanafi\nConnect to the internet")
         scrollTo("3:19 PM")
     }
 

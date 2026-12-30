@@ -4,6 +4,7 @@ import android.app.Application
 import com.kelownamasjid.wear.data.Language
 import com.kelownamasjid.wear.data.Settings
 import com.kelownamasjid.wear.time.ATHAN_PRAYERS
+import com.kelownamasjid.wear.time.PrayerId
 import com.kelownamasjid.wear.ui.inLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -38,12 +39,11 @@ class SummariesTest {
 
     @Test
     fun reminder() {
-        fun texts(count: Int, minutes: Int) = Settings(reminders = prayers(count), minutesBefore = minutes).let {
-            english.reminderSummary(it) to arabic.reminderSummary(it)
-        }
-        assertEquals("Off" to "متوقف", texts(0, 10))
-        assertEquals("10 minutes before, 1 prayer" to "قبل 10 دقائق، صلاة واحدة", texts(1, 10))
-        assertEquals("15 minutes before, 2 prayers" to "قبل 15 دقيقة، صلاتان", texts(2, 15))
-        assertEquals("5 minutes before, 3 prayers" to "قبل 5 دقائق، 3 صلوات", texts(3, 5))
+        val settings = Settings().withReminder(PrayerId.FAJR, 45).withReminder(PrayerId.JUMUAH, 5)
+        fun texts(prayer: PrayerId) = english.reminderSummary(settings, prayer) to arabic.reminderSummary(settings, prayer)
+        assertEquals("On for 2 prayers" to "مفعّل لصلاتين", english.reminderSummary(settings) to arabic.reminderSummary(settings))
+        assertEquals("45 minutes before" to "قبل 45 دقيقة", texts(PrayerId.FAJR))
+        assertEquals("5 minutes before" to "قبل 5 دقائق", texts(PrayerId.JUMUAH))
+        assertEquals("Off" to "متوقف", texts(PrayerId.DUHR))
     }
 }

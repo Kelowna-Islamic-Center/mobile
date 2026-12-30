@@ -3,7 +3,9 @@ package com.kelownamasjid.wear.ui
 import android.content.Context
 import android.text.format.DateFormat
 import com.kelownamasjid.wear.R
+import com.kelownamasjid.wear.time.HijriDate
 import com.kelownamasjid.wear.time.KelownaTime
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -36,6 +38,18 @@ fun Context.formatWeekdayAndDate(date: LocalDate): String =
 /** Such as "30 Dec". */
 fun Context.formatDate(date: LocalDate): String =
     getString(R.string.day_and_month, date.dayOfMonth.toString(), date.month.getDisplayName(TextStyle.SHORT, locale))
+
+/** The end of a pause: the time if it is within a day, else the date. */
+fun Context.formatPauseEnd(end: Instant, now: Instant): String =
+    if (end <= now + Duration.ofDays(1)) formatTime(end) else formatDate(KelownaTime.date(end))
+
+/** Such as "21 Rajab 1448". */
+fun Context.formatHijriDate(date: HijriDate): String =
+    getString(R.string.hijri_day_and_year, formatHijriDay(date), date.year.toString())
+
+/** Such as "21 Rajab". */
+fun Context.formatHijriDay(date: HijriDate): String =
+    getString(R.string.day_and_month, date.day.toString(), resources.getStringArray(R.array.hijri_months)[date.month - 1])
 
 private val Context.locale: Locale get() = resources.configuration.locales[0]
 

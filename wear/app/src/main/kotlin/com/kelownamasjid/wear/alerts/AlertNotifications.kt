@@ -9,6 +9,7 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.kelownamasjid.wear.R
 import com.kelownamasjid.wear.data.appData
+import com.kelownamasjid.wear.time.PrayerId
 import com.kelownamasjid.wear.ui.MainActivity
 import com.kelownamasjid.wear.ui.alert.AlertActivity
 import com.kelownamasjid.wear.ui.formatTime
@@ -76,10 +77,11 @@ class AlertNotifications(private val context: Context) {
     fun showFinishedReminder(alert: Alert) {
         val left = Duration.between(context.appData.now(), alert.athanAt).toMillis()
         if (left <= 0) return
+        val at = if (alert.prayer == PrayerId.JUMUAH) R.string.jumuah_at else R.string.athan_at
         val notification = NotificationCompat.Builder(context, QUIET_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(texts.getString(alert.prayer.nameId))
-            .setContentText(texts.getString(R.string.athan_at, texts.formatTime(alert.athanAt)))
+            .setContentText(texts.getString(at, texts.formatTime(alert.athanAt)))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(activity(MainActivity::class.java))
             .setAutoCancel(true)

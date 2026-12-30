@@ -68,6 +68,12 @@ internal fun TransformingLazyColumnItemScope.SettingButton(
     )
 }
 
+/** Does something at once. */
+@Composable
+internal fun TransformingLazyColumnItemScope.ActionButton(text: String, onClick: () -> Unit) = EdgeCard { card, transformation ->
+    Button(onClick, card, colors = ButtonDefaults.filledTonalButtonColors(), transformation = transformation) { Text(text) }
+}
+
 /** One of several choices. */
 @Composable
 internal fun TransformingLazyColumnItemScope.Choice(

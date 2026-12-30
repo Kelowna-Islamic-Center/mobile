@@ -8,7 +8,7 @@ import org.json.JSONObject
 
 enum class AlertKind { ATHAN, REMINDER }
 
-/** [athanAt] is the time of the athan, [trigger] the time to alert. They differ for a reminder. */
+/** [athanAt] is the time of the athan or of Jumuah, [trigger] the time to alert. They differ for a reminder. */
 data class Alert(
     val kind: AlertKind,
     val prayer: PrayerId,

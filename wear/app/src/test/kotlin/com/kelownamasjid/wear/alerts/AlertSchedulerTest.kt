@@ -10,10 +10,12 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import com.kelownamasjid.wear.PrayerTimesApp
 import com.kelownamasjid.wear.data.AlertType
 import com.kelownamasjid.wear.data.AppData
+import com.kelownamasjid.wear.data.PauseLength
 import com.kelownamasjid.wear.data.deviceProtectedPreferences
 import com.kelownamasjid.wear.time.PrayerId
 import com.kelownamasjid.wear.time.PrayerId.ASR
 import com.kelownamasjid.wear.time.PrayerId.DUHR
+import com.kelownamasjid.wear.time.PrayerId.JUMUAH
 import com.kelownamasjid.wear.time.PrayerId.MAGHRIB
 import com.kelownamasjid.wear.ui.MainActivity
 import java.time.Duration
@@ -84,7 +86,7 @@ class AlertSchedulerTest {
 
     @Test
     fun `a settings change leaves no old alarms behind`() {
-        app.data.settings.update { it.copy(reminders = setOf(ASR, MAGHRIB), minutesBefore = 15) }
+        app.data.settings.update { it.withReminder(ASR, 15).withReminder(MAGHRIB, 15) }
         val withReminders = alarms().size
         app.data.settings.update { it.copy(reminders = emptySet(), athans = setOf(MAGHRIB)) }
         assertEquals(listOf("17:05", "2026-12-31T17:05").map(::at), clockTimes())
@@ -146,7 +148,7 @@ class AlertSchedulerTest {
 
     @Test
     fun `a reminder doesn't start after its athan`() {
-        app.data.settings.update { it.copy(athans = emptySet(), reminders = setOf(ASR), minutesBefore = 5) }
+        app.data.settings.update { it.copy(athans = emptySet()).withReminder(ASR, 5) }
         alarmArrives("15:20")
         assertTrue(startedAlerts().isEmpty())
     }
@@ -154,7 +156,7 @@ class AlertSchedulerTest {
     @Test
     fun `a change just before a late alarm arrives keeps its alert and its alarm`() {
         now = at("15:19:02")
-        app.data.settings.update { it.copy(alertType = AlertType.SOUND, minutesBefore = 20) }
+        app.data.settings.update { it.copy(alertType = AlertType.SOUND).withReminder(ASR, 20) }
         assertTrue(startedAlerts().isEmpty())
         assertEquals(at("15:19"), clockTimes().first())
         alarmArrives("15:19:03")
@@ -281,5 +283,96 @@ class AlertSchedulerTest {
         app.alerts.addTest(ASR, Duration.ofMinutes(1))
         alarmArrives("15:11")
         assertEquals(at("15:19"), clockTimes().first())
+    }
+
+    private fun pauseUntil(end: Instant?) = app.data.settings.update { it.copy(pausedUntil = end) }
+
+    @Test
+    fun `an hour's pause leaves out the athan, and the one after it comes without opening the app`() {
+        pauseUntil(PauseLength.HOUR.end(now))
+        assertEquals(at("17:05"), clockTimes().first())
+        assertEquals("still wakes for the times", at("15:19"), alarmTimes().first())
+        alarmArrives("15:19")
+        assertTrue(startedAlerts().isEmpty())
+        alarmArrives("17:05")
+        assertEquals(MAGHRIB, startedAlerts().single().prayer)
+        assertTrue("left out isn't missed", app.alerts.log.entries.value.isEmpty())
+    }
+
+    @Test
+    fun `after a week's pause the alerts come back by themselves, also after a restart that isn't unlocked`() {
+        pauseUntil(PauseLength.WEEK.end(now))
+        assertTrue(clockTimes().isEmpty())
+        shadowOf(app.getSystemService(UserManager::class.java)).setUserUnlocked(false)
+        restart("2027-01-05T12:00")
+        system(Intent.ACTION_LOCKED_BOOT_COMPLETED)
+        assertEquals("the first after the end", at("2027-01-06T15:19"), clockTimes().first())
+        // Only the alarms of the prayers bring the app back until then
+        while (alarmTimes().first() < at("2027-01-06T15:19")) {
+            val next = alarmTimes().first()
+            now = next
+            app.deliver(Intent(app, AlarmReceiver::class.java))
+            assertTrue("$next", startedAlerts().isEmpty())
+        }
+        alarmArrives("2027-01-06T15:19")
+        assertEquals(ASR, startedAlerts().single().prayer)
+    }
+
+    @Test
+    fun `Resume now brings back what is still to come, not what was left out`() {
+        pauseUntil(PauseLength.THREE_DAYS.end(now))
+        now = at("15:20")
+        pauseUntil(null)
+        assertEquals(at("17:05"), clockTimes().first())
+        alarmArrives("15:20:05")
+        assertTrue(startedAlerts().isEmpty())
+    }
+
+    @Test
+    fun `a pause also leaves out an alert that is just due, but not a test`() {
+        app.alerts.addTest(ASR, Duration.ofMinutes(20))
+        now = at("15:19:01")
+        pauseUntil(PauseLength.HOUR.end(now))
+        alarmArrives("15:19:02")
+        assertTrue(startedAlerts().isEmpty())
+        alarmArrives("15:20")
+        assertTrue(startedAlerts().single().isTest)
+    }
+
+    @Test
+    fun `a pause stays right when the clock changes`() {
+        pauseUntil(PauseLength.HOUR.end(now))
+        now = at("14:59:30")
+        system(Intent.ACTION_TIME_CHANGED)
+        assertEquals(at("17:05"), clockTimes().first())
+        now = at("2026-12-20T12:00")
+        system(Intent.ACTION_TIME_CHANGED)
+        assertEquals("set while the clock was wrong", at("2026-12-20T13:01"), clockTimes().first())
+    }
+
+    /** As the version with one reminder time saved it. */
+    @Test
+    fun `an old plan with a reminder before Duhr on Friday becomes one for Jumuah`() {
+        now = at("2027-01-01T12:00")
+        val old = Alert(AlertKind.REMINDER, DUHR, at("2027-01-01T13:01"), at("2027-01-01T12:51"))
+        AlertPlanStore(app).save(SavedPlan(listOf(old)))
+        app.deviceProtectedPreferences("settings").edit()
+            .putStringSet("reminders", setOf("DUHR")).putInt("minutesBefore", 10).commit()
+        restart("2027-01-01T12:00")
+        system(Intent.ACTION_MY_PACKAGE_REPLACED)
+        alarmArrives("2027-01-01T12:51")
+        assertTrue(startedAlerts().isEmpty())
+        alarmArrives("2027-01-01T13:20")
+        assertEquals(Alert(AlertKind.REMINDER, JUMUAH, at("2027-01-01T13:30"), at("2027-01-01T13:20")), startedAlerts().single())
+    }
+
+    @Test
+    fun `the Duhr athan wins over the Jumuah reminder in the same minute`() {
+        app.saveTimes(WINTER_TIMES + (JUMUAH to "13:31"))
+        now = at("2027-01-01T12:00")
+        app.useData(AppData(app) { now })
+        app.data.settings.update { it.withReminder(JUMUAH, 30) }
+        alarmArrives("2027-01-01T13:01")
+        assertEquals(Alert(AlertKind.ATHAN, DUHR, at("2027-01-01T13:01")), startedAlerts().single())
     }
 }

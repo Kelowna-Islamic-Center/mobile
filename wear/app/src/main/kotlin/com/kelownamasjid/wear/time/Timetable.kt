@@ -51,6 +51,14 @@ class Timetable(days: Collection<DayTimes>) {
             .sortedBy { it.at }
     }
 
+    /** Today's Maghrib from Fajr until Maghrib, else null. */
+    fun iftar(now: Instant): Instant? {
+        val today = listFor(KelownaTime.date(now))
+        val fajr = today.find { it.prayer == PrayerId.FAJR }?.at ?: return null
+        val maghrib = today.find { it.prayer == PrayerId.MAGHRIB }?.at ?: return null
+        return maghrib.takeIf { now >= fajr && now < maghrib }
+    }
+
     /** [select] picks what counts from the list of each day. */
     private fun momentsBetween(
         after: Instant,

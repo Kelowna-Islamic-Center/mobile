@@ -14,6 +14,7 @@
     <string name="time_pm">%1$s م</string>
     <string name="prayer_and_time">%1$s، %2$s</string>
     <string name="athan_at">الأذان %1$s</string>
+    <string name="jumuah_at">الصلاة %1$s</string>
     <string name="no_times">لا توجد مواقيت بعد</string>
 
     <string name="athan">الأذان</string>
@@ -67,7 +68,7 @@
     <string name="try_again">إعادة المحاولة</string>
     <string name="times_from">مواقيت %1$s</string>
     <string name="asr_still">العصر حتى الآن: %1$s</string>
-    <string name="connect_to_update">اتصل بالإنترنت للتحديث</string>
+    <string name="connect_to_internet">اتصل بالإنترنت</string>
     <string name="updating">جارٍ التحديث…</string>
     <string name="kelowna_time_note">المواقيت بتوقيت كيلونا</string>
     <plurals name="hours">
@@ -94,11 +95,29 @@
         <item quantity="many">%1$s ثانية</item>
         <item quantity="other">%1$s ثانية</item>
     </plurals>
+    <string name="alerts_paused_until">التنبيهات موقوفة حتى %1$s</string>
+    <string name="iftar_in">الإفطار بعد %1$s</string>
+    <string name="iftar_at">الإفطار %1$s</string>
+    <string name="hijri_day_and_year">%1$s %2$s</string>
+    <string-array name="hijri_months">
+        <item>محرم</item>
+        <item>صفر</item>
+        <item>ربيع الأول</item>
+        <item>ربيع الآخر</item>
+        <item>جمادى الأولى</item>
+        <item>جمادى الآخرة</item>
+        <item>رجب</item>
+        <item>شعبان</item>
+        <item>رمضان</item>
+        <item>شوال</item>
+        <item>ذو القعدة</item>
+        <item>ذو الحجة</item>
+    </string-array>
 
     <!-- Settings -->
     <string name="settings">الإعدادات</string>
     <string name="off">متوقف</string>
-    <plurals name="athan_on">
+    <plurals name="on_for_prayers">
         <item quantity="zero">مفعّل لـ%1$s صلاة</item>
         <item quantity="one">مفعّل لصلاة واحدة</item>
         <item quantity="two">مفعّل لصلاتين</item>
@@ -106,17 +125,7 @@
         <item quantity="many">مفعّل لـ%1$s صلاة</item>
         <item quantity="other">مفعّل لـ%1$s صلاة</item>
     </plurals>
-    <plurals name="prayers">
-        <item quantity="zero">%1$s صلاة</item>
-        <item quantity="one">صلاة واحدة</item>
-        <item quantity="two">صلاتان</item>
-        <item quantity="few">%1$s صلوات</item>
-        <item quantity="many">%1$s صلاة</item>
-        <item quantity="other">%1$s صلاة</item>
-    </plurals>
-    <string name="reminder_on">قبل %1$s، %2$s</string>
-    <string name="minutes_before">الدقائق قبل الأذان</string>
-    <string name="duhr_note">يشمل الظهر يوم الجمعة أيضًا. ليس لصلاة الجمعة تنبيه خاص.</string>
+    <string name="athan_friday_note">يوم الجمعة يكون الأذان وقت الظهر، لا وقت صلاة الجمعة.</string>
     <string name="alert_type">نوع التنبيه</string>
     <string name="default_choice">الافتراضي</string>
     <string name="uses_alarm_volume">بمستوى صوت المنبّه</string>
@@ -128,4 +137,23 @@
     <string name="language">اللغة</string>
     <string name="language_of_watch">لغة الساعة</string>
     <string name="try_it_now">جرّبه الآن</string>
+    <string name="time_before">قبل %1$s</string>
+    <string name="reminder_friday_note">يوم الجمعة يكون التذكير لصلاة الجمعة، لا للظهر.</string>
+    <string name="pause_alerts">إيقاف التنبيهات مؤقتًا</string>
+    <string name="not_paused">غير موقوفة</string>
+    <string name="paused_until">حتى %1$s</string>
+    <string name="resume_now">استئناف الآن</string>
+    <string name="pause_hour">ساعة واحدة</string>
+    <string name="pause_until_tomorrow">حتى الغد</string>
+    <string name="pause_three_days">3 أيام</string>
+    <string name="pause_week">أسبوع واحد</string>
+    <string name="iftar_countdown">العد التنازلي للإفطار</string>
+    <string name="iftar_ramadan">في رمضان فقط</string>
+    <string name="iftar_always">دائمًا</string>
+    <string name="iftar_note">من الفجر حتى المغرب</string>
+    <string name="hijri_date">التاريخ الهجري</string>
+    <string name="hijri_earlier">قبل يوم</string>
+    <string name="hijri_not_corrected">كما هو محسوب</string>
+    <string name="hijri_later">بعد يوم</string>
+    <string name="hijri_note">يتغير عند المغرب.</string>
 </resources>

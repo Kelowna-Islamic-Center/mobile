@@ -26,6 +26,7 @@ import com.kelownamasjid.wear.ui.Page
 import com.kelownamasjid.wear.ui.ProblemButton
 import com.kelownamasjid.wear.ui.isWatchOnKelownaTime
 import com.kelownamasjid.wear.ui.rememberAlertProblems
+import com.kelownamasjid.wear.ui.settings.PauseButton
 import com.kelownamasjid.wear.ui.settings.settingsEntries
 import kotlinx.coroutines.launch
 
@@ -41,7 +42,7 @@ fun MainScreen(
     val settings by data.settings.flow.collectAsStateWithLifecycle()
     val timetable = remember(days) { Timetable(days) }
     val now = currentTime(timetable)
-    val state = remember(timetable, now) { MainState(timetable, now) }
+    val state = remember(timetable, now, settings) { MainState(timetable, now, settings) }
     val problems = rememberAlertProblems()
     val scope = rememberCoroutineScope()
     val isListShown by remember(listState) { derivedStateOf { listState.anchorItemIndex > 0 } }
@@ -60,7 +61,8 @@ fun MainScreen(
             ) {
                 item {
                     if (state.next != null) {
-                        NextPrayer(state.next, state.progress, now, wholeScreen)
+                        val lines = infoLines(state, now, isUpdating, settings.calculationMethod)
+                        NextPrayer(state, state.next, now, lines, onPauseClick = { openPage(Page.PAUSE) }, wholeScreen)
                     } else {
                         NoTimes(isUpdating, onRetry = { scope.launch { data.prayerTimes.updateIfNeeded() } }, wholeScreen)
                     }
@@ -70,10 +72,11 @@ fun MainScreen(
                     if (!isWatchOnKelownaTime(now)) item { KelownaTimeNote() }
                     items(state.rows.size) { TimeRow(state.rows[it]) }
                 }
+                item(key = Page.PAUSE) { PauseButton(state.pauseEnd, now, { openPage(Page.PAUSE) }, side) }
                 if (settings.athans.isNotEmpty() || settings.reminders.isNotEmpty()) {
                     items(problems.size) { ProblemButton(problems[it], side) }
                 }
-                settingsEntries(settings, openPage, side)
+                settingsEntries(settings, state.hijri, openPage, side)
             }
         }
     }
