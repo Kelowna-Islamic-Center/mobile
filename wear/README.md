@@ -278,7 +278,7 @@ Every push to `galaxy-watch-app` that changes `wear/` runs the tests and builds 
 
 - **With the [permanent key](#permanent-key):** each build replaces its app's file on the public [test-builds release](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/tag/test-builds). The addresses stay the same, and nobody needs to sign in to download:
   - [kelowna-prayer-times-watch.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-watch.apk), the watch app
-  - [kelowna-prayer-times-test.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-test.apk), the mobile app
+  - [kelowna-prayer-times-with-flipclock.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-with-flipclock.apk), the mobile app
 - **Without it:** nothing is published, and the APK is signed with a test key that can change.
 
 In both cases the APK is also on the page of the build for 30 days: open the run under **Actions > Galaxy Watch test build** and download `kelowna-prayer-times-watch` at the bottom. For this you need to be signed in to GitHub, and the download is a ZIP file with the APK in it.

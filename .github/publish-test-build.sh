@@ -2,11 +2,11 @@
 # Puts the APK of one app on the public release "test-builds", and leaves the other app's file alone.
 # Both apps can do this at the same time: each changes only its own file, whose label says the build and commit.
 # The text is made from both labels, and made again if they changed meanwhile.
-# Usage: GH_TOKEN=... publish-test-build.sh kelowna-prayer-times-test.apk
+# Usage: GH_TOKEN=... publish-test-build.sh kelowna-prayer-times-with-flipclock.apk
 set -euo pipefail
 
 TAG=test-builds
-MOBILE=kelowna-prayer-times-test.apk
+MOBILE=kelowna-prayer-times-with-flipclock.apk
 WATCH=kelowna-prayer-times-watch.apk
 RELEASES="repos/$GITHUB_REPOSITORY/releases"
 REPO_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"

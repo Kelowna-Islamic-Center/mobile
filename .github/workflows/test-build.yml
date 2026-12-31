@@ -101,21 +101,21 @@ jobs:
         run: |
           flutter pub get
           flutter build apk --release --target-platform android-arm,android-arm64 --build-number "$((1000 + GITHUB_RUN_NUMBER))" 2>&1 | tee build.log
-          mv build/app/outputs/flutter-apk/app-release.apk kelowna-prayer-times-test.apk
+          mv build/app/outputs/flutter-apk/app-release.apk kelowna-prayer-times-with-flipclock.apk
       # After the build, because Flutter creates gradlew
       - name: Test the native alarms
         shell: bash
         working-directory: android
         run: ./gradlew :athan_alarm:testReleaseUnitTest 2>&1 | tee -a ../build.log
       - name: Check signature
-        run: '"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs kelowna-prayer-times-test.apk'
+        run: '"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs kelowna-prayer-times-with-flipclock.apk'
       - name: Show errors
         if: failure()
         run: bash .github/show-errors.sh build.log
       - uses: actions/upload-artifact@v7
         with:
-          name: kelowna-prayer-times-test
-          path: kelowna-prayer-times-test.apk
+          name: kelowna-prayer-times-with-flipclock
+          path: kelowna-prayer-times-with-flipclock.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -136,8 +136,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
-          name: kelowna-prayer-times-test
+          name: kelowna-prayer-times-with-flipclock
       - name: Publish on the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/publish-test-build.sh kelowna-prayer-times-test.apk
+        run: bash .github/publish-test-build.sh kelowna-prayer-times-with-flipclock.apk
