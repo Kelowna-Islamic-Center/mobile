@@ -76,9 +76,13 @@ There are two parts. They began as two branches:
 - A black background, the default picture or an own picture
 - The moon phase and the Hijri date. The date changes at Maghrib and can be corrected by a day, in the settings under *General*. The correction also moves Ramadan for the iftar countdown.
 - Options for the time format, seconds, date and iqamah times
-- Dims at night, if you choose it: at *Fixed hours* or from *Isha to Fajr*. A slider sets how dark. A tap makes it bright for 30 seconds, and it's bright while an athan or reminder plays. This never makes the screen brighter than you set it on the device.
+- Dims at night. It's off until you choose one of these:
+  - *Fixed hours*: from 10 PM to 6 AM, or your own times
+  - *Isha to Fajr*: starts 30 minutes after Isha, or 0 to 120 minutes
+- A slider sets how dark. The first tap in the dark only makes the screen bright, for 30 seconds. It's also bright while an athan or reminder plays.
+- Dimming never makes the screen brighter than the brightness set on the device. With adaptive brightness on, some devices could be darker without it.
 
-Most of it can be changed with a tap on the wall clock itself. The same options are in the settings under *Wall clock (landscape)*.
+Most of it can be changed with a tap on the wall clock itself. The same options are in the settings under *Wall clock (landscape)*. The hours for dimming are only there, under *Night*.
 
 | Tap on | What it does |
 | --- | --- |
