@@ -2,6 +2,7 @@ import "dart:async";
 
 import "package:firebase_messaging/firebase_messaging.dart";
 import "package:flutter/foundation.dart";
+import "package:flutter/gestures.dart";
 import "package:intl/date_symbol_data_local.dart";
 import "package:flutter/material.dart";
 import "package:shared_preferences/shared_preferences.dart";
@@ -11,8 +12,11 @@ import "package:kelowna_islamic_center/sections/announcements/announcements_view
 import "package:kelowna_islamic_center/sections/prayer/prayer_view.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_view.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_panel.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_prayer_times.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_view.dart";
+import "package:kelowna_islamic_center/services/kelowna_timezone.dart";
+import "package:kelowna_islamic_center/services/screen_dimmer.dart";
 import "package:kelowna_islamic_center/services/wall_display_service.dart";
 
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
@@ -166,8 +170,16 @@ class WallClockScreen extends StatefulWidget {
   final ValueChanged<int> onTabSelected;
   // After a change was saved
   final VoidCallback onSettingsChanged;
+  // Replaced in tests
+  final DateTime Function() now;
 
-  const WallClockScreen({super.key, required this.settings, required this.onTabSelected, required this.onSettingsChanged});
+  const WallClockScreen({
+    super.key,
+    required this.settings,
+    required this.onTabSelected,
+    required this.onSettingsChanged,
+    this.now = KelownaTimezone.now,
+  });
 
   @override
   State<WallClockScreen> createState() => _WallClockScreenState();
@@ -185,10 +197,22 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
   bool isFullScreen = false;
   bool isScreenKeptOn = false;
 
+  Map<String, PrayerMinutes> prayerTimes = const {};
+  // Runs after a touch, the screen is bright until it ends
+  Timer? brightTimer;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Every touch, also of the stop button on top of this page
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointerEvent);
+  }
+
+  void _onPointerEvent(PointerEvent event) {
+    if (event is PointerDownEvent) {
+      _stayBright();
+    }
   }
 
   @override
@@ -196,6 +220,12 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
     super.didChangeDependencies();
     // Called again when another page opens on top or closes
     isCurrentRoute = ModalRoute.isCurrentOf(context) ?? true;
+    _updateDisplay();
+  }
+
+  @override
+  void didUpdateWidget(WallClockScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
     _updateDisplay();
   }
 
@@ -211,8 +241,10 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointerEvent);
     menuTimer?.cancel();
     panelTimer?.cancel();
+    brightTimer?.cancel();
     isCurrentRoute = false;
     _updateDisplay();
     super.dispose();
@@ -234,6 +266,17 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
       isScreenKeptOn = !isScreenKeptOn;
       WallDisplayService.setKeepScreenOn(isScreenKeptOn);
     }
+
+    bool isDim = isScreenKeptOn && !isMenuVisible && panel == null && brightTimer?.isActive != true &&
+        widget.settings.night.isNight(widget.now(), isha: prayerTimes["isha"]?.athan, fajr: prayerTimes["fajr"]?.athan);
+    ScreenDimmer.setNight(isDim ? widget.settings.nightDarkness : 0);
+  }
+
+  // After each touch, so that the night doesn't start under the user's finger either
+  void _stayBright() {
+    brightTimer?.cancel();
+    brightTimer = Timer(const Duration(seconds: 30), _updateDisplay);
+    _updateDisplay();
   }
 
   void _setMenuVisible(bool isVisible) {
@@ -241,6 +284,7 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
     // Already has its size while it's hidden
     menuHeight = menuKey.currentContext?.size?.height ?? 0;
     setState(() => isMenuVisible = isVisible);
+    _updateDisplay();
 
     // With a screen reader it takes longer to reach the menu, so it stays until it's closed
     if (isVisible && !MediaQuery.accessibleNavigationOf(context)) {
@@ -255,6 +299,7 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
       _setMenuVisible(false);
     }
     setState(() => panel = type);
+    _updateDisplay();
 
     if (type != null && !MediaQuery.accessibleNavigationOf(context)) {
       panelTimer = Timer(const Duration(seconds: 20), () => _setPanel(null));
@@ -289,7 +334,10 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
           _WallClockPanelType.sky => l10n.wallClockSky,
           _WallClockPanelType.pause => l10n.pauseAlerts,
         },
-        onClose: () => _setPanel(null),
+        onClose: () {
+          _stayBright();
+          _setPanel(null);
+        },
         child: switch (type) {
           _WallClockPanelType.clock => WallClockClockChoices(settings: widget.settings, onChanged: _changeSetting),
           _WallClockPanelType.nextPrayer => Padding(
@@ -310,7 +358,11 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
         },
       );
 
-  void _toggleMenu() => _setMenuVisible(!isMenuVisible);
+  void _toggleMenu() {
+    // For a screen reader, which doesn't touch the screen itself
+    _stayBright();
+    _setMenuVisible(!isMenuVisible);
+  }
 
   Widget _buildMenu(AppLocalizations l10n) {
     // The tabs, and the pause
@@ -378,6 +430,11 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
             child: WallClockView(
               settings: widget.settings,
               menuHeight: isMenuVisible ? menuHeight : 0,
+              now: widget.now,
+              onTimesChanged: (times) {
+                prayerTimes = times;
+                _updateDisplay();
+              },
               // The alert icons come and go with the menu, using one keeps both a little longer
               onAlertChanged: isMenuVisible ? () => _setMenuVisible(true) : null,
               onClockTap: () => _setPanel(_WallClockPanelType.clock),
@@ -406,6 +463,11 @@ class _WallClockScreenState extends State<WallClockScreen> with WidgetsBindingOb
           ),
         ),
         if (panel != null) _buildPanel(l10n, panel!),
+        // The first touch in the dark only brightens. A screen reader still reaches everything below.
+        ListenableBuilder(
+          listenable: ScreenDimmer.darkness,
+          builder: (context, _) => IgnorePointer(ignoring: !ScreenDimmer.isNight, child: const AbsorbPointer(child: SizedBox.expand())),
+        ),
       ]),
     );
   }

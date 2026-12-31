@@ -643,7 +643,7 @@ void main() {
           for (String title in [
             "Screen background", "Clock size", "Time format", "Prayer times position", "Next prayer color",
             "Prayer times text color", "Moon and Hijri date position", "Moon and Hijri date size",
-            "Clock text color", "Clock background color",
+            "Clock text color", "Clock background color", "Dim at night",
           ])
             tester.widget<ListTile>(find.widgetWithText(ListTile, title)).enabled,
           for (Element tile in find.byType(TransparencyTile).evaluate()) (tile.widget as TransparencyTile).enabled,
@@ -765,7 +765,7 @@ void main() {
                   child: WallClockSettingsRows(settings: WallClockSettings.defaults, onChoosePicture: () {}, onChanged: (key, value) {}),
                 ),
               ));
-          expect(find.byType(DropdownButton<String>), findsNWidgets(11));
+          expect(find.byType(DropdownButton<String>), findsNWidgets(12));
           expect(tester.takeException(), isNull, reason: "$locale $textScale");
         }
       }

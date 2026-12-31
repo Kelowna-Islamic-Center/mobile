@@ -76,12 +76,13 @@ There are two parts. They began as two branches:
 - A black background, the default picture or an own picture
 - The moon phase and the Hijri date. The date changes at Maghrib and can be corrected by a day, in the settings under *General*. The correction also moves Ramadan for the iftar countdown.
 - Options for the time format, seconds, date and iqamah times
+- Dims at night, if you choose it: at *Fixed hours* or from *Isha to Fajr*. A slider sets how dark. A tap makes it bright for 30 seconds, and it's bright while an athan or reminder plays. This never makes the screen brighter than you set it on the device.
 
 Most of it can be changed with a tap on the wall clock itself. The same options are in the settings under *Wall clock (landscape)*.
 
 | Tap on | What it does |
 | --- | --- |
-| The clock | Shows the choices for it: size, text color, background color and its transparency, seconds and date on or off |
+| The clock | Shows the choices for it: size, text color, background color and its transparency, seconds and date on or off, dimming at night |
 | *Athan* above the prayer times | Shows the choices for the prayer times: left or right of the clock, text color, transparency, iqamah times, moon and Hijri date on or off |
 | The next prayer | Shows the colors for it |
 | The moon or the Hijri date | Shows the choices for them: above or below the prayer times, size up to extra large, on or off |
@@ -98,7 +99,8 @@ The other screens support landscape as well.
 - `lib/services/athan_alarm_service.dart` – Connection to the native alarms
 - `packages/athan_alarm/` – Native Android alarms and sound playback, also after a restart
 - `lib/services/kelowna_timezone.dart` – Kelowna's time. It stays at UTC-7 all year since March 2026, which older time zone data doesn't know.
-- `lib/sections/wall_clock/` – The wall clock
+- `lib/sections/wall_clock/` – The wall clock. `night_schedule.dart` decides when it is night.
+- `lib/services/screen_dimmer.dart` – How dark the screen is at night
 - `lib/sections/prayer/times_warning.dart` and `iftar_countdown.dart` – When the warning and the iftar countdown show
 
 #### Test build

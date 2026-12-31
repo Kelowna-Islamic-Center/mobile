@@ -9,6 +9,7 @@ import "package:shared_preferences/shared_preferences.dart";
 import "package:workmanager/workmanager.dart";
 
 import "package:kelowna_islamic_center/sections/alert_stop_button.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/night_dimming.dart";
 import "package:kelowna_islamic_center/sections/home_screen_view.dart";
 import "package:kelowna_islamic_center/theme/theme.dart";
 import "package:kelowna_islamic_center/services/cloud_messaging_service.dart";
@@ -131,7 +132,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
       darkTheme: AppTheme.dark,
       themeMode: Provider.of<ThemeModeProvider>(context).themeMode,
 
-      builder: (context, child) => AlertStopButton(child: child!),
+      builder: (context, child) => AlertStopButton(child: DimmingLayer(child: child!)),
       home: widget.isIntroComplete ? const HomeScreenView() : const IntroView(),
     );
   }

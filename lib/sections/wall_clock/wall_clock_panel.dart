@@ -1,6 +1,8 @@
 import "package:flutter/material.dart";
 
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/night_dimming.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/night_schedule.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
 
 // A small window on top of the wall clock. Not a dialog, because the phone's bars would come back behind it.
@@ -102,25 +104,31 @@ class WallClockColorChoices<T extends Enum> extends StatelessWidget {
 
 LinearGradient getPlainGradient(Color color) => LinearGradient(colors: [color, color]);
 
-// Row to set a transparency in percent, also for the settings page
+// Row to set a transparency or the like in percent, also for the settings page
 class TransparencyTile extends StatefulWidget {
   static const int _step = 5;
 
   final Widget? leading;
   final String title;
   final int value;
+  final int min;
   final int max;
   final bool enabled;
+  final VoidCallback? onChangeStart;
   final ValueChanged<int> onChanged;
+  final VoidCallback? onChangeEnd;
 
   const TransparencyTile({
     super.key,
     this.leading,
     required this.title,
     required this.value,
+    this.min = 0,
     required this.max,
     this.enabled = true,
+    this.onChangeStart,
     required this.onChanged,
+    this.onChangeEnd,
   });
 
   @override
@@ -146,8 +154,9 @@ class _TransparencyTileState extends State<TransparencyTile> {
             label: widget.title,
             child: Slider(
                 value: value.toDouble(),
+                min: widget.min.toDouble(),
                 max: widget.max.toDouble(),
-                divisions: widget.max ~/ TransparencyTile._step,
+                divisions: (widget.max - widget.min) ~/ TransparencyTile._step,
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
                 semanticFormatterCallback: (value) => "${value.round()}%",
                 onChanged: widget.enabled
@@ -156,7 +165,11 @@ class _TransparencyTileState extends State<TransparencyTile> {
                         widget.onChanged(newValue.round());
                       }
                     : null,
-                onChangeEnd: (value) => setState(() => dragged = null))));
+                onChangeStart: (value) => widget.onChangeStart?.call(),
+                onChangeEnd: (value) {
+                  setState(() => dragged = null);
+                  widget.onChangeEnd?.call();
+                })));
   }
 }
 
@@ -225,6 +238,18 @@ class WallClockClockChoices extends _WallClockChoices {
           onChanged: (value) => onChanged(WallClockSettings.cardTransparencyKey, value)),
       _buildSwitch(l10n.wallClockShowSeconds, WallClockSettings.showSecondsKey, settings.showSeconds),
       _buildSwitch(l10n.wallClockShowDate, WallClockSettings.showDateKey, settings.showDate),
+      _buildChoice(l10n.wallClockNight, WallClockSettings.nightModeKey,
+          selected: settings.night.mode,
+          options: {
+            NightMode.off: l10n.wallClockNightOff,
+            NightMode.hours: l10n.wallClockNightHours,
+            NightMode.prayers: l10n.wallClockNightPrayers,
+          }),
+      if (settings.night.mode != NightMode.off)
+        NightDarknessTile(
+            title: l10n.wallClockNightDarkness,
+            value: settings.nightDarkness,
+            onChanged: (value) => onChanged(WallClockSettings.nightDarknessKey, value)),
     ]);
   }
 }

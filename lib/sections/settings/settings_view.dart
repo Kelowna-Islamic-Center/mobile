@@ -20,11 +20,14 @@ import "package:kelowna_islamic_center/locales/locale_provider.dart";
 import "package:kelowna_islamic_center/sections/settings/alert_prayers_tile.dart";
 import "package:kelowna_islamic_center/sections/settings/alert_sound_tile.dart";
 import "package:kelowna_islamic_center/sections/settings/settings_controller.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/night_dimming.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/night_schedule.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_panel.dart";
 import "package:kelowna_islamic_center/sections/wall_clock/wall_clock_settings.dart";
 import "package:kelowna_islamic_center/config.dart";
 import "package:kelowna_islamic_center/services/athan_alarm_service.dart";
 import "package:kelowna_islamic_center/services/prayer_alert_scheduler_service.dart";
+import "package:kelowna_islamic_center/services/screen_dimmer.dart";
 
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
 
@@ -784,6 +787,7 @@ class WallClockSettingsRows extends StatelessWidget {
     required String settingKey,
     required IconData icon,
     required String title,
+    String? subtitle,
     required Map<String, String> options,
     String? selected,
     bool enabled = true,
@@ -793,6 +797,7 @@ class WallClockSettingsRows extends StatelessWidget {
     return SettingsDropdownTile<String>(
         icon: icon,
         title: title,
+        subtitle: subtitle,
         enabled: enabled,
         selected: options.containsKey(selected) ? selected! : WallClockSettings.defaults[settingKey],
         options: options,
@@ -1021,6 +1026,68 @@ class WallClockSettingsRows extends StatelessWidget {
               : null,
           secondary: const Icon(Icons.event_rounded),
           title: Text(l10n.wallClockShowHijriDate)),
+
+      _buildHeading(l10n.wallClockNightHeading),
+      ..._buildNightRows(context, l10n, enabled: isWallClock),
     ]);
+  }
+
+  // Only those for the chosen kind of night
+  List<Widget> _buildNightRows(BuildContext context, AppLocalizations l10n, {required bool enabled}) {
+    NightMode mode = NightMode.values.asNameMap()[settings[WallClockSettings.nightModeKey]] ?? NightMode.off;
+    NumberFormat format = NumberFormat("###", l10n.localeName == "ar" ? "ar_EG" : l10n.localeName);
+    int valueOf(String key) => settings[key] ?? WallClockSettings.defaults[key];
+
+    return [
+      _buildDropdownTile(
+        settingKey: WallClockSettings.nightModeKey,
+        icon: Icons.brightness_4_rounded,
+        title: l10n.wallClockNight,
+        subtitle: mode == NightMode.off ? null : l10n.wallClockNightDescription,
+        enabled: enabled,
+        options: {
+          NightMode.off.name: l10n.wallClockNightOff,
+          NightMode.hours.name: l10n.wallClockNightHours,
+          NightMode.prayers.name: l10n.wallClockNightPrayers,
+        },
+      ),
+      if (mode == NightMode.hours) ...[
+        _buildTimeTile(context, l10n.wallClockNightStart, WallClockSettings.nightStartKey, valueOf(WallClockSettings.nightStartKey), enabled),
+        _buildTimeTile(context, l10n.wallClockNightEnd, WallClockSettings.nightEndKey, valueOf(WallClockSettings.nightEndKey), enabled),
+      ],
+      if (mode == NightMode.prayers)
+        SettingsDropdownTile<int>(
+            title: l10n.wallClockNightIshaDelay,
+            enabled: enabled,
+            selected: valueOf(WallClockSettings.nightIshaDelayKey),
+            options: {
+              for (int value in <int>{0, 10, 15, 20, 30, 45, 60, 90, 120, valueOf(WallClockSettings.nightIshaDelayKey)})
+                value: l10n.minutes(format.format(value)),
+            },
+            onChanged: (value) => onChanged(WallClockSettings.nightIshaDelayKey, value)),
+      if (mode != NightMode.off)
+        NightDarknessTile(
+            leading: const Icon(Icons.opacity_rounded),
+            title: l10n.wallClockNightDarkness,
+            enabled: enabled,
+            value: valueOf(WallClockSettings.nightDarknessKey).clamp(ScreenDimmer.minDarkness, ScreenDimmer.maxDarkness),
+            onChanged: (value) => onChanged(WallClockSettings.nightDarknessKey, value)),
+    ];
+  }
+
+  Widget _buildTimeTile(BuildContext context, String title, String settingKey, int minutes, bool enabled) {
+    TimeOfDay time = TimeOfDay(hour: minutes ~/ 60 % 24, minute: minutes % 60);
+
+    return ListTile(
+        enabled: enabled,
+        leading: const SizedBox(),
+        title: Text(title),
+        trailing: Text(time.format(context), style: const TextStyle(fontSize: 16)),
+        onTap: () async {
+          TimeOfDay? chosen = await showTimePicker(context: context, initialTime: time, helpText: title);
+          if (chosen != null) {
+            onChanged(settingKey, chosen.hour * 60 + chosen.minute);
+          }
+        });
   }
 }

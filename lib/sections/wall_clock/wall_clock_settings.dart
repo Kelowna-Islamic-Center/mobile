@@ -4,6 +4,8 @@ import "package:flutter/painting.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
 import "package:kelowna_islamic_center/sections/prayer/iftar_countdown.dart";
+import "package:kelowna_islamic_center/sections/wall_clock/night_schedule.dart";
+import "package:kelowna_islamic_center/services/screen_dimmer.dart";
 
 // "image" is the picture that comes with the app, "custom" the user's own
 enum WallClockBackground { black, image, custom }
@@ -145,6 +147,12 @@ class WallClockSettings {
   static const String clockTextColorKey = "wallClockClockTextColor";
   static const String cardColorKey = "wallClockCardColor";
   static const String cardTransparencyKey = "wallClockCardTransparency";
+  static const String nightModeKey = "wallClockNightMode";
+  // Minutes since midnight
+  static const String nightStartKey = "wallClockNightStart";
+  static const String nightEndKey = "wallClockNightEnd";
+  static const String nightIshaDelayKey = "wallClockNightIshaDelay";
+  static const String nightDarknessKey = "wallClockNightDarkness";
 
   // In percent. The prayer times can't disappear.
   static const int maxTimesTransparency = 80;
@@ -177,6 +185,11 @@ class WallClockSettings {
     cardColorKey: "gray",
     // Depends on the background until the user chooses one
     cardTransparencyKey: -1,
+    nightModeKey: "off",
+    nightStartKey: 22 * 60,
+    nightEndKey: 6 * 60,
+    nightIshaDelayKey: 30,
+    nightDarknessKey: 50,
   };
 
   final bool isEnabled;
@@ -204,6 +217,9 @@ class WallClockSettings {
   final WallClockTextColor clockTextColor;
   final WallClockCardColor cardColor;
   final int savedCardTransparency;
+  final NightSchedule night;
+  // In percent, see [ScreenDimmer]
+  final int nightDarkness;
 
   const WallClockSettings({
     this.isEnabled = false,
@@ -227,6 +243,8 @@ class WallClockSettings {
     this.clockTextColor = WallClockTextColor.gray,
     this.cardColor = WallClockCardColor.gray,
     this.savedCardTransparency = -1,
+    this.night = const NightSchedule(),
+    this.nightDarkness = 50,
   });
 
   int get cardTransparency => resolveCardTransparency(savedCardTransparency, background);
@@ -257,5 +275,13 @@ class WallClockSettings {
         clockTextColor: WallClockTextColor.values.asNameMap()[prefs.getString(clockTextColorKey)] ?? WallClockTextColor.gray,
         cardColor: WallClockCardColor.values.asNameMap()[prefs.getString(cardColorKey)] ?? WallClockCardColor.gray,
         savedCardTransparency: prefs.getInt(cardTransparencyKey) ?? -1,
+        night: NightSchedule(
+          mode: NightMode.values.asNameMap()[prefs.getString(nightModeKey)] ?? NightMode.off,
+          start: prefs.getInt(nightStartKey) ?? defaults[nightStartKey],
+          end: prefs.getInt(nightEndKey) ?? defaults[nightEndKey],
+          ishaDelay: prefs.getInt(nightIshaDelayKey) ?? defaults[nightIshaDelayKey],
+        ),
+        nightDarkness:
+            (prefs.getInt(nightDarknessKey) ?? defaults[nightDarknessKey] as int).clamp(ScreenDimmer.minDarkness, ScreenDimmer.maxDarkness),
       );
 }

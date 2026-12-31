@@ -2,6 +2,7 @@ package com.kelownamasjid.kelowna_islamic_center;
 
 import android.content.Intent;
 import android.os.Build;
+import android.provider.Settings;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -49,6 +50,10 @@ public class MainActivity extends FlutterActivity {
 						setDrawIntoCutout(enabled);
 						result.success(null);
 						break;
+					case "setBrightness":
+						setBrightness(call.argument("level"));
+						result.success(null);
+						break;
 					case "pickBackground":
 						customFilePicker.pickBackground(result);
 						break;
@@ -64,6 +69,20 @@ public class MainActivity extends FlutterActivity {
 		} else {
 			getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 		}
+	}
+
+	// Of this window only, null for the brightness of the device. Dimming must not make a screen brighter that is already darker.
+	private void setBrightness(Double level) {
+		WindowManager.LayoutParams attributes = getWindow().getAttributes();
+		if (level == null) {
+			attributes.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+		} else {
+			// The user's own, from 0 to 255. Reading it needs no permission.
+			float current = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 255) / 255f;
+			// Never 0, some devices switch the display off then
+			attributes.screenBrightness = Math.max(1 / 255f, Math.min(level.floatValue(), current));
+		}
+		getWindow().setAttributes(attributes);
 	}
 
 	// In addition to Flutter's own full screen mode, which is documented to not work for apps that target Android 15 or newer.

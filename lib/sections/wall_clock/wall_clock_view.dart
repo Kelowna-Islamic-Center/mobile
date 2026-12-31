@@ -24,6 +24,8 @@ class WallClockView extends StatefulWidget {
   final double menuHeight;
   // Shows the alert icons of each prayer, if set. Called after a change.
   final VoidCallback? onAlertChanged;
+  // Each minute, and after the prayer times were loaded
+  final ValueChanged<Map<String, PrayerMinutes>>? onTimesChanged;
   // Taps on the parts of the clock, all others go on to the screen behind
   final VoidCallback? onClockTap;
   final VoidCallback? onTitleTap;
@@ -39,6 +41,7 @@ class WallClockView extends StatefulWidget {
     required this.settings,
     this.menuHeight = 0,
     this.onAlertChanged,
+    this.onTimesChanged,
     this.onClockTap,
     this.onTitleTap,
     this.onNextPrayerTap,
@@ -130,6 +133,7 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
 
     if (now.minute != last.minute || now.hour != last.hour || _dayOf(now) != _dayOf(last)) {
       setState(() => _isFlipAllowed = isFlipAllowed);
+      widget.onTimesChanged?.call(_prayerTimes);
       _refreshPrayerTimes();
     }
   }
@@ -176,6 +180,7 @@ class _WallClockViewState extends State<WallClockView> with WidgetsBindingObserv
       // The last good times stay, but may be those of an earlier day by now
       _warning = TimesWarning.check(_result, widget.now());
     });
+    widget.onTimesChanged?.call(_prayerTimes);
   }
 
   // Moves the picture by a step each minute, through all places of a 5 by 5 grid, against burn-in

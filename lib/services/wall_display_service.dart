@@ -23,6 +23,11 @@ class WallDisplayService {
     unawaited(_logErrors("keep screen on", _channel.invokeMethod<void>("setKeepScreenOn", {"enabled": isOn})));
   }
 
+  // Of the app's window only, from 0 to 1. Null goes back to the brightness of the device, which this never exceeds.
+  static void setBrightness(double? level) {
+    unawaited(_logErrors("brightness", _channel.invokeMethod<void>("setBrightness", {"level": level})));
+  }
+
   // Opens the system file picker and copies the chosen picture into the app's private storage. Returns its path, or null if the
   // user cancelled. Throws a PlatformException with the same codes as AthanAlarmService.pickCustomAudio if it can't be used.
   static Future<String?> pickBackground() async =>
