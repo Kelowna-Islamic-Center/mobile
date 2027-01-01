@@ -1,0 +1,19 @@
+name: athan_alarm
+description: Native Android athan alarms and playback for the Kelowna Islamic Center app.
+version: 1.0.0
+publish_to: "none"
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+# Only registers the native side. The Dart side is lib/services/athan_alarm_service.dart in the app.
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.kelownamasjid.athan_alarm
+        pluginClass: AthanAlarmPlugin

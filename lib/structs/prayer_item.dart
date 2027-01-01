@@ -1,7 +1,7 @@
-import "dart:io";
+import "dart:ui";
 
-import "package:flutter/material.dart";
 import "package:kelowna_islamic_center/l10n/app_localizations.dart";
+import "package:shared_preferences/shared_preferences.dart";
 
 class PrayerItem {
   final String startTime;
@@ -12,6 +12,7 @@ class PrayerItem {
   PrayerItem({required this.id, required this.startTime, required this.iqamahTime, this.name});
 
   static Future<List<PrayerItem>> listFromFetchedJson(List<dynamic> json) async {
+    AppLocalizations appLocalizations = await _loadLocalizations();
     List<PrayerItem> parsedList = [];
 
     for (int i = 0; i < json.length; i++) {
@@ -19,7 +20,7 @@ class PrayerItem {
 
       parsedList.add(PrayerItem(
           id: item["id"],
-          name: await _getLocalizedName(item["id"]),
+          name: _getLocalizedName(appLocalizations, item["id"]),
           startTime: item["start"],
           iqamahTime: item["iqamah"]));
     }
@@ -36,10 +37,15 @@ class PrayerItem {
     return jsonList;
   }
 
-  static Future<String> _getLocalizedName(String id) async {
-    var appLocalizations = await AppLocalizations.delegate
-      .load(Locale(Platform.localeName.substring(0, 2)));
+  // The language chosen in the app or that of the phone, English if it's not supported
+  static Future<AppLocalizations> _loadLocalizations() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    Locale locale = Locale(prefs.getString("locale") ?? PlatformDispatcher.instance.locale.languageCode);
+    return AppLocalizations.delegate.load(
+        AppLocalizations.delegate.isSupported(locale) ? locale : const Locale("en"));
+  }
 
+  static String _getLocalizedName(AppLocalizations appLocalizations, String id) {
     switch (id.toLowerCase()) {
       case "fajr":
         return appLocalizations.fajr;

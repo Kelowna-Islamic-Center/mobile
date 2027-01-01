@@ -1,0 +1,26 @@
+// Only for the test build on GitHub (see workflows/test-build.yml), the project's own settings stay as they are.
+// Uses the Android tools already installed on GitHub's machine, because downloading others means accepting their licences.
+
+def installed = { String folder ->
+    (new File(System.getenv('ANDROID_HOME'), folder).list() ?: []).findAll { it ==~ /\d+(\.\d+)+/ }
+        .sort { it.tokenize('.')*.toInteger().inject(0L) { sum, part -> sum * 100000000L + part } }
+}
+// 28 or newer, for 16 KB page support
+def ndk = installed('ndk').find { it.tokenize('.')[0].toInteger() >= 28 }
+def cmake = installed('cmake').find { it.startsWith('3.') }
+println "Test build uses NDK $ndk and CMake $cmake"
+
+gradle.beforeProject { project ->
+    // Runs before the Android plugin reads these settings
+    project.afterEvaluate {
+        def android = project.extensions.findByName('android')
+        if (android == null) return
+        if (ndk != null) android.ndkVersion = ndk
+        if (cmake != null && android.externalNativeBuild.cmake.path != null) android.externalNativeBuild.cmake.version = cmake
+        // disable_battery_optimization asks for Android 31, which isn't installed
+        def sdk = android.compileSdkVersion?.replace('android-', '')
+        if (sdk?.isInteger() && sdk.toInteger() < 34) android.compileSdkVersion(36)
+    }
+    // There is no Crashlytics project to upload to
+    project.tasks.configureEach { task -> if (task.name.startsWith('uploadCrashlytics')) task.enabled = false }
+}

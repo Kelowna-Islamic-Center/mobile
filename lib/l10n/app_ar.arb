@@ -42,7 +42,18 @@
     "prayerTimesFor": "مواقيت الصلاة لل",
     "today": "يوم",
     "tomorrow": "غد",
-    "timesOutdatedWarning": "هذه الأوقات قديمة منذ {_} أيام. اتصل بالإنترنت للحصول على أحدث الأوقات.",
+    "timesOfOtherDay": "مواقيت {date}. اتصل بالإنترنت.",
+    "timesMissing": "لا توجد مواقيت. اتصل بالإنترنت.",
+    "timesOfOtherMethod": "مواقيت بطريقة حساب أخرى. اتصل بالإنترنت.",
+    "timesOfUnknownDay": "قد تكون هذه المواقيت قديمة. اتصل بالإنترنت.",
+    "iftarCountdown": "العد التنازلي للإفطار",
+    "iftarCountdownDescription": "يعرض الوقت المتبقي حتى المغرب",
+    "iftarCountdownOff": "إيقاف",
+    "iftarCountdownRamadan": "في رمضان فقط",
+    "iftarCountdownAlways": "دائمًا",
+    "iftarIn": "الإفطار بعد {time}",
+    "countdownHours": "{hours} س {minutes} د",
+    "countdownMinutes": "{minutes} د",
     "colorTheme": "لون التطبيق",
     "defaultTheme": "تقصير",
     "lightTheme": "أبيض",
@@ -50,10 +61,9 @@
     "calculationMethod": "طريقة حساب الاذان",
     "hanafi": "حنفي",
     "hanbaliShafiMaliki": "الحنبلي، الشافعي، المالكي",
-    "notifications": "إشعارات",
     "notificationsDisabledWarning": "تم تعطيل الإشعارات. قم بتفعيل الإشعارات في الإعدادات لتلقي الإشعارات.",
     "kelownaTimezoneWarning": "قد تكون أوقات الصلاة والإشعارات غير صحيحة لأن المنطقة الزمنية في جهازك ليست مضبوطة على توقيت كيلونا (America/Vancouver).",
-    "exactAlarmPermissionRequired": "لتفعيل تنبيهات الأذان، اسمح بالتنبيهات الدقيقة من إعدادات التطبيق.",
+    "exactAlarmPermissionRequired": "لتفعيل تنبيهات الأذان والتذكير قبله، اسمح بالتنبيهات الدقيقة من إعدادات التطبيق.",
     "openSettings": "فتح الإعدادات",
     "timesToShowOnAppLaunch": "أوقات الصلاة المفضلة التي تظهر عند فتح التطبيق",
     "athan": "الأذان",
@@ -94,6 +104,90 @@
             }
         }
     },
+    "preAthanReminder": "تذكير قبل الأذان",
+    "preAthanReminderNotificationDescription": "{minutes, plural, =1{تبقّت دقيقة واحدة} =2{تبقّت دقيقتان} few{تبقّت {minutes} دقائق} other{تبقّت {minutes} دقيقة}} على أذان {prayer}.",
+    "@preAthanReminderNotificationDescription": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            },
+            "minutes": {
+                "type": "int"
+            }
+        }
+    },
+    "preAthanReminderDescription": "عرض إشعار قبل دقائق من كل أذان.",
+    "alertPrayers": "الصلوات",
+    "alertVolume": "مستوى الصوت",
+    "alarmVolume": "صوت المنبّه",
+    "notificationVolume": "صوت الإشعارات",
+    "alarmVolumeDescription": "يستخدم مستوى صوت المنبّه في الجهاز، ويعمل حتى عند كتم صوت الجهاز.",
+    "notificationVolumeDescription": "يستخدم مستوى صوت الإشعارات في الجهاز، ولا يُسمع عند كتم الصوت أو تفعيل وضع عدم الإزعاج.",
+    "prayerAthanOn": "{prayer}: الأذان مفعّل",
+    "@prayerAthanOn": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            }
+        }
+    },
+    "prayerAthanOff": "{prayer}: الأذان متوقف",
+    "@prayerAthanOff": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            }
+        }
+    },
+    "prayerReminderOn": "{prayer}: التذكير مفعّل",
+    "@prayerReminderOn": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            }
+        }
+    },
+    "prayerReminderOff": "{prayer}: التذكير متوقف",
+    "@prayerReminderOff": {
+        "placeholders": {
+            "prayer": {
+                "type": "String"
+            }
+        }
+    },
+    "stopSound": "إيقاف",
+    "preAthanReminderMinutes": "الوقت قبل الأذان",
+    "preAthanReminderSound": "صوت التذكير",
+    "preAthanReminderPreviewTitle": "معاينة التذكير قبل الأذان",
+    "preAthanReminderPreviewDescription": "شاهد نموذجًا للتذكير واستمع إليه.",
+    "phoneNotificationSound": "صوت إشعارات الهاتف",
+    "chooseSoundFile": "اختر ملفًا…",
+    "customSound": "ملفي الصوتي",
+    "addingSoundFile": "جارٍ إضافة الملف…",
+    "soundFileUnsupported": "لا يمكن تشغيل هذا الملف. اختر ملف MP3 أو ملفًا صوتيًا آخر.",
+    "soundFileTooLarge": "هذا الملف كبير جدًا. اختر ملفًا لا يتجاوز حجمه 50 ميغابايت.",
+    "soundFileCopyFailed": "تعذّرت إضافة هذا الملف. حاول مرة أخرى.",
+
+    "sameForAll": "نفسه للجميع",
+    "differentForEachPrayer": "مختلف لكل صلاة",
+
+    "jumuahReminder": "تذكير الجمعة",
+    "jumuahReminderNotificationDescription": "{minutes, plural, =1{تبقّت دقيقة واحدة} =2{تبقّت دقيقتان} few{تبقّت {minutes} دقائق} other{تبقّت {minutes} دقيقة}} على صلاة {prayer}.",
+    "@jumuahReminderNotificationDescription": {"placeholders": {"prayer": {"type": "String"}, "minutes": {"type": "int"}}},
+    "jumuahReminderNote": "يوم الجمعة يحلّ تذكير الجمعة محل التذكير قبل الظهر.",
+
+    "pauseAlerts": "إيقاف التنبيهات مؤقتًا",
+    "pauseAlertsDescription": "يوقف الأذان وجميع التذكيرات مؤقتًا، ثم تعود تلقائيًا.",
+    "pauseOneHour": "ساعة واحدة",
+    "pauseUntilTomorrow": "حتى الغد",
+    "pauseThreeDays": "3 أيام",
+    "pauseOneWeek": "أسبوع",
+    "resumeAlerts": "استئناف الآن",
+    "alertsPausedUntil": "التنبيهات متوقفة حتى {time}",
+    "@alertsPausedUntil": {"placeholders": {"time": {"type": "String"}}},
+    "alertsPausedUntilDay": "التنبيهات متوقفة حتى {day}، {time}",
+    "@alertsPausedUntilDay": {"placeholders": {"day": {"type": "String"}, "time": {"type": "String"}}},
+    "alertsPausedUntilMidnight": "التنبيهات متوقفة حتى منتصف الليل",
 
     "minutes": "دقائق {minutes}",
     "iqamaahReminder": "تذكير الإقامة",
@@ -168,5 +262,81 @@
     "maghrib": "المغرب",
     "isha": "العشاء",
     "jumuah": "الجمعة",
-    "unknownPrayer": "الصلاة"
+    "unknownPrayer": "الصلاة",
+    "wallClockIqamah": "الإقامة",
+    "landscapeDesign": "تصميم الوضع الأفقي",
+    "landscapeDesignStandard": "عادي",
+    "landscapeDesignWallClock": "ساعة حائط",
+    "wallClockBackground": "خلفية الشاشة",
+    "wallClockBackgroundBlack": "سوداء",
+    "wallClockBackgroundImage": "الصورة الافتراضية",
+    "wallClockBackgroundCustom": "صورتي",
+    "choosePicture": "اختر صورة…",
+    "pictureUnsupported": "لا يمكن استخدام هذه الصورة. اختر صورة أخرى.",
+    "wallClockSize": "حجم الساعة",
+    "wallClockSizeSmall": "صغير",
+    "wallClockSizeMedium": "متوسط",
+    "wallClockSizeLarge": "كبير",
+    "wallClockTimeFormat": "صيغة الوقت",
+    "wallClockTimeFormatPhone": "حسب إعداد الهاتف",
+    "wallClockTimeFormat24": "24 ساعة",
+    "wallClockTimeFormat12": "12 ساعة",
+    "wallClockShowSeconds": "إظهار الثواني",
+    "wallClockShowDate": "إظهار التاريخ واليوم",
+    "wallClockShowIqamah": "إظهار أوقات الإقامة",
+    "wallClockShowMenu": "إظهار القائمة",
+    "wallClockHideMenu": "إخفاء القائمة",
+    "wallClockSide": "موضع أوقات الصلاة",
+    "wallClockSideLeft": "يسار",
+    "wallClockSideRight": "يمين",
+    "wallClockSkyPosition": "موضع القمر والتاريخ الهجري",
+    "wallClockSkyAbove": "في الأعلى",
+    "wallClockSkyBelow": "في الأسفل",
+    "wallClockAccent": "لون الصلاة القادمة",
+    "wallClockTextColor": "لون نص أوقات الصلاة",
+    "settingsGeneral": "عام",
+    "settingsGeneralDescription": "المظهر واللغة وطريقة الحساب والإفطار والتاريخ الهجري",
+    "settingsAthanDescription": "الصلوات والصوت ومستوى الصوت",
+    "settingsReminderDescription": "عدد الدقائق والصلوات والصوت ومستوى الصوت",
+    "settingsIqamah": "الإقامة والإعلانات",
+    "settingsIqamahDescription": "إشعارات المسجد",
+    "settingsWallClock": "ساعة الحائط (الوضع الأفقي)",
+    "settingsWallClockDescription": "الساعة وأوقات الصلاة والقمر والتاريخ الهجري والتعتيم ليلًا",
+    "settingsInformationDescription": "أدوات المشرف والوثائق والتواصل",
+    "wallClockHeading": "الساعة",
+    "wallClockSky": "القمر والتاريخ الهجري",
+    "wallClockMoonSize": "حجم القمر والتاريخ الهجري",
+    "wallClockChange": "التغيير",
+    "wallClockSizeExtraLarge": "كبير جدًا",
+    "wallClockTimesTransparency": "شفافية أوقات الصلاة",
+    "wallClockClockTextColor": "لون نص الساعة",
+    "wallClockCardColor": "لون خلفية الساعة",
+    "wallClockCardTransparency": "شفافية خلفية الساعة",
+    "colorName": "{name, select, gray{رمادي} white{أبيض} black{أسود} cream{كريمي} yellow{أصفر} gold{ذهبي} orange{برتقالي} coral{مرجاني} pink{وردي} red{أحمر} maroon{عنابي} brown{بني} lavender{خزامي} purple{بنفسجي} indigo{نيلي} navy{كحلي} slate{أردوازي} blue{أزرق} skyBlue{أزرق سماوي} turquoise{فيروزي} teal{أزرق مخضر} green{أخضر} lime{ليموني} olive{زيتوني} other{}}",
+    "wallClockShowMoon": "إظهار طور القمر",
+    "wallClockShowHijriDate": "إظهار التاريخ الهجري",
+    "wallClockHijriCorrection": "تصحيح التاريخ الهجري",
+    "wallClockHijriEarlier": "قبل يوم",
+    "wallClockHijriCalculated": "بدون",
+    "wallClockHijriLater": "بعد يوم",
+    "wallClockNightHeading": "الليل",
+    "wallClockNight": "تعتيم الشاشة ليلًا",
+    "wallClockNightDescription": "لمس الشاشة يضيئها لمدة 30 ثانية",
+    "wallClockNightOff": "إيقاف",
+    "wallClockNightHours": "ساعات محددة",
+    "wallClockNightPrayers": "من العشاء إلى الفجر",
+    "wallClockNightStart": "يبدأ الساعة",
+    "wallClockNightEnd": "ينتهي الساعة",
+    "wallClockNightIshaDelay": "يبدأ بعد العشاء بـ",
+    "wallClockNightDarkness": "درجة التعتيم",
+    "moonNew": "محاق",
+    "moonWaxingCrescent": "هلال متزايد",
+    "moonFirstQuarter": "تربيع أول",
+    "moonWaxingGibbous": "أحدب متزايد",
+    "moonFull": "بدر",
+    "moonWaningGibbous": "أحدب متناقص",
+    "moonLastQuarter": "تربيع ثانٍ",
+    "moonWaningCrescent": "هلال متناقص",
+    "hijriDate": "{day} {month} {year}",
+    "hijriMonth": "{month, select, 1{محرم} 2{صفر} 3{ربيع الأول} 4{ربيع الآخر} 5{جمادى الأولى} 6{جمادى الآخرة} 7{رجب} 8{شعبان} 9{رمضان} 10{شوال} 11{ذو القعدة} 12{ذو الحجة} other{}}"
 }

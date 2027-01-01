@@ -1,0 +1,143 @@
+# Builds an Android app for testing on a device, without access to the masjid's Firebase project.
+# Prayer times and alerts work. Announcements, admin sign-in and changing the language in the app don't.
+# Not for the Play Store: that needs the real Firebase files and signing key.
+# With the permanent key from the repository's secrets, the APK is also published on the release "test-builds".
+name: Android test build
+
+on:
+  push:
+    branches: [add-flipclock-reminders-galaxyWear]
+    # Pushes that only touch the watch app
+    paths-ignore:
+      - wear/**
+      - .github/workflows/wear-*.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Newest version that accepts the Gradle, Android plugin and Kotlin versions this project uses
+  FLUTTER_VERSION: 3.44.9
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: test-build-test-${{ github.ref }}
+      cancel-in-progress: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Create placeholder Firebase files
+        run: bash .github/create-placeholder-firebase.sh
+      - name: Test
+        shell: bash
+        run: |
+          flutter pub get
+          flutter test 2>&1 | tee test.log
+      - name: Show errors
+        if: failure()
+        run: bash .github/show-errors.sh test.log
+
+  build:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: test-build-apk-${{ github.ref }}
+      cancel-in-progress: true
+    outputs:
+      permanent: ${{ steps.permanent.outputs.permanent }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Flutter
+        run: |
+          git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle', 'android/**/*.properties', 'packages/**/*.gradle', 'pubspec.lock') }}
+          restore-keys: gradle-
+      - name: Prepare signing with the permanent key
+        id: permanent
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: bash .github/permanent-signing.sh android/key.properties
+      # Without a permanent key: the same test key for every build, otherwise a new version can't be installed over an older one
+      - uses: actions/cache@v6
+        if: steps.permanent.outputs.permanent != 'true'
+        with:
+          path: ~/test-signing
+          key: test-signing-key-v1
+      - name: Prepare test signing
+        if: steps.permanent.outputs.permanent != 'true'
+        run: |
+          KEYSTORE="$HOME/test-signing/test.keystore"
+          if [ ! -f "$KEYSTORE" ]; then
+            mkdir -p "$HOME/test-signing"
+            keytool -genkeypair -keystore "$KEYSTORE" -storepass android -keypass android -alias test \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Test build"
+          fi
+          printf 'storeFile=%s\nstorePassword=android\nkeyAlias=test\nkeyPassword=android\n' "$KEYSTORE" > android/key.properties
+      - name: Create placeholder Firebase files and test build settings
+        run: |
+          bash .github/create-placeholder-firebase.sh
+          mkdir -p ~/.gradle/init.d
+          cp .github/test-build.init.gradle ~/.gradle/init.d/
+      - name: Build
+        shell: bash
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-arm,android-arm64 --build-number "$((1000 + GITHUB_RUN_NUMBER))" 2>&1 | tee build.log
+          mv build/app/outputs/flutter-apk/app-release.apk kelowna-prayer-times-with-flipclock.apk
+      # After the build, because Flutter creates gradlew
+      - name: Test the native alarms
+        shell: bash
+        working-directory: android
+        run: ./gradlew :athan_alarm:testReleaseUnitTest 2>&1 | tee -a ../build.log
+      - name: Check signature
+        run: '"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs kelowna-prayer-times-with-flipclock.apk'
+      - name: Show errors
+        if: failure()
+        run: bash .github/show-errors.sh build.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kelowna-prayer-times-with-flipclock
+          path: kelowna-prayer-times-with-flipclock.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: [test, build]
+    if: needs.build.outputs.permanent == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/add-flipclock-reminders-galaxyWear'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Never stopped halfway, the next one waits
+    concurrency:
+      group: publish-mobile-test-build
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: kelowna-prayer-times-with-flipclock
+      - name: Publish on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/publish-test-build.sh kelowna-prayer-times-with-flipclock.apk

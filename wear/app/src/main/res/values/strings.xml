@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Prayer Times</string>
+
+    <string name="prayer_fajr">Fajr</string>
+    <string name="prayer_shurooq">Shurooq</string>
+    <string name="prayer_duhr">Duhr</string>
+    <string name="prayer_asr">Asr</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Isha</string>
+    <string name="prayer_jumuah">Jumuah</string>
+
+    <string name="time_am">%1$s AM</string>
+    <string name="time_pm">%1$s PM</string>
+    <string name="prayer_and_time">%1$s, %2$s</string>
+    <string name="athan_at">Athan at %1$s</string>
+    <string name="jumuah_at">Prayer at %1$s</string>
+    <string name="no_times">No prayer times yet</string>
+
+    <string name="athan">Athan</string>
+    <string name="reminder">Reminder</string>
+    <string name="time_for_athan">Time for athan</string>
+    <plurals name="in_minutes">
+        <item quantity="one">in %1$s minute</item>
+        <item quantity="other">in %1$s minutes</item>
+    </plurals>
+    <string name="stop">Stop</string>
+    <string name="ok">OK</string>
+    <string name="channel_alerts">Athan and reminders</string>
+    <string name="channel_quiet">Quiet notifications</string>
+    <string name="channel_refused">Alerts that couldn’t start</string>
+
+    <string name="test_alert">Test alert</string>
+    <string name="problem_notifications">Notifications are off. Alerts may not show.</string>
+    <string name="problem_full_screen">The alert screen isn’t allowed to open by itself.</string>
+    <string name="problem_exact_alarms">Exact alarms are off. Alerts can be late.</string>
+    <string name="vibrate">Vibrate</string>
+    <string name="sound">Sound</string>
+    <string name="athan_now">Athan now</string>
+    <string name="reminder_now">Reminder now</string>
+    <string name="athan_in_1_minute">Athan in 1 minute</string>
+    <string name="athan_in_15_minutes">Athan in 15 minutes</string>
+    <string name="next_alert">Next alert</string>
+    <string name="last_alerts">Last alerts</string>
+    <string name="none">None</string>
+    <string name="kind_test">%1$s, test</string>
+    <string name="missed">Missed</string>
+    <string name="delay_seconds">%1$s s late</string>
+    <string name="only_notification">%1$s, only a notification</string>
+
+    <!-- Main screen -->
+    <string name="countdown_hours">%1$sh %2$sm</string>
+    <string name="countdown_minutes">%1$sm</string>
+    <string name="countdown_seconds">%1$ss</string>
+    <string name="next_athan_at">at %1$s</string>
+    <string name="next_jumuah_at">at %1$s</string>
+    <string name="spoken_next">%1$s in %2$s, %3$s</string>
+    <string name="spoken_and">%1$s and %2$s</string>
+    <string name="spoken_next_row">Next prayer</string>
+    <string name="weekday_and_date">%1$s %2$s</string>
+    <string name="day_and_month">%1$s %2$s</string>
+    <string name="loading_times">Loading prayer times…</string>
+    <string name="check_connection">Check the connection</string>
+    <string name="try_again">Try again</string>
+    <string name="times_from">Times from %1$s</string>
+    <string name="asr_still">Asr is still %1$s</string>
+    <string name="connect_to_internet">Connect to the internet</string>
+    <string name="updating">Updating…</string>
+    <string name="kelowna_time_note">Times are in Kelowna time</string>
+    <plurals name="hours">
+        <item quantity="one">%1$s hour</item>
+        <item quantity="other">%1$s hours</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="one">%1$s minute</item>
+        <item quantity="other">%1$s minutes</item>
+    </plurals>
+    <plurals name="seconds">
+        <item quantity="one">%1$s second</item>
+        <item quantity="other">%1$s seconds</item>
+    </plurals>
+    <string name="alerts_paused_until">Alerts paused until %1$s</string>
+    <string name="iftar_in">Iftar in %1$s</string>
+    <string name="iftar_at">Iftar at %1$s</string>
+    <string name="hijri_day_and_year">%1$s %2$s</string>
+    <string-array name="hijri_months">
+        <item>Muharram</item>
+        <item>Safar</item>
+        <item>Rabi al-Awwal</item>
+        <item>Rabi al-Thani</item>
+        <item>Jumada al-Ula</item>
+        <item>Jumada al-Akhirah</item>
+        <item>Rajab</item>
+        <item>Shaban</item>
+        <item>Ramadan</item>
+        <item>Shawwal</item>
+        <item>Dhul Qadah</item>
+        <item>Dhul Hijjah</item>
+    </string-array>
+
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="off">Off</string>
+    <plurals name="on_for_prayers">
+        <item quantity="one">On for %1$s prayer</item>
+        <item quantity="other">On for %1$s prayers</item>
+    </plurals>
+    <string name="athan_friday_note">On Fridays the athan is at Duhr, not at Jumuah.</string>
+    <string name="alert_type">Alert type</string>
+    <string name="default_choice">Default</string>
+    <string name="uses_alarm_volume">Uses the alarm volume</string>
+    <string name="calculation">Calculation</string>
+    <string name="hanafi">Hanafi</string>
+    <string name="hanbali">Hanbali</string>
+    <string name="hanbali_others">Also Shafi and Maliki</string>
+    <string name="calculation_note">Only changes the time of Asr</string>
+    <string name="language">Language</string>
+    <string name="language_of_watch">Same as watch</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_arabic" translatable="false">العربية</string>
+    <string name="try_it_now">Try it now</string>
+    <string name="time_before">%1$s before</string>
+    <string name="reminder_friday_note">On Fridays the reminder is for Jumuah, not for Duhr.</string>
+    <string name="pause_alerts">Pause alerts</string>
+    <string name="not_paused">Not paused</string>
+    <string name="paused_until">Until %1$s</string>
+    <string name="date_and_time">%1$s, %2$s</string>
+    <string name="resume_now">Resume now</string>
+    <string name="pause_hour">1 hour</string>
+    <string name="pause_until_tomorrow">Until tomorrow</string>
+    <string name="pause_three_days">3 days</string>
+    <string name="pause_week">1 week</string>
+    <string name="iftar_countdown">Iftar countdown</string>
+    <string name="iftar_ramadan">Ramadan only</string>
+    <string name="iftar_always">Always</string>
+    <string name="iftar_note">From Fajr until Maghrib</string>
+    <string name="hijri_date">Hijri date</string>
+    <string name="hijri_earlier">1 day earlier</string>
+    <string name="hijri_not_corrected">As calculated</string>
+    <string name="hijri_later">1 day later</string>
+    <string name="hijri_note">It changes at Maghrib.</string>
+</resources>
