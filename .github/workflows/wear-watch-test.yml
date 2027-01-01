@@ -3,7 +3,7 @@ name: Galaxy Watch alert test
 
 on:
   push:
-    branches: [galaxy-watch-app]
+    branches: [add-flipclock-reminders-galaxyWear]
     paths:
       - wear/watch-test/**
       - wear/app/src/main/AndroidManifest.xml

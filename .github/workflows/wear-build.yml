@@ -5,7 +5,7 @@ name: Galaxy Watch test build
 
 on:
   push:
-    branches: [galaxy-watch-app]
+    branches: [add-flipclock-reminders-galaxyWear]
     paths:
       - wear/**
       - .github/workflows/wear-build.yml
@@ -101,7 +101,7 @@ jobs:
 
   publish:
     needs: build
-    if: needs.build.outputs.permanent == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/galaxy-watch-app'
+    if: needs.build.outputs.permanent == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/add-flipclock-reminders-galaxyWear'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

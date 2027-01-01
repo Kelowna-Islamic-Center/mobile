@@ -48,7 +48,7 @@ $watch
 
 - Each file is replaced by the next build. The addresses stay the same.
 - The mobile app has prayer times and alerts, but no announcements. It can't be installed over the app from the Play Store: uninstall that one first.
-- How to install the watch app: [instructions]($REPO_URL/blob/galaxy-watch-app/wear/README.md#install-on-a-watch-over-wi-fi)
+- How to install the watch app: [instructions]($REPO_URL/blob/add-flipclock-reminders-galaxyWear/wear/README.md#install-on-a-watch-over-wi-fi)
 - For the source code, open the commit in the table. The "Source code" files below are not from these builds.
 END
 }

@@ -254,7 +254,7 @@ The tile's pictures in `res/drawable-nodpi` and `res/drawable-ar-nodpi` are for 
 
 ### Test on simulated watches
 
-**Actions > Galaxy Watch alert test** tests the alerts on simulated watches with Wear OS 3, 4, 5 and 6. It runs on every push to `galaxy-watch-app` that changes the alerts, the times, the settings, the manifest or the test itself. You can also start it by hand. It checks:
+**Actions > Galaxy Watch alert test** tests the alerts on simulated watches with Wear OS 3, 4, 5 and 6. It runs on every push to `add-flipclock-reminders-galaxyWear` that changes the alerts, the times, the settings, the manifest or the test itself. You can also start it by hand. It checks:
 
 - an athan while the watch sleeps and saves battery, and how late it comes
 - **Stop** on the alert screen, on the notification and in the open app
@@ -274,7 +274,7 @@ watch-test/run.sh app/build/outputs/apk/debug/app-debug.apk
 
 ### Build on GitHub
 
-Every push to `galaxy-watch-app` that changes `wear/` runs the tests and builds a signed test APK. The mobile app has its own build, **Android test build**. It skips pushes that only change the watch app.
+Every push to `add-flipclock-reminders-galaxyWear` that changes `wear/` runs the tests and builds a signed test APK. The mobile app has its own build, **Android test build**. It skips pushes that only change the watch app.
 
 - **With the [permanent key](#permanent-key):** each build replaces its app's file on the public [test-builds release](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/tag/test-builds). The addresses stay the same, and nobody needs to sign in to download:
   - [kelowna-prayer-times-watch.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-watch.apk), the watch app
@@ -350,7 +350,7 @@ Then delete `kelowna-test-signing.txt`. You don't need it again.
 
 **4. Build both apps again**
 
-Under **Actions**, open the latest run of **Galaxy Watch test build** on `galaxy-watch-app` and click **Re-run all jobs**. Do the same with **Android test build**. Both files are then on the release.
+Under **Actions**, open the latest run of **Galaxy Watch test build** on `add-flipclock-reminders-galaxyWear` and click **Re-run all jobs**. Do the same with **Android test build**. Both files are then on the release.
 
 If the key or the password is wrong, or only one secret is there, the build stops and says why. It doesn't use the test key instead.
 

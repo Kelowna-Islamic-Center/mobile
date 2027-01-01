@@ -33,14 +33,14 @@ The full documentation for this repository can be found on the [**Official Docum
 
 ## What This Branch Adds
 
-This is the `galaxy-watch-app` branch of a personal fork. It isn't part of the official app. Most of the additions are for Android only.
+This is the `add-flipclock-reminders-galaxyWear` branch of a personal fork. It isn't part of the official app. Most of the additions are for Android only.
 
 There are two parts. They began as two branches:
 
 1. Athan reminders and flip clock, from `athan-reminders-and-flip-clock`
-2. Galaxy Watch app, from `galaxy-watch-app`
+2. Galaxy Watch app, from `add-flipclock-reminders-galaxyWear`
 
-`galaxy-watch-app` contains both, and all new work happens there. So work on part 2 also updates part 1. The branch `athan-reminders-and-flip-clock` no longer changes.
+`add-flipclock-reminders-galaxyWear` contains both, and all new work happens there. So work on part 2 also updates part 1. The branch `athan-reminders-and-flip-clock` no longer changes.
 
 ### 1. Athan reminders and flip clock
 
@@ -109,7 +109,7 @@ The other screens support landscape as well.
 
 #### Test build
 
-GitHub builds an APK for testing after each push to `galaxy-watch-app`, except when only the watch app changed. It installs on Android 8 or newer.
+GitHub builds an APK for testing after each push to `add-flipclock-reminders-galaxyWear`, except when only the watch app changed. It installs on Android 8 or newer.
 
 - **Download:** [kelowna-prayer-times-with-flipclock.apk](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/download/test-builds/kelowna-prayer-times-with-flipclock.apk). The address is always the same, and you don't need to sign in. The [release page](https://github.com/engasa/Kelowa-Prayer-Times-mobile/releases/tag/test-builds) says from which commit it is.
 - Every build is signed with the same [permanent key](wear/README.md#permanent-key), so a new version installs over the last one. A version from before December 31, 2026 has another key: uninstall it once.
